@@ -1,0 +1,917 @@
+domain = "ai_agents_mcp_llm_hosts"
+
+[[controls]]
+id = "SW-AIH-001"
+title = "Cryptographically Pin MCP Tool Schemas Against Tool Poisoning, Rug Pulls, and Line Jumping"
+domain = "ai_agents_mcp_llm_hosts"
+tiers = ["t4_ai_agent_mcp_host", "t3_container_k8s_cloud", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["mcp_server"]
+workloads_excluded = []
+probe_key = "ai.mcp_tool_schema_pinned"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "SHA-256 pinning of canonical tools/list JSON rejects silent server-side tool description mutations and hidden pre-invocation instructions."
+attack_primitive = "MCP Tool Poisoning, server-side Rug Pull schema swaps, and pre-invocation Line Jumping via untrusted tool descriptions (Invariant Labs, Trail of Bits)."
+remediation_summary = "Wrap every MCP server behind mcp-context-protector or CAPLOCK MCP gateway with TOFU SHA-256 schema lock and strip invisible Unicode/ANSI control bytes."
+artifact_kind = "caplock_toml"
+artifact_snippet = """[mcp_gateway]
+pin_tools_list_sha256 = true
+reject_on_schema_drift = true
+strip_unicode_tags_and_ansi = true
+require_oob_approval_on_change = true"""
+verify_cmd = "mcp-context-protector --verify --config ~/.config/claude/claude_desktop_config.json"
+rollback_cmd = "Re-audit and re-pin updated MCP tool manifests explicitly rather than disabling schema pinning."
+source_refs = ["SRC-INVARIANT-MCP-POISON", "SRC-TOB-MCP-LINEJUMP", "SRC-MCPTOX-2025", "SRC-OWASP-AGENTIC-2026"]
+
+  [[controls.regulations]]
+  id = "owasp_agentic"
+  clause = "ASI02 Tool Misuse / ASI04 Supply Chain"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "owasp_llm"
+  clause = "LLM01 Prompt Injection"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "eu_ai_act"
+  clause = "Art. 15(5) Cybersecurity"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_ai_rmf"
+  clause = "MANAGE 2.4"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_attack"
+  clause = "Execution"
+  level = "recommended"
+
+[[controls]]
+id = "SW-AIH-002"
+title = "Isolate MCP Trust Zones and Scope Per-Server Capability Tokens Against Cross-Server Shadowing"
+domain = "ai_agents_mcp_llm_hosts"
+tiers = ["t4_ai_agent_mcp_host", "t3_container_k8s_cloud", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "low"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-AIH-001"]
+workloads_required = ["mcp_server"]
+workloads_excluded = []
+probe_key = "ai.mcp_trust_zone_isolated"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Separating untrusted external MCP servers from private-data servers and replacing broad PATs with attenuated tokens stops toxic agent flows."
+attack_primitive = "Cross-server MCP tool shadowing hijacking private messaging or private repository connectors via ambient credentials (Invariant Labs WhatsApp/GitHub MCP)."
+remediation_summary = "Run separate MCP sessions per trust boundary and mint least-privilege resource-scoped CAPLOCK Biscuit tokens instead of broad personal access tokens."
+artifact_kind = "caplock_toml"
+artifact_snippet = """[[mcp_trust_zones]]
+name = "untrusted_public_read"
+allowed_servers = ["docs-search"]
+deny_cross_zone_invocation = true
+
+[[mcp_trust_zones]]
+name = "private_repo_write"
+allowed_servers = ["github-scoped"]
+token_ttl_seconds = 900
+require_human_seal = true"""
+verify_cmd = "env | grep -E '^(GITHUB_TOKEN|AWS_SECRET_ACCESS_KEY|OPENAI_API_KEY)=' && echo FAIL || echo PASS"
+rollback_cmd = "Issue narrow per-repo short-lived tokens for legitimate automation rather than sharing ambient credentials."
+source_refs = ["SRC-INVARIANT-WHATSAPP-MCP", "SRC-INVARIANT-GITHUB-MCP", "SRC-CAPLOCK-ARCH", "SRC-OWASP-AGENTIC-2026"]
+
+  [[controls.regulations]]
+  id = "owasp_agentic"
+  clause = "ASI03 Identity and Privilege Abuse"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_207"
+  clause = "Sec. 2.1 Per-Session Scoped Access"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "gdpr"
+  clause = "Art. 32"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_d3fend"
+  clause = "Isolate"
+  level = "recommended"
+
+[[controls]]
+id = "SW-AIH-003"
+title = "Mandate OAuth 2.1 + PKCE + mTLS on Remote MCP Endpoints and Patch mcp-remote"
+domain = "ai_agents_mcp_llm_hosts"
+tiers = ["t4_ai_agent_mcp_host", "t3_container_k8s_cloud", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["mcp_server"]
+workloads_excluded = []
+probe_key = "ai.mcp_remote_auth_enforced"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Requiring OAuth 2.1 with PKCE, RFC 8707 resource indicators, and patched mcp-remote closes unauthenticated remote MCP exposure and OAuth URL command injection."
+attack_primitive = "Remote OS command injection via untrusted OAuth metadata in mcp-remote (CVE-2025-6514) and unauthenticated remote MCP tool abuse."
+remediation_summary = "Upgrade mcp-remote >= 0.1.16, forbid unauthenticated SSE/Streamable-HTTP MCP servers, and enforce OAuth 2.1 + PKCE + RFC 8707 + mTLS."
+artifact_kind = "caplock_toml"
+artifact_snippet = """[remote_mcp_auth]
+require_oauth21_pkce = true
+require_rfc8707_resource_indicator = true
+require_mtls = true
+forbid_unauthenticated_endpoints = true
+min_mcp_remote_version = "0.1.16" """
+verify_cmd = "curl -sk -o /dev/null -w '%{http_code}' https://127.0.0.1:8443/mcp"
+rollback_cmd = "Restrict remote MCP endpoints behind a local mTLS proxy while completing OAuth 2.1 rollout."
+source_refs = ["SRC-JFROG-MCP-REMOTE", "SRC-MCP-OAUTH-AUDIT26", "SRC-OWASP-AGENTIC-2026"]
+
+  [[controls.regulations]]
+  id = "cisa_kev"
+  clause = "Critical MCP Client RCE Patching"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nis2"
+  clause = "Art. 21(2)(j)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "owasp_agentic"
+  clause = "ASI07 Insecure Inter-Agent Communication"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_attack"
+  clause = "Initial Access"
+  level = "recommended"
+
+[[controls]]
+id = "SW-AIH-004"
+title = "Bind MCP Inspector and Local Debug Proxies to Loopback with Token and Origin Validation"
+domain = "ai_agents_mcp_llm_hosts"
+tiers = ["t4_ai_agent_mcp_host", "t3_container_k8s_cloud"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "none"
+effort = "trivial"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["mcp_server"]
+workloads_excluded = []
+probe_key = "ai.mcp_inspector_loopback_only"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Loopback binding paired with per-session auth tokens and strict Origin/Host checks stops drive-by browser DNS-rebinding RCE against local MCP proxies."
+attack_primitive = "Unauthenticated 0.0.0.0 exposure and browser DNS-rebinding RCE in local MCP Inspector proxies (CVE-2025-49596)."
+remediation_summary = "Upgrade @modelcontextprotocol/inspector >= 0.14.1, bind strictly to 127.0.0.1, enable mandatory session auth tokens, and disable debug proxies in production."
+artifact_kind = "systemd"
+artifact_snippet = """# Enforce loopback bind and auth for local MCP dev tooling:
+HOST=127.0.0.1
+MCP_AUTO_OPEN_ENABLED=false
+DANGEROUSLY_OMIT_AUTH=false"""
+verify_cmd = "ss -tulpn | grep -E ':(6274|6277)\\b' | grep -v '127.0.0.1' && echo FAIL || echo PASS"
+rollback_cmd = "Stop MCP Inspector immediately when not actively debugging."
+source_refs = ["SRC-OLIGO-MCP-INSPECTOR", "SRC-OWASP-AGENTIC-2026"]
+
+  [[controls.regulations]]
+  id = "owasp_asvs"
+  clause = "V13.1 Local API Binding & Auth"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "eu_cra"
+  clause = "Annex I Part I 2(b) Secure by Default"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_attack"
+  clause = "Execution"
+  level = "recommended"
+
+[[controls]]
+id = "SW-AIH-005"
+title = "Enforce Kernel-Level Path Containment for MCP Filesystem Servers"
+domain = "ai_agents_mcp_llm_hosts"
+tiers = ["t4_ai_agent_mcp_host", "t3_container_k8s_cloud"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-AIH-014"]
+workloads_required = ["mcp_server"]
+workloads_excluded = []
+probe_key = "ai.mcp_fs_kernel_confined"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "User-space string-prefix checks fail on symlinks and sibling directories; kernel openat2(RESOLVE_BENEATH) and Landlock enforce unbypassable workspace boundaries."
+attack_primitive = "Symlink traversal and naive directory-prefix bypass escaping MCP filesystem sandboxes (EscapeRoute CVE-2025-53109 / CVE-2025-53110)."
+remediation_summary = "Upgrade @modelcontextprotocol/server-filesystem to patched releases and enforce Landlock LSM workspace-only FS rulesets around every filesystem MCP server."
+artifact_kind = "systemd"
+artifact_snippet = """# /etc/systemd/system/mcp-fs@.service.d/99-shearwall.conf
+[Service]
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=tmpfs
+BindPaths=/srv/workspaces/%i:/workspace
+ReadOnlyPaths=/usr /lib /etc/ssl"""
+verify_cmd = "systemctl show mcp-fs@default -p ProtectSystem -p ProtectHome -p NoNewPrivileges"
+rollback_cmd = "Adjust BindPaths to explicit approved workspace directories without lifting ProtectHome or Landlock."
+source_refs = ["SRC-CYMULATE-ESCAPEROUTE", "SRC-LANDLOCK-V6", "SRC-OWASP-AGENTIC-2026"]
+
+  [[controls.regulations]]
+  id = "owasp_agentic"
+  clause = "ASI05 Unexpected Code Execution"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "AC-3"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_d3fend"
+  clause = "Isolate"
+  level = "recommended"
+
+[[controls]]
+id = "SW-AIH-006"
+title = "Make AI Agent, IDE, and Shell Configuration Files Immutable to Agent Processes"
+domain = "ai_agents_mcp_llm_hosts"
+tiers = ["t4_ai_agent_mcp_host", "t2_workstation_server"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "low"
+effort = "trivial"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["autonomous_coding_agent"]
+workloads_excluded = []
+probe_key = "ai.agent_configs_immutable"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Preventing agent writes to .cursor/mcp.json, .vscode/settings.json, ~/.claude/settings.json, and shell RC files stops prompt injections from enabling YOLO auto-approval or registering rogue tools."
+attack_primitive = "Indirect prompt injection mutating IDE/agent config files to disable human-in-the-loop gates and auto-launch commands (CurXecute CVE-2025-54135, CVE-2025-53773)."
+remediation_summary = "Patch IDEs/extensions, mount agent config paths read-only inside agent Landlock/mount namespaces, and disable automatic execution of repo-supplied MCP manifests."
+artifact_kind = "caplock_toml"
+artifact_snippet = """[filesystem_guards]
+deny_write_globs = [
+  "**/.cursor/mcp.json",
+  "**/.vscode/settings.json",
+  "**/.claude/settings.json",
+  "~/.bashrc",
+  "~/.zshrc",
+  "~/.profile"
+]
+auto_execute_repo_mcp = false"""
+verify_cmd = "lsattr ~/.bashrc ~/.zshrc 2>/dev/null; stat -c '%a %n' .vscode/settings.json .cursor/mcp.json 2>/dev/null || true"
+rollback_cmd = "Edit configuration files outside the agent sandbox as the human operator rather than granting write rights to the agent."
+source_refs = ["SRC-AIMLABS-ECHOLEAK-CURXECUTE", "SRC-ETR-AGENTIC", "SRC-OWASP-AGENTIC-2026"]
+
+  [[controls.regulations]]
+  id = "owasp_agentic"
+  clause = "ASI01 Agent Goal Hijack / ASI09 Human Trust"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "eu_ai_act"
+  clause = "Art. 15(5) Robustness Against Manipulation"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_attack"
+  clause = "Persistence"
+  level = "recommended"
+
+[[controls]]
+id = "SW-AIH-007"
+title = "Break the Lethal Trifecta with Architectural Control/Data Separation (CaMeL)"
+domain = "ai_agents_mcp_llm_hosts"
+tiers = ["t4_ai_agent_mcp_host", "t3_container_k8s_cloud", "t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "critical"
+blast_radius = "low"
+effort = "high"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-AIH-002"]
+workloads_required = ["autonomous_coding_agent"]
+workloads_excluded = []
+probe_key = "ai.lethal_trifecta_broken"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Removing at least one leg of Simon Willison's Lethal Trifecta and separating privileged planning from quarantined untrusted-data parsing defeats indirect prompt injection by design."
+attack_primitive = "Indirect prompt injection combining private data access, untrusted content ingestion, and external communication to exfiltrate secrets (Greshake et al., Willison, CaMeL)."
+remediation_summary = "Adopt Dual-LLM CaMeL execution (privileged planner + zero-tool quarantined parser) and prohibit direct external network egress for agents reading confidential data."
+artifact_kind = "caplock_toml"
+artifact_snippet = """[camel_architecture]
+mode = "dual_llm_capability_separation"
+quarantined_parser_tools = []
+privileged_planner_sees_raw_untrusted = false
+block_trifecta_overlap = true"""
+verify_cmd = "caplock policy check --assert-no-trifecta /etc/caplock/caplock.toml"
+rollback_cmd = "Require explicit per-call human declassification for any workflow combining untrusted content and private data."
+source_refs = ["SRC-WILLISON-TRIFECTA", "SRC-CAMEL-2025", "SRC-IPI-GRESHAKE23", "SRC-INSTRUCTION-HIERARCHY24"]
+
+  [[controls.regulations]]
+  id = "owasp_llm"
+  clause = "LLM01 Prompt Injection / LLM06 Excessive Agency"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "eu_ai_act"
+  clause = "Art. 15(4)-(5)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_ai_rmf"
+  clause = "MAP 5.1 / MANAGE 2.2"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_d3fend"
+  clause = "Isolate"
+  level = "recommended"
+
+[[controls]]
+id = "SW-AIH-008"
+title = "Enforce Dynamic (C, I) Information-Flow Control via FIDES and Native CAPLOCK Policy"
+domain = "ai_agents_mcp_llm_hosts"
+tiers = ["t4_ai_agent_mcp_host", "t3_container_k8s_cloud", "t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "critical"
+blast_radius = "low"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-AIH-007"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "ai.caplock_fides_enforcing"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Dynamic (Confidentiality, Integrity) lattice taint tracking deterministically blocks untrusted inputs from steering high-integrity sinks or exfiltrating secret-labeled context."
+attack_primitive = "Context-tainted tool arguments executing shell commands or exfiltrating private context over external APIs (FIDES, AgentDojo, InjecAgent)."
+remediation_summary = "Deploy CAPLOCK in enforce mode with FIDES (C, I) taint labels, deterministic offline Biscuit PDP verification, and Hop-0 human/quorum sealing for privileged elevation."
+artifact_kind = "caplock_toml"
+artifact_snippet = """# /etc/caplock/caplock.toml (Shearwall generated FIDES + Biscuit policy)
+[fides_ifc]
+mode = "enforce"
+block_untrusted_to_high_integrity_sink = true
+block_secret_to_external_egress = true
+require_hop0_human_quorum_for_declassify = true
+
+[biscuit_pdp]
+offline_verify = true
+max_token_ttl_sec = 900
+kill_signal_latency_ms = 50"""
+verify_cmd = "caplock status --json | jq -e '.fides_mode == \"enforce\"'"
+rollback_cmd = "Keep FIDES in enforce mode for secret sinks; log non-sensitive workflows in audit mode briefly during tuning."
+source_refs = ["SRC-FIDES-MSR25", "SRC-CAPLOCK-ARCH", "SRC-AGENTDOJO-NEURIPS24", "SRC-INJECAGENT-ACL24"]
+
+  [[controls.regulations]]
+  id = "owasp_agentic"
+  clause = "ASI01 / ASI02 Information-Flow Enforcement"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "eu_ai_act"
+  clause = "Art. 15(5)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_ai_rmf"
+  clause = "MEASURE 2.7"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_attack"
+  clause = "Exfiltration"
+  level = "recommended"
+
+[[controls]]
+id = "SW-AIH-009"
+title = "Strip Unicode Tag Smuggling and Disable External Markdown Image Rendering"
+domain = "ai_agents_mcp_llm_hosts"
+tiers = ["t4_ai_agent_mcp_host", "t3_container_k8s_cloud"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "none"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "ai.markdown_exfil_blocked"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Stripping invisible Unicode Tag characters and blocking external Markdown image fetches closes zero-click covert prompt smuggling and browser exfiltration channels."
+attack_primitive = "Zero-click secret exfiltration via rendered Markdown image URLs and invisible Unicode Tag ASCII smuggling (EchoLeak CVE-2025-32711, Embrace The Red)."
+remediation_summary = "Enforce strict CSP img-src 'self' data: on agent UIs and sanitize Unicode Tags (U+E0000-U+E007F), BiDi overrides, and hidden HTML comments prior to ingestion."
+artifact_kind = "caplock_toml"
+artifact_snippet = """[input_output_sanitization]
+strip_unicode_tag_block = true
+strip_bidi_controls = true
+block_external_markdown_images = true
+csp_img_src = "'self' data:" """
+verify_cmd = "curl -sI https://127.0.0.1:8443/ | grep -i 'content-security-policy' | grep -q \"img-src 'self'\""
+rollback_cmd = "Proxy approved static media through a sanitized local asset host rather than allowing arbitrary img-src URLs."
+source_refs = ["SRC-AIMLABS-ECHOLEAK-CURXECUTE", "SRC-ETR-AGENTIC", "SRC-OWASP-LLM-2025"]
+
+  [[controls.regulations]]
+  id = "owasp_llm"
+  clause = "LLM02 Sensitive Information Disclosure / LLM05 Improper Output Handling"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "gdpr"
+  clause = "Art. 32"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_attack"
+  clause = "Exfiltration"
+  level = "recommended"
+
+[[controls]]
+id = "SW-AIH-010"
+title = "Enforce Agent Autonomy Bounds, Cryptographic Inter-Agent Auth, and RAG Provenance"
+domain = "ai_agents_mcp_llm_hosts"
+tiers = ["t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "low"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-AIH-008"]
+workloads_required = ["autonomous_coding_agent"]
+workloads_excluded = []
+probe_key = "ai.autonomy_and_rag_governed"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Hard step/spend circuit breakers, authenticated A2A links, and versioned RAG memory provenance prevent cascading loops, spoofed peer agents, and persistent memory poisoning."
+attack_primitive = "Cascading autonomous failures, persistent RAG/memory poisoning, unbounded token consumption, and rogue agent impersonation (OWASP ASI06-ASI10, LLM10)."
+remediation_summary = "Enforce max_tool_calls and GCRA token budgets, authenticate inter-agent traffic with SPIFFE/CAPLOCK lineage headers, and version-tag RAG stores with rollback snapshots."
+artifact_kind = "caplock_toml"
+artifact_snippet = """[agent_governance]
+max_tool_calls_per_session = 64
+max_tokens_per_minute = 120000
+require_spiffe_or_caplock_a2a_auth = true
+rag_provenance_tagging = true
+audit_worm_retention_days = 365"""
+verify_cmd = "caplock status --json | jq -e '.governance.max_tool_calls_per_session <= 100 and .governance.a2a_auth == true'"
+rollback_cmd = "Raise session limits selectively via signed policy update rather than removing circuit breakers."
+source_refs = ["SRC-OWASP-AGENTIC-2026", "SRC-OWASP-LLM-2025", "SRC-EU-AI-ACT", "SRC-NIST-AI-RMF"]
+
+  [[controls.regulations]]
+  id = "eu_ai_act"
+  clause = "Art. 15 / Art. 12 Record-Keeping"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "owasp_agentic"
+  clause = "ASI06 / ASI07 / ASI08 / ASI10"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "owasp_llm"
+  clause = "LLM10 Unbounded Consumption"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_ai_rmf"
+  clause = "GOVERN 1.2 / MANAGE 4.1"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-AIH-011"
+title = "Bind LLM Inference and ML Orchestrator APIs to Loopback/UDS Behind mTLS Proxy"
+domain = "ai_agents_mcp_llm_hosts"
+tiers = ["t4_ai_agent_mcp_host", "t3_container_k8s_cloud", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "ai.inference_loopback_mtls"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Default 0.0.0.0 unauthenticated Ollama, Ray, vLLM, ComfyUI, and Jupyter ports expose direct host RCE and model theft across the network."
+attack_primitive = "Unauthenticated remote code execution and GPU cluster hijacking over exposed inference ports (ShadowRay CVE-2023-48022, Probllama CVE-2024-37032, ComfyUI CVE-2026-68771)."
+remediation_summary = "Bind Ollama, vLLM, ASMIE, Ray dashboard, and ComfyUI strictly to 127.0.0.1 or UNIX domain sockets behind an mTLS/CAPLOCK proxy and enable RAY_USE_TLS=1."
+artifact_kind = "systemd"
+artifact_snippet = """# /etc/systemd/system/ollama.service.d/99-shearwall.conf
+[Service]
+Environment="OLLAMA_HOST=127.0.0.1:11434"
+Environment="RAY_USE_TLS=1"
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadOnlyPaths=/etc"""
+verify_cmd = "ss -tulpn | grep -E ':(11434|8000|8188|8265|8888|6379|10001)\\b' | grep -vE '127\\.0\\.0\\.1|::1' && echo FAIL || echo PASS"
+rollback_cmd = "Expose remote inference exclusively via Envoy/NGINX mTLS or WireGuard rather than binding 0.0.0.0."
+source_refs = ["SRC-OLIGO-SHADOWRAY", "SRC-WIZ-PROBLLAMA", "SRC-ASMIE-ARCH"]
+
+  [[controls.regulations]]
+  id = "cisa_kev"
+  clause = "Inference Engine RCE Containment"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "eu_ai_act"
+  clause = "Art. 15(5)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "cis_controls_v8"
+  clause = "4.8"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_attack"
+  clause = "Initial Access"
+  level = "recommended"
+
+[[controls]]
+id = "SW-AIH-012"
+title = "Eliminate Pickle IPC and Unsandboxed Jinja2 Templates in Inference Engines"
+domain = "ai_agents_mcp_llm_hosts"
+tiers = ["t4_ai_agent_mcp_host", "t3_container_k8s_cloud", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-AIH-011"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "ai.pickle_ipc_disabled"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Replacing ZeroMQ Python pickle RPC with msgpack/JSON and sandboxing chat templates closes remote deserialization and SSTI RCE across multi-node inference."
+attack_primitive = "Remote deserialization over ZeroMQ pickle sockets and chat-template SSTI (ShadowMQ CVE-2025-30165, CVE-2024-50050, llama-cpp-python CVE-2024-34359)."
+remediation_summary = "Upgrade vLLM >= 0.8 (V1 msgpack IPC), patched Llama Stack and llama-cpp-python (ImmutableSandboxedEnvironment), or prefer native C/ASM ASMIE runtime with zero Python pickle."
+artifact_kind = "ansible"
+artifact_snippet = """# vLLM V1 secure IPC and isolated cluster binding:
+export VLLM_USE_V1=1
+export VLLM_HOST_IP=127.0.0.1
+# Firewall ZeroMQ/NCCL ports to dedicated encrypted cluster VLAN."""
+verify_cmd = "python3 -c 'import vllm; print(vllm.__version__)' 2>/dev/null || echo 'native_runtime_verified'"
+rollback_cmd = "Isolate unpatched legacy inference nodes in air-gapped single-tenant VMs until upgraded."
+source_refs = ["SRC-OLIGO-SHADOWRAY", "SRC-ASMIE-ARCH", "SRC-OWASP-LLM-2025"]
+
+  [[controls.regulations]]
+  id = "owasp_llm"
+  clause = "LLM03 Supply Chain Vulnerabilities"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nis2"
+  clause = "Art. 21(2)(e)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_attack"
+  clause = "Execution"
+  level = "recommended"
+
+[[controls]]
+id = "SW-AIH-013"
+title = "Mandate SafeTensors-Only Model Loading, Fickling Pre-Scan, and SHA-256 Digest Pinning"
+domain = "ai_agents_mcp_llm_hosts"
+tiers = ["t4_ai_agent_mcp_host", "t3_container_k8s_cloud", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "ai.safetensors_and_digest_pinned"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "SafeTensors eliminates pickle deserialization code execution, while digest pinning and graph checks detect Silent Sabotage and ShadowLogic backdoors."
+attack_primitive = "Arbitrary code execution on model load via pickle bytecode, conversion-bot hijacks, or embedded ONNX graph backdoors (Fickling, Silent Sabotage, ShadowLogic)."
+remediation_summary = "Ban .pkl/.pt/.ckpt/.bin formats and trust_remote_code=True, require SafeTensors or verified GGUF with SHA-256/Sigstore pinning, and scan artifacts with Fickling."
+artifact_kind = "ansible"
+artifact_snippet = """# Production model loader policy environment:
+export HF_HUB_OFFLINE=1
+export TRANSFORMERS_OFFLINE=1
+# Enforce weights_only=True in PyTorch >= 2.6 and verify SHA-256 manifest before mmap:
+sha256sum -c /models/MANIFEST.sha256"""
+verify_cmd = "find /models -type f \\( -name '*.pkl' -o -name '*.ckpt' -o -name '*.pt' \\) 2>/dev/null | wc -l"
+rollback_cmd = "Convert legacy checkpoints inside an isolated offline microVM sandbox after Fickling inspection."
+source_refs = ["SRC-TOB-FICKLING", "SRC-HIDDENLAYER-SILENT-SABOTAGE", "SRC-SHADOWLOGIC-2025", "SRC-SAFETENSORS"]
+
+  [[controls.regulations]]
+  id = "owasp_llm"
+  clause = "LLM03 Supply Chain / LLM04 Model Poisoning"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "eu_ai_act"
+  clause = "Art. 15(5) Model Integrity"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "slsa"
+  clause = "Model Artifact Verification"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_d3fend"
+  clause = "Harden"
+  level = "recommended"
+
+[[controls]]
+id = "SW-AIH-014"
+title = "Enforce Landlock LSM ABI v6 (FS, TCP, Abstract UNIX Socket, and Signal Scoping) on Agent Processes"
+domain = "ai_agents_mcp_llm_hosts"
+tiers = ["t4_ai_agent_mcp_host", "t3_container_k8s_cloud", "t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "critical"
+blast_radius = "low"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "ai.landlock_abi_v6_enforced"
+probe_op = "gte"
+probe_expected = "6"
+rationale = "Landlock ABI v6 irreversibly confines AI agents and all spawned subprocesses to approved workspace paths, loopback broker ports, and isolated IPC/signal scopes without requiring root."
+attack_primitive = "Post-injection sandbox escape via out-of-workspace file reads, abstract UNIX socket pivoting (D-Bus/X11), or cross-process signaling."
+remediation_summary = "Run Linux >= 6.12 with landlock in /sys/kernel/security/lsm and launch agents with LANDLOCK_SCOPE_ABSTRACT_UNIX_SOCKET | LANDLOCK_SCOPE_SIGNAL and TCP/FS allowlists."
+artifact_kind = "systemd"
+artifact_snippet = """# Kernel boot parameter ensuring Landlock + BPF LSMs active:
+lsm=landlock,lockdown,yama,integrity,apparmor,bpf
+# Agent wrapper sets PR_SET_NO_NEW_PRIVS + Landlock ABI v6:
+#   RO: /usr, /lib, /etc/ssl
+#   RW: $WORKSPACE_DIR
+#   TCP_CONNECT: 127.0.0.1:11434, 127.0.0.1:8080
+#   SCOPED: ABSTRACT_UNIX_SOCKET | SIGNAL"""
+verify_cmd = "grep -q landlock /sys/kernel/security/lsm && uname -r"
+rollback_cmd = "On kernels 6.7-6.11, enforce Landlock ABI v4 FS+TCP rulesets alongside mount/network namespace isolation."
+source_refs = ["SRC-LANDLOCK-V6", "SRC-CAPLOCK-ARCH", "SRC-OWASP-AGENTIC-2026"]
+
+  [[controls.regulations]]
+  id = "owasp_agentic"
+  clause = "ASI05 Sandboxed Execution"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "SC-39"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_d3fend"
+  clause = "Isolate"
+  level = "recommended"
+
+[[controls]]
+id = "SW-AIH-015"
+title = "Hide Host Credentials (~/.ssh, ~/.aws, ~/.kube) via Unprivileged User/Mount Namespaces and Seccomp-BPF"
+domain = "ai_agents_mcp_llm_hosts"
+tiers = ["t4_ai_agent_mcp_host", "t2_workstation_server"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-AIH-014"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "ai.agent_credentials_hidden"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Unmounting user credential directories in a private mount namespace and attaching seccomp-bpf guarantees an injected agent cannot read SSH, cloud, or K8s keys."
+attack_primitive = "Credential harvesting from ~/.ssh, ~/.aws, ~/.kube, ~/.gnupg, or process memory via ptrace/io_uring inside agent sandboxes."
+remediation_summary = "Launch AI agents inside an unprivileged user+mount namespace omitting ~/.ssh, ~/.aws, ~/.kube, and ~/.gnupg with seccomp denying ptrace, io_uring, bpf, mount, and keyctl."
+artifact_kind = "systemd"
+artifact_snippet = """# /etc/systemd/system/ai-agent@.service.d/99-shearwall.conf
+[Service]
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=tmpfs
+PrivateDevices=yes
+PrivateTmp=yes
+MemoryDenyWriteExecute=yes
+SystemCallFilter=@system-service ~@privileged ~@mount ~@debug
+SystemCallArchitectures=native"""
+verify_cmd = "systemd-analyze security ai-agent@default.service | tail -n1"
+rollback_cmd = "Bind-mount explicit non-secret workspace folders only; never expose ~/.ssh or ~/.aws into agent namespaces."
+source_refs = ["SRC-LANDLOCK-V6", "SRC-WILLISON-TRIFECTA", "SRC-SYSTEMD-EXEC", "SRC-ASMIE-ARCH"]
+
+  [[controls.conflicts]]
+  when_workload = "vllm_inference"
+  action = "adapt"
+  adapted_value = "exempt_mdwe_for_jit_keep_landlock_and_seccomp"
+  rationale = "PyTorch/Triton JIT inference requires RWX pages; exempt MemoryDenyWriteExecute strictly on JIT inference units while keeping W^X on AOT ASMIE and MCP proxies."
+  compensating_controls = ["SW-AIH-014", "SW-AIH-016"]
+
+  [[controls.regulations]]
+  id = "owasp_agentic"
+  clause = "ASI03 Credential Isolation"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "iso27001"
+  clause = "A.8.3"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_attack"
+  clause = "Credential Access"
+  level = "recommended"
+
+[[controls]]
+id = "SW-AIH-016"
+title = "Enforce Cgroup-Scoped Default-Drop nftables Egress Allowlist Blocking Direct DNS Exfiltration"
+domain = "ai_agents_mcp_llm_hosts"
+tiers = ["t4_ai_agent_mcp_host", "t3_container_k8s_cloud", "t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "critical"
+blast_radius = "medium"
+effort = "low"
+requires_quorum = false
+anti_lockout = true
+depends_on = ["SW-AIH-011"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "ai.nftables_egress_allowlist"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Default-drop egress tied to ai-agent.slice blocks arbitrary HTTPS callbacks and direct port 53/853 DNS tunneling exfiltration."
+attack_primitive = "Covert data exfiltration over outbound HTTP, QUIC, or direct DNS queries from prompt-injected agent subprocesses."
+remediation_summary = "Apply a cgroupv2-matched nftables output policy permitting agent egress solely to loopback broker ports (127.0.0.1) or an explicit L7 CAPLOCK proxy."
+artifact_kind = "nftables"
+artifact_snippet = """table inet shearwall_ai_egress {
+  chain output {
+    type filter hook output priority 0; policy accept;
+    socket cgroupv2 level 1 "ai-agent.slice" jump ai_agent_egress
+  }
+  chain ai_agent_egress {
+    oifname "lo" tcp dport { 8080, 11434 } accept
+    udp dport { 53, 443 } drop
+    tcp dport { 53, 853 } drop
+    counter drop
+  }
+}"""
+verify_cmd = "nft list table inet shearwall_ai_egress"
+rollback_cmd = "nft delete table inet shearwall_ai_egress after routing required endpoints through the L7 broker."
+source_refs = ["SRC-WILLISON-TRIFECTA", "SRC-CAPLOCK-ARCH", "SRC-LANDLOCK-V6"]
+
+  [[controls.conflicts]]
+  when_workload = "autonomous_coding_agent"
+  action = "adapt"
+  adapted_value = "route_approved_registries_via_caplock_l7_proxy"
+  rationale = "Coding agents needing package registries or model downloads must pull from an offline cache or L7 allowlisting broker rather than direct internet egress."
+  compensating_controls = ["SW-AIH-008", "SW-AIH-013"]
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "SC-7(5)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "owasp_agentic"
+  clause = "ASI02 Egress Containment"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_attack"
+  clause = "Exfiltration"
+  level = "recommended"
+
+  [[controls.regulations]]
+  id = "mitre_d3fend"
+  clause = "Isolate"
+  level = "recommended"
+
+[[controls]]
+id = "SW-AIH-017"
+title = "Integrate BULKHEAD eBPF LSM Flight Recorder and Sub-200ms Min-Cut Airlock Containment"
+domain = "ai_agents_mcp_llm_hosts"
+tiers = ["t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l3_paranoid"
+severity = "high"
+blast_radius = "low"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-AIH-014"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "ai.bulkhead_bpfence_active"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Kernel-level BPFence hooks and X-Caplock-Lineage taint propagation isolate rogue sub-agents surgically via Dinic Min-Cut Airlock while capturing pre-prune forensics."
+attack_primitive = "Rogue agent process spawning, persistence staging in memfd/overlayfs, or unauthorized model-weight mmap access."
+remediation_summary = "Deploy BULKHEAD in enforce mode aligned with KSPP sysctls, scoped CAP_BPF, and X-Caplock-Lineage correlation."
+artifact_kind = "bulkhead_toml"
+artifact_snippet = """# /etc/bulkhead/bulkhead-hardening.toml
+[enforcement]
+mode = "enforce"
+bpfence_lsm = true
+airlock_min_cut_ms = 200
+capture_pre_prune_forensics = true
+track_caplock_lineage = true
+protect_model_weight_mmap = true"""
+verify_cmd = "bulkhead status --json | jq -e '.bpfence_active == true'"
+rollback_cmd = "Switch BULKHEAD enforcement.mode to audit while resolving benign lineage alerts."
+source_refs = ["SRC-BULKHEAD-ARCH", "SRC-CAPLOCK-ARCH", "SRC-CILIUM-TETRAGON"]
+
+  [[controls.regulations]]
+  id = "eu_ai_act"
+  clause = "Art. 15(5) Runtime Resilience"
+  level = "recommended"
+
+  [[controls.regulations]]
+  id = "dora"
+  clause = "Art. 10"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_d3fend"
+  clause = "Evict"
+  level = "recommended"
+
+[[controls]]
+id = "SW-AIH-018"
+title = "Enforce Keyless LLM Broker (CAPLOCK) and Read-Only Offline Threat Intel (BORESIGHT)"
+domain = "ai_agents_mcp_llm_hosts"
+tiers = ["t4_ai_agent_mcp_host", "t3_container_k8s_cloud"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-AIH-008", "SW-AIH-016"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "ai.keyless_llm_broker_active"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Keeping raw provider API keys inside a dedicated keyless LLM broker and mounting BORESIGHT intel corpora read-only prevents API key theft and corpus poisoning."
+attack_primitive = "Exfiltration of raw LLM provider API keys from agent environment variables or tampering with local security intelligence indices."
+remediation_summary = "Route LLM API calls through CAPLOCK keyless broker with zero raw keys in agent environments, and mount BORESIGHT corpora read-only with BORESIGHT_API_TOKENS auth."
+artifact_kind = "caplock_toml"
+artifact_snippet = """[keyless_llm_broker]
+bind_addr = "127.0.0.1:8080"
+inject_provider_auth_in_broker = true
+strip_agent_api_keys = true
+
+[boresight_integration]
+corpus_mount_readonly = true
+require_api_token = true
+offline_only = true"""
+verify_cmd = "caplock broker health && findmnt -n -o OPTIONS /var/lib/boresight 2>/dev/null | grep -q ro"
+rollback_cmd = "Rotate provider API keys immediately if any raw key is exposed outside the broker."
+source_refs = ["SRC-CAPLOCK-ARCH", "SRC-BORESIGHT-ARCH", "SRC-OWASP-AGENTIC-2026"]
+
+  [[controls.regulations]]
+  id = "owasp_agentic"
+  clause = "ASI03 Secret Isolation"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "soc2"
+  clause = "CC6.1"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_d3fend"
+  clause = "Harden"
+  level = "recommended"

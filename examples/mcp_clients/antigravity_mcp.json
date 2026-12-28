@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "shearwall": {
+      "command": "shearwall",
+      "args": [
+        "mcp",
+        "--workspace-dir",
+        "/path/to/workspace"
+      ],
+      "env": {
+        "NO_COLOR": "1"
+      }
+    }
+  }
+}

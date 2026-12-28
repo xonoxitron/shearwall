@@ -1,0 +1,22 @@
+[package]
+name = "shearwall-probe"
+description = "Universal read-only live and offline target prober emitting privacy-redacted cryptographic snapshots"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+homepage.workspace = true
+repository.workspace = true
+
+[dependencies]
+shearwall-core = { workspace = true, features = ["std"] }
+shearwall-kb = { workspace = true }
+serde = { workspace = true, features = ["std"] }
+serde_json = { workspace = true, features = ["std"] }
+blake3 = { workspace = true, features = ["std"] }
+sha2 = { workspace = true, features = ["std"] }
+hex = { workspace = true, features = ["std"] }
+
+[lints]
+workspace = true

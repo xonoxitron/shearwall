@@ -1,0 +1,565 @@
+domain = "mcu_wifi_web_iot"
+
+[[controls]]
+id = "SW-IOT-001"
+title = "Enforce WPA3-SAE with Hash-to-Element (H2E) and Constant-Time Groups"
+domain = "mcu_wifi_web_iot"
+tiers = ["t0_bare_metal_mcu", "t1_embedded_linux"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "medium"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-MCU-010"]
+workloads_required = ["mcu_wifi_web_server"]
+workloads_excluded = []
+probe_key = "wifi.auth_mode"
+probe_op = "eq"
+probe_expected = "wpa3_sae_h2e"
+rationale = "Eliminates offline dictionary attacks, WPA2 handshake nonce reuse, and WPA3 hunting-and-pecking timing leaks."
+attack_primitive = "WPA2 KRACK nonce reinstallation and WPA3 Dragonblood timing/downgrade attacks (Vanhoef & Piessens CCS 2017; Vanhoef & Ronen S&P 2020)."
+remediation_summary = "Set authmode=WIFI_AUTH_WPA3_PSK with SAE_PWE_HASH_TO_ELEMENT enabled and disable WEP/TKIP/WPA2-only modes."
+artifact_kind = "esp_sdkconfig"
+artifact_snippet = "CONFIG_ESP_WIFI_SOFTAP_SAE_SUPPORT=y\nCONFIG_ESP_WIFI_ENABLE_SAE_H2E=y\nCONFIG_ESP_WIFI_ENABLE_WPA3_SAE=y\nCONFIG_ESP_WIFI_WPA3_COMPATIBLE_SUPPORT=n"
+verify_cmd = "grep -E 'CONFIG_ESP_WIFI_(ENABLE_SAE_H2E|ENABLE_WPA3_SAE)=y' sdkconfig"
+rollback_cmd = "Temporarily enable WIFI_AUTH_WPA2_WPA3_PSK only when legacy_wifi_clients workload is explicitly declared."
+source_refs = ["SRC-VANHOEF-DRAGONBLOOD", "SRC-VANHOEF-KRACK", "SRC-ESP-IDF-SEC"]
+
+  [[controls.conflicts]]
+  when_workload = "legacy_wifi_clients"
+  action = "adapt"
+  adapted_value = "wpa2_wpa3_transition_pmf_capable"
+  rationale = "Legacy 802.11n clients without WPA3-SAE require transition mode during migration."
+  compensating_controls = ["SW-IOT-002", "SW-IOT-007"]
+
+  [[controls.regulations]]
+  id = "en_18031"
+  clause = "EN 18031-1 §6.2.6 (NET-1)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "eu_cra"
+  clause = "Annex I Part I §2(f)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "etsi_en_303_645"
+  clause = "Provision 5.5-1"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-IOT-002"
+title = "Mandate 802.11w Protected Management Frames (PMF Required)"
+domain = "mcu_wifi_web_iot"
+tiers = ["t0_bare_metal_mcu", "t1_embedded_linux"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "low"
+effort = "trivial"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-IOT-001"]
+workloads_required = ["mcu_wifi_web_server"]
+workloads_excluded = []
+probe_key = "wifi.pmf_mode"
+probe_op = "eq"
+probe_expected = "required"
+rationale = "Cryptographically authenticates Wi-Fi deauthentication and disassociation management frames to stop forced reconnect attacks."
+attack_primitive = "Spoofed 802.11 deauth/disassoc frames enabling rogue AP evil-twin redirection and handshake capture (Vanhoef KRACK / Dragonblood)."
+remediation_summary = "Set pmf_cfg.capable=true and pmf_cfg.required=true in ESP-IDF wifi_config_t or ieee80211w=2 in hostapd/wpa_supplicant."
+artifact_kind = "c_header"
+artifact_snippet = "wifi_config_t cfg = {\n    .sta = { .threshold.authmode = WIFI_AUTH_WPA3_PSK,\n             .pmf_cfg = { .capable = true, .required = true } },\n};"
+verify_cmd = "grep -rn 'pmf_cfg' firmware/wifi/ | grep -q 'required = true'"
+rollback_cmd = "Set pmf_cfg.required=false only when paired with legacy_wifi_clients exception."
+source_refs = ["SRC-VANHOEF-KRACK", "SRC-VANHOEF-DRAGONBLOOD", "SRC-ESP-IDF-SEC"]
+
+  [[controls.conflicts]]
+  when_workload = "legacy_wifi_clients"
+  action = "adapt"
+  adapted_value = "pmf_capable_optional"
+  rationale = "Older IoT access points lacking 802.11w reject PMF-required stations."
+  compensating_controls = ["SW-IOT-007", "SW-IOT-008"]
+
+  [[controls.regulations]]
+  id = "en_18031"
+  clause = "EN 18031-1 §6.2.6 (NET-1)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "eu_cra"
+  clause = "Annex I Part I §2(h)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_d3fend"
+  clause = "Harden"
+  level = "recommended"
+
+[[controls]]
+id = "SW-IOT-003"
+title = "Enforce Wi-Fi Driver Patches Rejecting FragAttacks Mixed and Plaintext Fragments"
+domain = "mcu_wifi_web_iot"
+tiers = ["t0_bare_metal_mcu", "t1_embedded_linux"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "none"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["mcu_wifi_web_server"]
+workloads_excluded = []
+probe_key = "wifi.fragattacks_patched"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Blocks arbitrary frame injection and plaintext exfiltration across Wi-Fi aggregation and fragmentation queues."
+attack_primitive = "A-MSDU aggregation flag forgery and mixed-key/unencrypted fragment reassembly in 802.11 drivers (Vanhoef USENIX Sec 2021 FragAttacks)."
+remediation_summary = "Upgrade Wi-Fi SDK/supplicant to FragAttacks-patched release (ESP-IDF >= 4.4 / Zephyr >= 3.2) and verify fragment cache flush on roam."
+artifact_kind = "esp_sdkconfig"
+artifact_snippet = "# Require ESP-IDF >= v5.1 LTS (includes CVE-2020-24586/24587/24588 FragAttacks fixes)\nCONFIG_ESP_WIFI_RX_BA_WIN=6"
+verify_cmd = "idf.py --version && grep -E 'CONFIG_ESP_WIFI' sdkconfig"
+rollback_cmd = "Pin to previous FragAttacks-patched LTS release; never revert to unpatched Wi-Fi blobs."
+source_refs = ["SRC-VANHOEF-FRAGATTACKS", "SRC-ESP-IDF-SEC"]
+
+  [[controls.regulations]]
+  id = "eu_cra"
+  clause = "Annex I Part I §2(a),(c)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "cisa_kev"
+  clause = "Wi-Fi Driver Patch Baseline"
+  level = "recommended"
+
+  [[controls.regulations]]
+  id = "nist_ir_8259"
+  clause = "Software Update"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-IOT-004"
+title = "Randomize lwIP TCP Initial Sequence Numbers via Hardware TRNG"
+domain = "mcu_wifi_web_iot"
+tiers = ["t0_bare_metal_mcu"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "none"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-MCU-010"]
+workloads_required = ["lwip"]
+workloads_excluded = []
+probe_key = "lwip.trng_tcp_isn"
+probe_op = "eq"
+probe_expected = "enabled"
+rationale = "Eliminates predictable TCP sequence numbers that allow blind off-path connection hijacking and resets."
+attack_primitive = "Predictable counter-based TCP ISNs in embedded RTOS TCP/IP stacks enabling off-path injection (Zimperium FreeRTOS+TCP / Amnesia:33)."
+remediation_summary = "Define LWIP_HOOK_TCP_ISN(local_ip, local_port, remote_ip, remote_port) backed by SipHash/SHA-256 keyed from the hardware TRNG."
+artifact_kind = "lwipopts_h"
+artifact_snippet = "#define LWIP_HOOK_TCP_ISN(src, sport, dst, dport) sw_trng_tcp_isn((src), (sport), (dst), (dport))\n#define LWIP_RAND() ((u32_t)esp_random())"
+verify_cmd = "grep -rn 'LWIP_HOOK_TCP_ISN' firmware/include/lwipopts.h"
+rollback_cmd = "Keep LWIP_RAND wired to HW TRNG; never revert to static counter ISN."
+source_refs = ["SRC-ZIMPERIUM-FREERTOS", "SRC-FORESCOUT-AMNESIA33", "SRC-JSOF-RIPPLE20"]
+
+  [[controls.regulations]]
+  id = "en_18031"
+  clause = "EN 18031-1 §6.2.6 (NET-2)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "eu_cra"
+  clause = "Annex I Part I §2(a),(f)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "owasp_iot"
+  clause = "ISVS-C1 Network Stack Hardening"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-IOT-005"
+title = "Disable IPv4 and IPv6 Packet Fragmentation and Reassembly in lwIP"
+domain = "mcu_wifi_web_iot"
+tiers = ["t0_bare_metal_mcu"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "low"
+effort = "trivial"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["lwip"]
+workloads_excluded = []
+probe_key = "lwip.ip_reassembly"
+probe_op = "eq"
+probe_expected = "0"
+rationale = "Removes a notorious parser and memory-exhaustion attack surface in constrained RTOS network stacks."
+attack_primitive = "Out-of-bounds reads and heap exhaustion via crafted IP fragments in embedded TCP/IP stacks (Ripple20, Amnesia:33, CVE-2020-22283)."
+remediation_summary = "Set IP_REASSEMBLY=0, IP_FRAG=0, and LWIP_IPV6_REASS=0 in lwipopts.h and enforce standard MTU <= 1500."
+artifact_kind = "lwipopts_h"
+artifact_snippet = "#define IP_REASSEMBLY 0\n#define IP_FRAG 0\n#define LWIP_IPV6_REASS 0\n#define LWIP_IPV6_FRAG 0"
+verify_cmd = "grep -E 'IP_REASSEMBLY 0|IP_FRAG 0' firmware/include/lwipopts.h"
+rollback_cmd = "If a legacy UDP protocol requires fragmentation, cap IP_REASS_MAX_PBUFS=4 and IP_REASS_MAXAGE=3."
+source_refs = ["SRC-JSOF-RIPPLE20", "SRC-FORESCOUT-AMNESIA33", "SRC-ZIMPERIUM-FREERTOS"]
+
+  [[controls.regulations]]
+  id = "eu_cra"
+  clause = "Annex I Part I §2(h),(j)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "en_18031"
+  clause = "EN 18031-1 §6.2.6 (NET-3)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "iec_62443"
+  clause = "IEC 62443-4-2 CR 7.1"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-IOT-006"
+title = "Enforce lwIP SYN-Flood Bounds, Static Mempool Caps and MPU Task Isolation"
+domain = "mcu_wifi_web_iot"
+tiers = ["t0_bare_metal_mcu"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-MCU-004", "SW-IOT-005"]
+workloads_required = ["lwip"]
+workloads_excluded = []
+probe_key = "lwip.syn_mempool_bounded"
+probe_op = "eq"
+probe_expected = "enabled"
+rationale = "Prevents remote SYN floods or malformed packet bursts from exhausting MCU SRAM or crashing real-time control tasks."
+attack_primitive = "Unbounded TCP PCB allocation and dynamic heap fragmentation causing remote DoS on 512 KiB MCUs (Amnesia:33 / lwIP audits)."
+remediation_summary = "Bound MEMP_NUM_TCP_PCB_LISTEN, TCP_LISTEN_BACKLOG, and MEM_SIZE via static pools and isolate lwIP tcpip_thread with MPU."
+artifact_kind = "lwipopts_h"
+artifact_snippet = "#define MEM_USE_POOLS 1\n#define MEMP_NUM_TCP_PCB 8\n#define MEMP_NUM_TCP_PCB_LISTEN 2\n#define TCP_LISTEN_BACKLOG 1\n#define TCP_DEFAULT_LISTEN_BACKLOG 4\n#define LWIP_TCP_KEEPALIVE 1"
+verify_cmd = "grep -E 'TCP_LISTEN_BACKLOG 1|MEMP_NUM_TCP_PCB 8' firmware/include/lwipopts.h"
+rollback_cmd = "Adjust MEMP_NUM_TCP_PCB within verified static SRAM budget if legitimate concurrent sessions exceed 8."
+source_refs = ["SRC-FORESCOUT-AMNESIA33", "SRC-ZIMPERIUM-FREERTOS", "SRC-QUARKSLAB-MCU"]
+
+  [[controls.regulations]]
+  id = "eu_cra"
+  clause = "Annex I Part I §2(h)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "iec_62443"
+  clause = "IEC 62443-4-2 CR 7.1 / CR 7.2"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "owasp_iot"
+  clause = "ISVS-C1 Resource Exhaustion Defense"
+  level = "recommended"
+
+[[controls]]
+id = "SW-IOT-007"
+title = "Enforce mbedTLS TLS 1.3 ECDHE AEAD-Only with Bounded Content Buffers"
+domain = "mcu_wifi_web_iot"
+tiers = ["t0_bare_metal_mcu"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "medium"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-MCU-010"]
+workloads_required = ["mbed_tls"]
+workloads_excluded = []
+probe_key = "mbedtls.tls13_aead_bounded"
+probe_op = "eq"
+probe_expected = "enabled"
+rationale = "Provides forward-secret authenticated transport encryption while preventing 16 KiB TLS records from fragmenting constrained MCU heaps."
+attack_primitive = "TLS downgrade to CBC/RSA suites, Bleichenbacher padding oracles, and heap exhaustion on 512 KiB SRAM targets (RFC 8446 / Zimperium mbedTLS)."
+remediation_summary = "Enable MBEDTLS_SSL_PROTO_TLS1_3 with AES-128-GCM/ChaCha20-Poly1305 and ECDSA-P256, disable TLS 1.0/1.1, and cap MBEDTLS_SSL_IN_CONTENT_LEN=4096."
+artifact_kind = "mbedtls_config_h"
+artifact_snippet = "#define MBEDTLS_SSL_PROTO_TLS1_3\n#undef MBEDTLS_SSL_PROTO_TLS1_2\n#define MBEDTLS_SSL_IN_CONTENT_LEN 4096\n#define MBEDTLS_SSL_OUT_CONTENT_LEN 4096\n#define MBEDTLS_SSL_MAX_FRAGMENT_LENGTH\n#define MBEDTLS_ECP_DP_SECP256R1_ENABLED\n#define MBEDTLS_GCM_C"
+verify_cmd = "grep -E 'MBEDTLS_SSL_PROTO_TLS1_3|MBEDTLS_SSL_IN_CONTENT_LEN 4096' firmware/include/mbedtls_config.h"
+rollback_cmd = "If interoperability with TLS 1.2 peers is required, allow TLS 1.2 exclusively with ECDHE-ECDSA-AES128-GCM-SHA256."
+source_refs = ["SRC-RFC-8446-TLS13", "SRC-ZIMPERIUM-FREERTOS", "SRC-BSI-TR-02102"]
+
+  [[controls.conflicts]]
+  when_workload = "hard_realtime_isr"
+  action = "adapt"
+  adapted_value = "tls13_hw_accel_or_psk_ecdhe"
+  rationale = "Software ECDHE handshakes can exceed strict real-time latency budgets unless offloaded to hardware ECC accelerators."
+  compensating_controls = ["SW-MCU-004", "SW-IOT-008"]
+
+  [[controls.regulations]]
+  id = "en_18031"
+  clause = "EN 18031-1 §6.2.6 (NET-1) / §6.2.7 (CRY)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "eu_cra"
+  clause = "Annex I Part I §2(f)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "etsi_en_303_645"
+  clause = "Provision 5.5-1"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "bsi_grundschutz"
+  clause = "BSI TR-02102-2 §3.3"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-IOT-008"
+title = "Enforce SPKI Certificate Pinning and Strict Verification for Outbound TLS"
+domain = "mcu_wifi_web_iot"
+tiers = ["t0_bare_metal_mcu", "t1_embedded_linux"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "medium"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-IOT-007"]
+workloads_required = ["mbed_tls"]
+workloads_excluded = []
+probe_key = "mbedtls.cert_verify_mode"
+probe_op = "eq"
+probe_expected = "required_with_spki_pin"
+rationale = "Stops rogue CA and local LAN MitM interception of IoT telemetry, cloud control channels, and OTA downloads."
+attack_primitive = "Disabled certificate verification (MBEDTLS_SSL_VERIFY_NONE) or rogue intermediate CA MitM against embedded clients (OWASP IoT)."
+remediation_summary = "Enforce MBEDTLS_SSL_VERIFY_REQUIRED with hostname check and pin primary plus backup SPKI SHA-256 digests updated via signed OTA."
+artifact_kind = "c_header"
+artifact_snippet = "mbedtls_ssl_conf_authmode(&conf, MBEDTLS_SSL_VERIFY_REQUIRED);\nmbedtls_ssl_set_hostname(&ssl, SW_CLOUD_FQDN);\n/* Verify leaf or intermediate SPKI SHA-256 against primary + backup pin slots */"
+verify_cmd = "grep -rn 'MBEDTLS_SSL_VERIFY_NONE' firmware/ && exit 1 || echo 'OK: strict TLS verification'"
+rollback_cmd = "Rotate SPKI pin via signed backup pin slot before retiring the primary CA key."
+source_refs = ["SRC-OWASP-IOT", "SRC-RFC-8446-TLS13", "SRC-ETSI-EN-303-645"]
+
+  [[controls.regulations]]
+  id = "en_18031"
+  clause = "EN 18031-1 §6.2.6 (NET-1)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "etsi_en_303_645"
+  clause = "Provision 5.5-6"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "owasp_iot"
+  clause = "ISVS-C2 TLS Validation"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-IOT-009"
+title = "Disable Plaintext HTTP Fallback and Serve Embedded Admin UI Over HTTPS Only"
+domain = "mcu_wifi_web_iot"
+tiers = ["t0_bare_metal_mcu", "t1_embedded_linux"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-IOT-007"]
+workloads_required = ["mcu_wifi_web_server"]
+workloads_excluded = []
+probe_key = "iot_http.plaintext_enabled"
+probe_op = "eq"
+probe_expected = "false"
+rationale = "Eliminates cleartext credential sniffing and active response tampering on local Wi-Fi and LAN segments."
+attack_primitive = "Passive Wi-Fi/LAN credential capture and active session hijacking over plaintext HTTP port 80 admin interfaces (OWASP IoT)."
+remediation_summary = "Disable port 80 admin handlers (or emit 301 redirect only) and bind embedded web endpoints exclusively to httpd_ssl_start() on port 443."
+artifact_kind = "c_header"
+artifact_snippet = "httpd_ssl_config_t conf = HTTPD_SSL_CONFIG_DEFAULT();\nconf.transport_mode = HTTPD_SSL_TRANSPORT_SECURE;\nconf.port_secure = 443;\nconf.max_open_sockets = 3;"
+verify_cmd = "grep -rn 'HTTPD_SSL_TRANSPORT_INSECURE' firmware/ && exit 1 || echo 'OK: HTTPS only'"
+rollback_cmd = "Never expose authenticated routes over plaintext; permit port 80 strictly for captive-portal redirect during initial setup."
+source_refs = ["SRC-OWASP-IOT", "SRC-EU-CRA", "SRC-EN-18031"]
+
+  [[controls.regulations]]
+  id = "eu_cra"
+  clause = "Annex I Part I §2(f)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "en_18031"
+  clause = "EN 18031-1 §6.2.6 (NET-1)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "etsi_en_303_645"
+  clause = "Provision 5.5-1"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-IOT-010"
+title = "Enforce Strict HTTP Host Allowlist and Reject Ambiguous Framing"
+domain = "mcu_wifi_web_iot"
+tiers = ["t0_bare_metal_mcu", "t1_embedded_linux"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-IOT-009"]
+workloads_required = ["mcu_wifi_web_server"]
+workloads_excluded = []
+probe_key = "iot_http.host_and_framing_strict"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Blocks browser-mediated DNS rebinding into local-network MCU APIs and prevents HTTP request smuggling in minimal parsers."
+attack_primitive = "DNS rebinding bypassing browser Same-Origin Policy against local-IP IoT web servers and CL/TE parser desynchronization (OWASP IoT)."
+remediation_summary = "Reject any HTTP request whose Host header is absent or not in the device's exact LAN IP/mDNS allowlist, and reject dual Content-Length/Transfer-Encoding headers (pair with CAISSON LangSec grammar bounds)."
+artifact_kind = "c_header"
+artifact_snippet = "static bool sw_validate_http_host(const char *host, const char *allowed_ip, const char *allowed_mdns) {\n    if (!host || host[0] == '\\0') return false;\n    return (strcmp(host, allowed_ip) == 0) || (strcmp(host, allowed_mdns) == 0);\n}"
+verify_cmd = "curl -sk -H 'Host: evil.example' https://<device-ip>/api/status -o /dev/null -w '%{http_code}' | grep -q '^403$'"
+rollback_cmd = "Add newly assigned static hostname or mDNS alias to the explicit Host allowlist rather than disabling validation."
+source_refs = ["SRC-OWASP-IOT", "SRC-CAISSON-ARCH", "SRC-EU-CRA"]
+
+  [[controls.regulations]]
+  id = "owasp_asvs"
+  clause = "ASVS V14.5 HTTP Request Validation"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "eu_cra"
+  clause = "Annex I Part I §2(d),(j)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_d3fend"
+  clause = "Harden"
+  level = "recommended"
+
+[[controls]]
+id = "SW-IOT-011"
+title = "Enforce Unique Per-Device Credentials, Constant-Time Comparison and Lockout"
+domain = "mcu_wifi_web_iot"
+tiers = ["t0_bare_metal_mcu", "t1_embedded_linux"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "none"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-MCU-010", "SW-MCU-013"]
+workloads_required = ["mcu_wifi_web_server"]
+workloads_excluded = []
+probe_key = "iot_http.auth_hardening"
+probe_op = "eq"
+probe_expected = "unique_const_time_lockout"
+rationale = "Eliminates universal factory default passwords, timing side channels, and online credential stuffing against embedded logins."
+attack_primitive = "Factory default credential botnets (Mirai class) and byte-by-byte memcmp timing leaks on embedded login handlers (OWASP IoT / UK PSTI)."
+remediation_summary = "Provision factory-unique random credentials per unit, store Argon2id/PBKDF2 hashes, verify with constant-time compare, and enforce exponential backoff after 5 failures."
+artifact_kind = "c_header"
+artifact_snippet = "static bool sw_ct_equal(const uint8_t *a, const uint8_t *b, size_t len) {\n    volatile uint8_t diff = 0;\n    for (size_t i = 0; i < len; i++) { diff |= (uint8_t)(a[i] ^ b[i]); }\n    return diff == 0;\n}"
+verify_cmd = "grep -rn 'sw_ct_equal' firmware/auth/ && ! grep -rniE 'admin123|default_pass' firmware/"
+rollback_cmd = "Factory reset must regenerate or restore only the unique per-device credential printed on physical label."
+source_refs = ["SRC-OWASP-IOT", "SRC-ETSI-EN-303-645", "SRC-UK-PSTI", "SRC-EU-CRA"]
+
+  [[controls.regulations]]
+  id = "eu_cra"
+  clause = "Annex I Part I §2(b),(d)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "en_18031"
+  clause = "EN 18031-1 §6.2.2 (AUM)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "etsi_en_303_645"
+  clause = "Provision 5.1-1 / 5.1-2"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "uk_psti"
+  clause = "Schedule 1 §1 Universal Default Passwords"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-IOT-012"
+title = "Enforce CSRF Tokens, SameSite=Strict Cookies and Strict Body/Header Caps"
+domain = "mcu_wifi_web_iot"
+tiers = ["t0_bare_metal_mcu", "t1_embedded_linux"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "none"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-IOT-009", "SW-IOT-010"]
+workloads_required = ["mcu_wifi_web_server"]
+workloads_excluded = []
+probe_key = "iot_http.csrf_and_body_caps"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Stops cross-site state-changing requests from malicious websites and caps HTTP buffer memory against SRAM exhaustion."
+attack_primitive = "Drive-by CSRF reconfiguring LAN IoT devices and oversized HTTP header/body payloads exhausting MCU heap (OWASP IoT)."
+remediation_summary = "Require per-session TRNG CSRF tokens on all mutating routes, set Secure; HttpOnly; SameSite=Strict cookies, and cap headers <= 1024 B and body <= 4096 B."
+artifact_kind = "esp_sdkconfig"
+artifact_snippet = "CONFIG_HTTPD_MAX_REQ_HDR_LEN=1024\nCONFIG_HTTPD_MAX_URI_LEN=256\n/* Set-Cookie: sid=<hex>; Path=/; Secure; HttpOnly; SameSite=Strict */\n/* Reject POST/PUT/DELETE without matching X-CSRF-Token header or body > 4096 B */"
+verify_cmd = "grep -E 'CONFIG_HTTPD_MAX_REQ_HDR_LEN=1024|CONFIG_HTTPD_MAX_URI_LEN=256' sdkconfig"
+rollback_cmd = "Raise body limit strictly on the signed OTA upload endpoint via streaming chunk handler, keeping general API cap <= 4096 B."
+source_refs = ["SRC-OWASP-IOT", "SRC-ESP-IDF-SEC"]
+
+  [[controls.regulations]]
+  id = "owasp_asvs"
+  clause = "ASVS V4.2 CSRF & Input Bounds"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "eu_cra"
+  clause = "Annex I Part I §2(d),(h)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "en_18031"
+  clause = "EN 18031-1 §6.2.1 (ACM)"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-IOT-013"
+title = "Enforce Captive-Portal Provisioning Auto-Timeout and Interface Teardown"
+domain = "mcu_wifi_web_iot"
+tiers = ["t0_bare_metal_mcu", "t1_embedded_linux"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-IOT-001"]
+workloads_required = ["mcu_captive_portal"]
+workloads_excluded = []
+probe_key = "wifi.captive_portal_timeout_s"
+probe_op = "lte"
+probe_expected = "600"
+rationale = "Prevents devices from leaving an open or weakly protected SoftAP provisioning interface exposed permanently after onboarding."
+attack_primitive = "Persistent unauthenticated Wi-Fi provisioning SoftAP allowing nearby attackers to hijack device onboarding or credentials."
+remediation_summary = "Require physical button press to enter provisioning mode, automatically tear down SoftAP within 600 s or immediately upon STA onboarding, and wipe temporary credentials."
+artifact_kind = "c_header"
+artifact_snippet = "#define SW_PROVISIONING_MAX_WINDOW_S 600u\n/* Start SoftAP only after physical button press; stop SoftAP immediately on STA connect or timeout */"
+verify_cmd = "grep -rn 'SW_PROVISIONING_MAX_WINDOW_S' firmware/wifi/"
+rollback_cmd = "Allow re-entering provisioning solely via authenticated admin UI or physical hardware reset button."
+source_refs = ["SRC-ETSI-EN-303-645", "SRC-OWASP-IOT", "SRC-NIST-IR-8259"]
+
+  [[controls.regulations]]
+  id = "etsi_en_303_645"
+  clause = "Provision 5.6-1 / 5.12-1"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "eu_cra"
+  clause = "Annex I Part I §2(b),(j)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "en_18031"
+  clause = "EN 18031-1 §6.2.1 (ACM-1)"
+  level = "mandatory"

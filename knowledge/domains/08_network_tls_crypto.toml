@@ -1,0 +1,536 @@
+domain = "network_tls_crypto"
+
+[[controls]]
+id = "SW-NET-001"
+title = "Enforce Default-Deny nftables Ingress Firewall Policy"
+domain = "network_tls_crypto"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "high"
+effort = "low"
+requires_quorum = false
+anti_lockout = true
+depends_on = ["SW-AUTH-001"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "firewall.nftables_ingress_drop"
+probe_op = "eq"
+probe_expected = "drop"
+rationale = "Drops all unsolicited inbound IPv4/IPv6 traffic by default, exposing only explicitly allowlisted ports and source CIDRs."
+attack_primitive = "Unauthorized lateral scanning and exploitation of accidentally bound loopback/internal services."
+remediation_summary = "Deploy atomic inet nftables input chain with policy drop, allowing lo, established/related, and verified admin SSH CIDR first."
+artifact_kind = "nftables"
+artifact_snippet = "table inet shearwall {\n  chain input {\n    type filter hook input priority 0; policy drop;\n    iif \"lo\" accept\n    ct state invalid drop\n    ct state established,related accept\n    ip saddr @admin_cidrs tcp dport 22 accept\n  }\n}"
+verify_cmd = "nft -c -f /etc/nftables.conf && nft list chain inet shearwall input | grep -q 'policy drop'"
+rollback_cmd = "Timed dead-man canary automatically executes nft -f /etc/nftables.conf.bak if operator fails to confirm."
+source_refs = ["SRC-CIS-LINUX", "SRC-ANSSI-BP028", "SRC-NIST-SP-800-53"]
+
+  [[controls.regulations]]
+  id = "cis_benchmarks"
+  clause = "CIS Linux §4.2 Host Firewall"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "pci_dss_4"
+  clause = "Req 1.2.1 / 1.3.1"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nis2"
+  clause = "Art. 21(2)(a)"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-NET-002"
+title = "Enforce Default-Deny nftables Egress Allowlist Policy"
+domain = "network_tls_crypto"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "high"
+effort = "medium"
+requires_quorum = false
+anti_lockout = true
+depends_on = ["SW-NET-001"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "firewall.nftables_egress_drop"
+probe_op = "eq"
+probe_expected = "drop"
+rationale = "Blocks reverse shells, unauthorized data exfiltration, and unexpected cloud metadata/C2 callbacks from compromised workloads."
+attack_primitive = "Post-compromise outbound C2 beaconing, reverse shell dialing, and bulk exfiltration over unfiltered egress."
+remediation_summary = "Configure nftables output chain with policy drop, explicitly allowlisting only required DNS/DoT, NTS, package mirror, and peer service destinations."
+artifact_kind = "nftables"
+artifact_snippet = "table inet shearwall {\n  chain output {\n    type filter hook output priority 0; policy drop;\n    oif \"lo\" accept\n    ct state established,related accept\n    ip daddr @allowed_egress tcp dport { 443, 853 } accept\n    udp dport 123 accept\n  }\n}"
+verify_cmd = "nft list chain inet shearwall output | grep -q 'policy drop'"
+rollback_cmd = "Revert output chain policy to accept via backed-up /etc/nftables.conf.bak if a required dependency endpoint is missing from @allowed_egress."
+source_refs = ["SRC-NIST-SP-800-53", "SRC-ANSSI-BP028", "SRC-DONENFELD-WIREGUARD"]
+
+  [[controls.regulations]]
+  id = "pci_dss_4"
+  clause = "Req 1.3.2 Outbound Restrictions"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "dora"
+  clause = "Art. 9(2)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_attack"
+  clause = "Exfiltration"
+  level = "recommended"
+
+[[controls]]
+id = "SW-NET-003"
+title = "Enforce Strict Reverse Path Filtering (rp_filter=1)"
+domain = "network_tls_crypto"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "medium"
+blast_radius = "medium"
+effort = "trivial"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "sysctl.net.ipv4.conf.all.rp_filter"
+probe_op = "eq"
+probe_expected = "1"
+rationale = "Drops packets arriving on interfaces that do not match the symmetric return route, stopping IP source-address spoofing."
+attack_primitive = "IP source spoofing and reflection/amplification attacks across multi-homed interfaces."
+remediation_summary = "Set net.ipv4.conf.all.rp_filter = 1 and net.ipv4.conf.default.rp_filter = 1 in /etc/sysctl.d/99-shearwall.conf."
+artifact_kind = "sysctl"
+artifact_snippet = "net.ipv4.conf.all.rp_filter = 1\nnet.ipv4.conf.default.rp_filter = 1"
+verify_cmd = "sysctl -n net.ipv4.conf.all.rp_filter | grep -q '^1$'"
+rollback_cmd = "Set rp_filter=2 (loose mode) on asymmetric-routing Cilium, WireGuard, or multi-WAN router interfaces."
+source_refs = ["SRC-CIS-LINUX", "SRC-ANSSI-BP028", "SRC-DONENFELD-WIREGUARD"]
+
+  [[controls.conflicts]]
+  when_workload = "cilium_ebpf"
+  action = "adapt"
+  adapted_value = "2"
+  rationale = "Asymmetric overlay/direct-routing pod paths in Cilium require loose uRPF (rp_filter=2)."
+  compensating_controls = ["SW-NET-001"]
+
+  [[controls.conflicts]]
+  when_workload = "wire_guard"
+  action = "adapt"
+  adapted_value = "2"
+  rationale = "Asymmetric WireGuard policy routing can drop return packets under strict rp_filter=1."
+  compensating_controls = ["SW-NET-001", "SW-NET-012"]
+
+  [[controls.regulations]]
+  id = "cis_benchmarks"
+  clause = "CIS Linux §3.3.7"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "disa_stig"
+  clause = "RHEL-09-253050"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-NET-004"
+title = "Enable TCP SYN Cookies and RFC 1337 TIME-WAIT Protection"
+domain = "network_tls_crypto"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "none"
+effort = "trivial"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "sysctl.net.ipv4.tcp_syncookies"
+probe_op = "eq"
+probe_expected = "1"
+rationale = "Prevents SYN-flood backlog exhaustion and protects TIME-WAIT sockets against premature RST assassination."
+attack_primitive = "TCP SYN-flood denial of service and spoofed RST TIME-WAIT hijacking."
+remediation_summary = "Set net.ipv4.tcp_syncookies = 1 and net.ipv4.tcp_rfc1337 = 1 in /etc/sysctl.d/99-shearwall.conf."
+artifact_kind = "sysctl"
+artifact_snippet = "net.ipv4.tcp_syncookies = 1\nnet.ipv4.tcp_rfc1337 = 1"
+verify_cmd = "sysctl -n net.ipv4.tcp_syncookies net.ipv4.tcp_rfc1337 | tr '\\n' ' ' | grep -q '^1 1 '"
+rollback_cmd = "Non-destructive; safe across all Linux workloads."
+source_refs = ["SRC-CIS-LINUX", "SRC-ANSSI-BP028"]
+
+  [[controls.regulations]]
+  id = "cis_benchmarks"
+  clause = "CIS Linux §3.3.8"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "anssi_bp028"
+  clause = "R12 Network Sysctls"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-NET-005"
+title = "Disable ICMP Redirects, Source Routing and Bogus Broadcasts"
+domain = "network_tls_crypto"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "medium"
+blast_radius = "none"
+effort = "trivial"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "sysctl.net.redirects_and_source_route"
+probe_op = "eq"
+probe_expected = "0"
+rationale = "Prevents on-path attackers from poisoning host routing tables via spoofed ICMP redirects or IP source routing options."
+attack_primitive = "ICMP redirect route hijacking and IP source-routed MitM traffic interception."
+remediation_summary = "Disable accept_redirects, secure_redirects, send_redirects, accept_source_route, and icmp_echo_ignore_broadcasts for IPv4/IPv6."
+artifact_kind = "sysctl"
+artifact_snippet = "net.ipv4.conf.all.accept_redirects = 0\nnet.ipv4.conf.default.accept_redirects = 0\nnet.ipv4.conf.all.send_redirects = 0\nnet.ipv4.conf.all.accept_source_route = 0\nnet.ipv4.icmp_echo_ignore_broadcasts = 1\nnet.ipv6.conf.all.accept_redirects = 0\nnet.ipv6.conf.all.accept_source_route = 0"
+verify_cmd = "sysctl -n net.ipv4.conf.all.accept_redirects net.ipv4.conf.all.accept_source_route | tr '\\n' ' ' | grep -q '^0 0 '"
+rollback_cmd = "Revert individual sysctl key in /etc/sysctl.d/99-shearwall.conf and reload sysctl --system."
+source_refs = ["SRC-CIS-LINUX", "SRC-DISA-STIG", "SRC-ANSSI-BP028"]
+
+  [[controls.regulations]]
+  id = "cis_benchmarks"
+  clause = "CIS Linux §3.3.2 / §3.3.4 / §3.3.5"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "disa_stig"
+  clause = "RHEL-09-253020"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-NET-006"
+title = "Disable IPv4 and IPv6 Packet Forwarding on Non-Router Hosts"
+domain = "network_tls_crypto"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "high"
+effort = "trivial"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "sysctl.net.ipv4.ip_forward"
+probe_op = "eq"
+probe_expected = "0"
+rationale = "Prevents ordinary servers or workstations from silently routing attacker traffic across dual-homed network segments."
+attack_primitive = "Dual-homed host abused as an unauthorized L3 transit router bridging isolated subnets."
+remediation_summary = "Set net.ipv4.ip_forward = 0 and net.ipv6.conf.all.forwarding = 0 unless container/Kubernetes/WireGuard/router workloads require forwarding."
+artifact_kind = "sysctl"
+artifact_snippet = "net.ipv4.ip_forward = 0\nnet.ipv6.conf.all.forwarding = 0"
+verify_cmd = "sysctl -n net.ipv4.ip_forward | grep -q '^0$'"
+rollback_cmd = "Set net.ipv4.ip_forward=1 with strict nftables forward policy drop on container/VPN/router nodes."
+source_refs = ["SRC-CIS-LINUX", "SRC-ANSSI-BP028"]
+
+  [[controls.conflicts]]
+  when_workload = "kubernetes"
+  action = "adapt"
+  adapted_value = "1_with_nftables_forward_drop_and_netpol"
+  rationale = "Kubernetes pod networking requires ip_forward=1; enforce default-deny forward rules and NetworkPolicies."
+  compensating_controls = ["SW-NET-001", "SW-NET-002"]
+
+  [[controls.conflicts]]
+  when_workload = "docker"
+  action = "adapt"
+  adapted_value = "1_with_nftables_forward_drop"
+  rationale = "Docker bridge networking requires ip_forward=1; constrain cross-bridge forwarding via nftables."
+  compensating_controls = ["SW-NET-001", "SW-NET-002"]
+
+  [[controls.conflicts]]
+  when_workload = "wire_guard"
+  action = "adapt"
+  adapted_value = "1_with_wg_zone_acl"
+  rationale = "WireGuard gateway peers require ip_forward=1 restricted to AllowedIPs and forward allowlists."
+  compensating_controls = ["SW-NET-001", "SW-NET-012"]
+
+  [[controls.conflicts]]
+  when_workload = "edge_router_nat"
+  action = "adapt"
+  adapted_value = "1_with_zone_firewall"
+  rationale = "Dedicated edge routers require forwarding strictly mediated by zone firewall rules."
+  compensating_controls = ["SW-EMB-010"]
+
+  [[controls.regulations]]
+  id = "cis_benchmarks"
+  clause = "CIS Linux §3.3.1"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "disa_stig"
+  clause = "RHEL-09-253010"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-NET-007"
+title = "Disable Unauthenticated IPv6 Router Advertisements on Servers"
+domain = "network_tls_crypto"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "medium"
+blast_radius = "low"
+effort = "trivial"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "sysctl.net.ipv6.conf.all.accept_ra"
+probe_op = "eq"
+probe_expected = "0"
+rationale = "Prevents rogue LAN hosts from injecting malicious IPv6 default routes and DNS servers via SLAAC Router Advertisements."
+attack_primitive = "Rogue IPv6 Router Advertisement MitM capturing dual-stack workstation or server traffic."
+remediation_summary = "Set net.ipv6.conf.all.accept_ra = 0 and net.ipv6.conf.default.accept_ra = 0 on statically addressed servers."
+artifact_kind = "sysctl"
+artifact_snippet = "net.ipv6.conf.all.accept_ra = 0\nnet.ipv6.conf.default.accept_ra = 0"
+verify_cmd = "sysctl -n net.ipv6.conf.all.accept_ra | grep -q '^0$'"
+rollback_cmd = "Re-enable accept_ra on DHCPv6/SLAAC workstation interfaces where RA Guard is enforced at the switch."
+source_refs = ["SRC-CIS-LINUX", "SRC-ANSSI-BP028"]
+
+  [[controls.regulations]]
+  id = "cis_benchmarks"
+  clause = "CIS Linux §3.3.9"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "anssi_bp028"
+  clause = "R12"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-NET-008"
+title = "Enforce TLS 1.3 AEAD-Only Ciphers and Hybrid Post-Quantum X25519MLKEM768"
+domain = "network_tls_crypto"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "tls.min_version_and_ciphers"
+probe_op = "eq"
+probe_expected = "tls13_aead_pq"
+rationale = "Eliminates downgrade/CBC padding attacks and protects network confidentiality against future quantum decryption."
+attack_primitive = "TLS 1.0/1.1/CBC downgrade attacks and harvest-now-decrypt-later passive capture (RFC 8446; NIST FIPS 203)."
+remediation_summary = "Enforce TLS 1.3 with AEAD suites (AES-256-GCM, ChaCha20-Poly1305) and X25519MLKEM768:X25519 key exchange groups in OpenSSL/NGINX/Envoy."
+artifact_kind = "ansible"
+artifact_snippet = "ssl_protocols TLSv1.3;\nssl_ecdh_curve X25519MLKEM768:X25519:secp384r1;\nssl_prefer_server_ciphers off;\nssl_session_tickets off;"
+verify_cmd = "openssl s_client -tls1_3 -groups X25519MLKEM768 -connect 127.0.0.1:443 </dev/null 2>&1 | grep -q 'Protocol.*TLSv1.3'"
+rollback_cmd = "Allow TLS 1.2 strictly with ECDHE+AEAD suites only if verified legacy enterprise clients require interoperability."
+source_refs = ["SRC-RFC-8446-TLS13", "SRC-MOZILLA-TLS", "SRC-NIST-FIPS-203", "SRC-BSI-TR-02102"]
+
+  [[controls.regulations]]
+  id = "pci_dss_4"
+  clause = "Req 4.2.1"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "bsi_grundschutz"
+  clause = "BSI TR-02102-2"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nis2"
+  clause = "Art. 21(2)(h)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "gdpr"
+  clause = "Art. 32(1)(a)"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-NET-009"
+title = "Enforce HSTS Preload, DNS CAA Records and Certificate Transparency Monitoring"
+domain = "network_tls_crypto"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "low"
+effort = "trivial"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-NET-008"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "tls.hsts_caa_ct"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Stops SSL-stripping downgrades, restricts which CAs can issue certificates for your domain, and alerts on rogue issuance."
+attack_primitive = "SSLstrip HTTP downgrade and misissued rogue CA certificates intercepting public endpoints (RFC 8446 / Mozilla TLSRef)."
+remediation_summary = "Emit Strict-Transport-Security: max-age=63072000; includeSubDomains; preload, publish DNS CAA issue/iodef records, and monitor CT logs."
+artifact_kind = "ansible"
+artifact_snippet = "add_header Strict-Transport-Security \"max-age=63072000; includeSubDomains; preload\" always;\n# DNS zone: example.com. IN CAA 0 issue \"letsencrypt.org\""
+verify_cmd = "dig +short CAA example.com && curl -sI https://127.0.0.1 | grep -qi 'strict-transport-security'"
+rollback_cmd = "Start with short HSTS max-age=300 before enabling includeSubDomains and preload."
+source_refs = ["SRC-RFC-8446-TLS13", "SRC-MOZILLA-TLS"]
+
+  [[controls.regulations]]
+  id = "owasp_asvs"
+  clause = "ASVS V9.1 TLS & HSTS"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "SC-8 / SC-17"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-NET-010"
+title = "Enforce DNSSEC Validation and Encrypted DNS Transport (DoT/DoH)"
+domain = "network_tls_crypto"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "dns.dnssec_and_dot"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Prevents DNS cache poisoning, on-path query tampering, and plaintext metadata eavesdropping."
+attack_primitive = "Spoofed UDP/53 DNS responses redirecting updates or API calls to attacker hosts (RFC 7858 / RFC 8484)."
+remediation_summary = "Configure systemd-resolved or Unbound with DNSSEC=yes and DNSOverTLS=yes pinning verified upstream TLS resolvers."
+artifact_kind = "systemd"
+artifact_snippet = "# /etc/systemd/resolved.conf.d/99-shearwall.conf\n[Resolve]\nDNS=9.9.9.9#dns.quad9.net 1.1.1.1#cloudflare-dns.com\nDNSSEC=yes\nDNSOverTLS=yes"
+verify_cmd = "resolvectl status | grep -qE 'DNSOverTLS.*yes' && dig +dnssec example.com | grep -q ' ad;'"
+rollback_cmd = "Set DNSOverTLS=opportunistic only inside private internal corporate resolvers lacking TLS listeners."
+source_refs = ["SRC-RFC-7858-DOT", "SRC-NIST-SP-800-53"]
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "SC-20 / SC-21 / SC-22"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "uk_ncsc_caf"
+  clause = "CAF B3.a Protective DNS"
+  level = "recommended"
+
+[[controls]]
+id = "SW-NET-011"
+title = "Publish RPKI ROAs and Enforce BGP Route Origin Validation (Drop Invalid)"
+domain = "network_tls_crypto"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "medium"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "net.bgp_rpki_rov"
+probe_op = "eq"
+probe_expected = "drop_invalid"
+rationale = "Cryptographically validates BGP origin AS announcements to defeat prefix hijacks and accidental route leaks."
+attack_primitive = "Unauthorized BGP prefix announcement diverting production or CA validation traffic (RFC 6811 / RFC 8210)."
+remediation_summary = "Publish signed RPKI ROAs for all owned IP prefixes and configure edge routers (FRR/BIRD) to reject RPKI-Invalid routes via RTR."
+artifact_kind = "ansible"
+artifact_snippet = "# FRR bgpd snippet:\nrpki\n  rpki cache 10.0.0.10 3323 preference 1\nroute-map RPKI-IN deny 10\n  match rpki invalid"
+verify_cmd = "vtysh -c 'show rpki prefix-table' | head -n 5"
+rollback_cmd = "Audit RPKI-Invalid logs in monitor mode before activating drop policy on legacy transit sessions."
+source_refs = ["SRC-RFC-6811-RPKI"]
+
+  [[controls.regulations]]
+  id = "nis2"
+  clause = "Art. 21(2)(a) Routing Security"
+  level = "recommended"
+
+  [[controls.regulations]]
+  id = "nist_csf_2"
+  clause = "PR.IR-01"
+  level = "recommended"
+
+[[controls]]
+id = "SW-NET-012"
+title = "Encrypt East-West L3 Links with WireGuard or IKEv2/IPsec"
+domain = "network_tls_crypto"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "low"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "net.east_west_l3_encrypted"
+probe_op = "eq"
+probe_expected = "wireguard_or_ipsec"
+rationale = "Enforces zero-trust cryptographic authentication and confidentiality on cross-host and inter-site L3 traffic."
+attack_primitive = "Passive sniffing and active injection across shared datacenter or cloud transit networks (Donenfeld NDSS 2017)."
+remediation_summary = "Deploy kernel WireGuard (with per-peer PSK) or IKEv2/IPsec AES-GCM tunnels for all inter-node control and data traffic."
+artifact_kind = "ansible"
+artifact_snippet = "# Kernel WireGuard mesh with Curve25519 + symmetric PSK\nwg show all latest-handshakes"
+verify_cmd = "wg show 2>/dev/null | grep -q 'interface:' || ip xfrm state | grep -q 'proto esp'"
+rollback_cmd = "Keep out-of-band management path active when rotating WireGuard peer keys."
+source_refs = ["SRC-DONENFELD-WIREGUARD", "SRC-NIST-SP-800-53"]
+
+  [[controls.regulations]]
+  id = "nist_800_207"
+  clause = "Zero Trust Encrypted Transport"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "dora"
+  clause = "Art. 9(2)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nydfs_500"
+  clause = "§500.15 Encryption in Transit"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-NET-013"
+title = "Encrypt L2 Datacenter and Cluster Links with IEEE 802.1AE MACsec"
+domain = "network_tls_crypto"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t5_frontier_supercluster"]
+profile = "l3_paranoid"
+severity = "high"
+blast_radius = "medium"
+effort = "high"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "net.l2_macsec_enabled"
+probe_op = "eq"
+probe_expected = "gcm_aes_256"
+rationale = "Protects L2 Ethernet frames at line rate using NIC hardware offload against physical tap and switch-port sniffing."
+attack_primitive = "Fiber tap, switch SPAN mirroring, and ARP/L2 spoofing across high-speed datacenter links (IEEE 802.1AE)."
+remediation_summary = "Enable IEEE 802.1AE MACsec (GCM-AES-256-XPN) with NIC hardware offload and MKA key agreement across cluster switch links."
+artifact_kind = "ansible"
+artifact_snippet = "ip link add link eth0 macsec0 type macsec cipher gcm-aes-256 encrypt on\nip macsec offload macsec0 mac"
+verify_cmd = "ip macsec show | grep -q 'encrypt on'"
+rollback_cmd = "Delete macsec0 virtual link and fall back to encrypted L3 WireGuard/IPsec transport."
+source_refs = ["SRC-IEEE-8021AE-MACSEC"]
+
+  [[controls.regulations]]
+  id = "rand_sl"
+  clause = "SL4/SL5 Fabric Link Encryption"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "SC-8(1)"
+  level = "mandatory"

@@ -1,0 +1,432 @@
+domain = "supply_chain_compiler"
+
+[[controls]]
+id = "SW-BLD-001"
+title = "Compile C/C++ Binaries with OpenSSF Stack, Bounds and Fortify Protections"
+domain = "supply_chain_compiler"
+tiers = ["t0_bare_metal_mcu", "t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "none"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "build.openssf_stack_fortify_flags"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Detects buffer overflows, stack-to-heap clashes, and flexible-array out-of-bounds bugs at compile time and runtime."
+attack_primitive = "Stack buffer smash, stack-clash jumping guard pages, and glibc/memcpy heap overflow in C/C++ binaries (OpenSSF Compiler Guide)."
+remediation_summary = "Enforce -O2 -D_FORTIFY_SOURCE=3 -fstack-protector-strong -fstack-clash-protection -fstrict-flex-arrays=3 across all native C/C++ builds."
+artifact_kind = "compiler_flags"
+artifact_snippet = "CFLAGS += -O2 -D_FORTIFY_SOURCE=3 -fstack-protector-strong -fstack-clash-protection -fstrict-flex-arrays=3 -Wformat -Wformat-security"
+verify_cmd = "hardening-check <binary> | grep -E 'Stack protected: yes|Fortify Source functions: yes'"
+rollback_cmd = "Use -D_FORTIFY_SOURCE=2 only on toolchains older than GCC 12 / Clang 15."
+source_refs = ["SRC-OPENSSF-COMPILER"]
+
+  [[controls.regulations]]
+  id = "openssf"
+  clause = "OpenSSF Compiler Hardening Guide §Table 1"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "eu_cra"
+  clause = "Annex I Part I §2(a)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "SA-11 / SI-16"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-BLD-002"
+title = "Enforce Automatic Local Zero-Initialization and Overflow-Safe Semantics"
+domain = "supply_chain_compiler"
+tiers = ["t0_bare_metal_mcu", "t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "none"
+effort = "trivial"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "build.openssf_auto_init_zero"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Eliminates uninitialized stack variable disclosures and prevents aggressive compiler UB optimizations from deleting security checks."
+attack_primitive = "Uninitialized stack memory leaks defeating ASLR and optimized-away null/signed-overflow checks (OpenSSF Compiler Guide)."
+remediation_summary = "Add -ftrivial-auto-var-init=zero -fno-delete-null-pointer-checks -fno-strict-overflow to global C/C++ compiler flags."
+artifact_kind = "compiler_flags"
+artifact_snippet = "CFLAGS += -ftrivial-auto-var-init=zero -fno-delete-null-pointer-checks -fno-strict-overflow"
+verify_cmd = "readelf -p .GCC.command.line <binary> 2>/dev/null | grep -q 'ftrivial-auto-var-init=zero'"
+rollback_cmd = "Negligible overhead (<1%); retain across all production release profiles."
+source_refs = ["SRC-OPENSSF-COMPILER"]
+
+  [[controls.regulations]]
+  id = "openssf"
+  clause = "OpenSSF Compiler Hardening Guide §Auto-Init"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_d3fend"
+  clause = "Harden"
+  level = "recommended"
+
+[[controls]]
+id = "SW-BLD-003"
+title = "Enable Hardware Control-Flow Protection (CET / PAC+BTI) and Register Clearing"
+domain = "supply_chain_compiler"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "none"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-BLD-001"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "build.hw_cfi_cet_pac_bti"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Enforces hardware shadow stacks, indirect-branch landing pads, and pointer authentication to defeat ROP and JOP chains."
+attack_primitive = "Return-oriented and jump-oriented programming chains bypassing ASLR/NX in native C/C++ binaries (OpenSSF Compiler Guide)."
+remediation_summary = "Compile x86_64 binaries with -fcf-protection=full, AArch64 binaries with -mbranch-protection=standard, and add -fzero-call-used-regs=used-gpr."
+artifact_kind = "compiler_flags"
+artifact_snippet = "# x86_64:\nCFLAGS += -fcf-protection=full -fzero-call-used-regs=used-gpr\n# AArch64:\nCFLAGS += -mbranch-protection=standard -fzero-call-used-regs=used-gpr"
+verify_cmd = "readelf -n <binary> | grep -qE 'IBT, SHSTK|BTI, PAC'"
+rollback_cmd = "Ensure all linked static libraries are compiled with CET/BTI so hardware enforcement activates."
+source_refs = ["SRC-OPENSSF-COMPILER"]
+
+  [[controls.regulations]]
+  id = "openssf"
+  clause = "OpenSSF Compiler Hardening Guide §Control Flow"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "SI-16"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-BLD-004"
+title = "Enforce Full RELRO, PIE and Non-Executable Stack Linker Flags"
+domain = "supply_chain_compiler"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "none"
+effort = "trivial"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "build.full_relro_pie_nx"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Randomizes full executable address space, locks the Global Offset Table read-only before main(), and marks stacks non-executable."
+attack_primitive = "GOT overwrite redirecting library calls and fixed-base binary ROP gadgets (OpenSSF Compiler Guide)."
+remediation_summary = "Link all ELF executables with -fPIE -pie -Wl,-z,relro,-z,now -Wl,-z,noexecstack -Wl,-z,nodlopen -Wl,--as-needed."
+artifact_kind = "compiler_flags"
+artifact_snippet = "CFLAGS += -fPIE\nLDFLAGS += -pie -Wl,-z,relro,-z,now -Wl,-z,noexecstack -Wl,-z,nodlopen -Wl,--as-needed"
+verify_cmd = "readelf -l <binary> | grep -q 'GNU_RELRO' && readelf -d <binary> | grep -q 'BIND_NOW'"
+rollback_cmd = "Zero operational risk on modern Linux/BSD ELF targets."
+source_refs = ["SRC-OPENSSF-COMPILER"]
+
+  [[controls.regulations]]
+  id = "openssf"
+  clause = "OpenSSF Compiler Hardening Guide §Linker Flags"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "eu_cra"
+  clause = "Annex I Part I §2(a)"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-BLD-005"
+title = "Pin All CI/CD Actions and Third-Party Plugins to Full 40-Char Commit SHAs"
+domain = "supply_chain_compiler"
+tiers = ["t0_bare_metal_mcu", "t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "none"
+effort = "trivial"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "ci.actions_sha40_pinned"
+probe_op = "eq"
+probe_expected = "100_percent"
+rationale = "Prevents silent execution of backdoored third-party CI workflows when upstream attackers retroactively re-point mutable version tags."
+attack_primitive = "Mutable Git tag retargeting harvesting CI runner memory and cloud secrets (StepSecurity & Wiz 2025 tj-actions CVE-2025-30066)."
+remediation_summary = "Replace every mutable @vN tag in .github/workflows/*.yml with an immutable 40-hex commit SHA and enforce via zizmor / CI lint gate."
+artifact_kind = "ci_workflow"
+artifact_snippet = "- uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n  with:\n    persist-credentials: false"
+verify_cmd = "! grep -rnE 'uses:[[:space:]]+[^@]+@v[0-9]' .github/workflows/"
+rollback_cmd = "Update pinned SHA via audited PR after reviewing upstream commit diff."
+source_refs = ["SRC-STEPSECURITY-TJACTIONS", "SRC-OPENSSF-SCORECARD", "SRC-SLSA-V1"]
+
+  [[controls.regulations]]
+  id = "cisa_kev"
+  clause = "CVE-2025-30066 CI Supply-Chain Defense"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nis2"
+  clause = "Art. 21(2)(d)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "slsa"
+  clause = "SLSA v1.0 Source & Build Integrity"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-BLD-006"
+title = "Enforce Least-Privilege CI Tokens, Short-Lived OIDC and Runner Egress Controls"
+domain = "supply_chain_compiler"
+tiers = ["t0_bare_metal_mcu", "t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-BLD-005"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "ci.least_priv_oidc_egress"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Stops compromised build scripts from pushing malicious commits, stealing static cloud credentials, or exfiltrating secrets to attacker endpoints."
+attack_primitive = "CI runner memory secret scraping and outbound exfiltration via unrestricted runner egress (tj-actions CVE-2025-30066)."
+remediation_summary = "Set top-level permissions: contents: read, set persist-credentials: false, replace static secrets with OIDC federation, and restrict runner egress."
+artifact_kind = "ci_workflow"
+artifact_snippet = "permissions:\n  contents: read\njobs:\n  build:\n    permissions:\n      contents: read\n      id-token: write\n      attestations: write"
+verify_cmd = "grep -rn 'permissions:' .github/workflows/ && ! grep -rn 'write-all' .github/workflows/"
+rollback_cmd = "Grant narrow per-job permission scopes only to the isolated release job."
+source_refs = ["SRC-STEPSECURITY-TJACTIONS", "SRC-OPENSSF-SCORECARD", "SRC-SLSA-V1"]
+
+  [[controls.regulations]]
+  id = "soc2"
+  clause = "CC8.1 Change & Build Security"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "iso27001"
+  clause = "Annex A.8.25"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "CM-3 / SR-3"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-BLD-007"
+title = "Build Core Packages from Audited VCS Commits and Minimize Daemon Transitive Linkage"
+domain = "supply_chain_compiler"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "critical"
+blast_radius = "low"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "supply_chain.vcs_builds_minimal_ldd"
+probe_op = "eq"
+probe_expected = "verified"
+rationale = "Eliminates discrepancies between reviewed Git history and opaque release tarballs, and cuts unnecessary library injection paths into sshd."
+attack_primitive = "Obfuscated M4/test-fixture backdoor injected solely inside upstream release tarballs hijacking sshd via liblzma (Andres Freund 2024 xz-utils CVE-2024-3094)."
+remediation_summary = "Build critical packages directly from signed Git tags rather than generated tarballs, audit ldd $(command -v sshd) to strip unneeded transitive libraries, and require multi-maintainer review."
+artifact_kind = "ci_workflow"
+artifact_snippet = "# Gate transitive shared library linkage of critical network daemons:\nldd $(command -v sshd) | grep -q 'liblzma' && echo 'WARN: transitive liblzma linkage in sshd'"
+verify_cmd = "! ldd $(command -v sshd) 2>/dev/null | grep -q 'liblzma'"
+rollback_cmd = "Use upstream OpenSSH without systemd-notify libsystemd transitive linkage where supported."
+source_refs = ["SRC-FREUND-XZ", "SRC-REPRODUCIBLE-BUILDS"]
+
+  [[controls.regulations]]
+  id = "nis2"
+  clause = "Art. 21(2)(d) Supply Chain"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "eu_cra"
+  clause = "Annex I Part I §2(a)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_csf_2"
+  clause = "GV.SC-07"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-BLD-008"
+title = "Enforce SLSA v1.0 Build L3+ Hermetic Isolated Builders and Provenance"
+domain = "supply_chain_compiler"
+tiers = ["t0_bare_metal_mcu", "t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "none"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-BLD-005", "SW-BLD-006"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "supply_chain.slsa_level"
+probe_op = "gte"
+probe_expected = "3"
+rationale = "Cryptographically attests that shipped binaries and firmware were built inside isolated, ephemeral builders directly from audited source."
+attack_primitive = "Developer laptop compromise or persistent build-server tampering injecting malicious binaries into release pipelines (SLSA v1.0)."
+remediation_summary = "Emit signed SLSA v1.0 Build L3 provenance via actions/attest-build-provenance and verify artifacts with slsa-verifier prior to deploy."
+artifact_kind = "ci_workflow"
+artifact_snippet = "- uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2\n  with:\n    subject-path: 'dist/shearwall-*'"
+verify_cmd = "gh attestation verify dist/shearwall-linux-x86_64 --owner xonoxitron"
+rollback_cmd = "Non-destructive attestation generation; enforce verification in staging before production gate."
+source_refs = ["SRC-SLSA-V1", "SRC-SIGSTORE-CCS22"]
+
+  [[controls.regulations]]
+  id = "slsa"
+  clause = "SLSA v1.0 Build L3"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "fedramp"
+  clause = "SA-12 / SR-4"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "dora"
+  clause = "Art. 28 ICT Third-Party Risk"
+  level = "recommended"
+
+[[controls]]
+id = "SW-BLD-009"
+title = "Sign Release Artifacts, Firmware and Containers via Sigstore/Cosign"
+domain = "supply_chain_compiler"
+tiers = ["t0_bare_metal_mcu", "t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "none"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-BLD-006"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "supply_chain.cosign_signed"
+probe_op = "eq"
+probe_expected = "verified"
+rationale = "Provides verifiable cryptographic provenance and Rekor transparency-log auditability for every published artifact."
+attack_primitive = "Registry mirror substitution or compromised release bucket serving unsigned tampered binaries (Sigstore / Cosign)."
+remediation_summary = "Sign all binaries, tarballs, firmware bundles, and OCI digests with keyless OIDC Cosign (or HSM Ed25519 keys) and verify signatures before install."
+artifact_kind = "ci_workflow"
+artifact_snippet = "cosign sign-blob --yes --bundle dist/release.bundle dist/release.tar.gz\ncosign verify-blob --bundle dist/release.bundle --certificate-oidc-issuer https://token.actions.githubusercontent.com dist/release.tar.gz"
+verify_cmd = "cosign verify-blob --bundle dist/release.bundle dist/release.tar.gz"
+rollback_cmd = "Support offline HSM Ed25519 signature bundles on air-gapped networks without public Rekor access."
+source_refs = ["SRC-SIGSTORE-CCS22", "SRC-SLSA-V1"]
+
+  [[controls.regulations]]
+  id = "eu_cra"
+  clause = "Annex I Part I §2(e)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "slsa"
+  clause = "SLSA v1.0 Signed Provenance"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "SI-7(6)"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-BLD-010"
+title = "Enforce Hash-Pinned Dependency Lockfiles, Signed SBOMs and VEX Statements"
+domain = "supply_chain_compiler"
+tiers = ["t0_bare_metal_mcu", "t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "none"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "supply_chain.lockfile_sbom_vex"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Prevents dependency confusion and silent transitive drift while providing auditable component inventories and CVE exploitability status."
+attack_primitive = "Dependency confusion, typosquatted package substitution, and untracked vulnerable transitive libraries."
+remediation_summary = "Build strictly with --locked / --require-hashes / npm ci, run cargo-deny/audit in CI, and publish CycloneDX/SPDX SBOM + OpenVEX documents."
+artifact_kind = "ci_workflow"
+artifact_snippet = "cargo test --workspace --locked\ncargo deny check advisories bans licenses sources\nsyft dir:. -o cyclonedx-json=dist/sbom.cdx.json"
+verify_cmd = "test -f Cargo.lock && test -f deny.toml"
+rollback_cmd = "Update lockfiles solely via reviewed PRs accompanied by vulnerability scan verification."
+source_refs = ["SRC-EU-CRA", "SRC-SLSA-V1", "SRC-OPENSSF-COMPILER"]
+
+  [[controls.regulations]]
+  id = "eu_cra"
+  clause = "Annex I Part II §1 (SBOM) & §2 (VEX)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nis2"
+  clause = "Art. 21(2)(d)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "cmmc_2"
+  clause = "CM.L2-3.4.1"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-BLD-011"
+title = "Verify Bit-for-Bit Reproducible Builds for Critical Binaries and Firmware"
+domain = "supply_chain_compiler"
+tiers = ["t0_bare_metal_mcu", "t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l3_paranoid"
+severity = "high"
+blast_radius = "none"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-BLD-008", "SW-BLD-010"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "supply_chain.reproducible_build_verified"
+probe_op = "eq"
+probe_expected = "bit_exact"
+rationale = "Proves mathematically that a shipped binary contains zero hidden compiler-injected or build-host backdoors."
+attack_primitive = "Compromised build infrastructure or Ken Thompson compiler-level backdoors modifying compiled output invisibly (xz-utils; Reproducible Builds)."
+remediation_summary = "Pin SOURCE_DATE_EPOCH, strip absolute build paths (-ffile-prefix-map / --remap-path-prefix), and verify SHA-256 parity across two independent builders."
+artifact_kind = "compiler_flags"
+artifact_snippet = "export SOURCE_DATE_EPOCH=1700000000\nCFLAGS += -ffile-prefix-map=$(CURDIR)=.\nRUSTFLAGS += --remap-path-prefix=$(CURDIR)=."
+verify_cmd = "diffoscope build-a/firmware.bin build-b/firmware.bin"
+rollback_cmd = "Investigate embedded timestamps or build-path metadata reported by diffoscope."
+source_refs = ["SRC-REPRODUCIBLE-BUILDS", "SRC-FREUND-XZ", "SRC-SLSA-V1"]
+
+  [[controls.regulations]]
+  id = "slsa"
+  clause = "SLSA v1.0 Reproducible Verification"
+  level = "recommended"
+
+  [[controls.regulations]]
+  id = "rand_sl"
+  clause = "SL5 Independent Build Verification"
+  level = "mandatory"

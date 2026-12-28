@@ -1,0 +1,512 @@
+domain = "embedded_linux_edge"
+
+[[controls]]
+id = "SW-EMB-001"
+title = "Enforce U-Boot FIT Cryptographically Signed Verified Boot"
+domain = "embedded_linux_edge"
+tiers = ["t1_embedded_linux"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "high"
+effort = "medium"
+requires_quorum = true
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "uboot.fit_signature_required"
+probe_op = "eq"
+probe_expected = "enabled"
+rationale = "Guarantees that U-Boot loads only cryptographically authenticated Linux kernels, device trees, and initramfs images."
+attack_primitive = "SD/eMMC kernel or DTB substitution on field edge appliances installing persistent rootkits (U-Boot Verified Boot)."
+remediation_summary = "Compile U-Boot with CONFIG_FIT_SIGNATURE=y and CONFIG_RSA=y/CONFIG_ECDSA=y, embed the public key in U-Boot control DTB with required=\"conf\", and disable legacy bootm images."
+artifact_kind = "grub"
+artifact_snippet = "CONFIG_FIT=y\nCONFIG_FIT_SIGNATURE=y\nCONFIG_LEGACY_IMAGE_FORMAT=n\nCONFIG_RSA=y\nCONFIG_FIT_SIGNATURE_STRICT=y"
+verify_cmd = "fdtget /boot/u-boot.dtb /signature/key-prod required | grep -q '^conf$'"
+rollback_cmd = "Boot prior signed FIT image from backup A/B partition; never disable CONFIG_FIT_SIGNATURE in production."
+source_refs = ["SRC-UBOOT-FIT", "SRC-YOCTO-META-SEC", "SRC-IEC-62443"]
+
+  [[controls.regulations]]
+  id = "eu_cra"
+  clause = "Annex I Part I §2(e)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "en_18031"
+  clause = "EN 18031-1 §6.2.5 (SWU)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "iec_62443"
+  clause = "IEC 62443-4-2 CR 3.4"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "SI-7"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-EMB-002"
+title = "Disable U-Boot Interactive CLI and Lock Boot Environment"
+domain = "embedded_linux_edge"
+tiers = ["t1_embedded_linux"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "high"
+effort = "low"
+requires_quorum = true
+anti_lockout = false
+depends_on = ["SW-EMB-001"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "uboot.cli_locked"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Prevents physical attackers on UART serial pins from interrupting boot and passing init=/bin/sh or modifying kernel parameters."
+attack_primitive = "UART autoboot interruption injecting malicious kernel cmdline arguments or booting untrusted network/USB images."
+remediation_summary = "Set CONFIG_BOOTDELAY=-2, enable CONFIG_ENV_WRITEABLE_LIST=y with minimal boot-slot counter variables, and strip unneeded U-Boot shell commands."
+artifact_kind = "grub"
+artifact_snippet = "CONFIG_BOOTDELAY=-2\nCONFIG_AUTOBOOT_KEYED=y\nCONFIG_ENV_WRITEABLE_LIST=y\nCONFIG_CMD_EDITENV=n\nCONFIG_CMD_LOADB=n"
+verify_cmd = "strings /boot/u-boot.bin | grep -q 'bootdelay=-2'"
+rollback_cmd = "Requires signed recovery firmware image via hardware boot-select pin on lab-authorized hardware."
+source_refs = ["SRC-UBOOT-FIT", "SRC-YOCTO-META-SEC", "SRC-ETSI-EN-303-645"]
+
+  [[controls.conflicts]]
+  when_workload = "dev_workstation"
+  action = "adapt"
+  adapted_value = "bootdelay_2_with_sha256_stopstr"
+  rationale = "Engineering bring-up boards require keyed U-Boot recovery console access."
+  compensating_controls = ["SW-EMB-001", "SW-EMB-003"]
+
+  [[controls.regulations]]
+  id = "eu_cra"
+  clause = "Annex I Part I §2(d),(j)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "iec_62443"
+  clause = "IEC 62443-4-2 CR 1.13"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "etsi_en_303_645"
+  clause = "Provision 5.6-2"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-EMB-003"
+title = "Enforce Read-Only Root Filesystem Verified by Linux dm-verity"
+domain = "embedded_linux_edge"
+tiers = ["t1_embedded_linux"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "medium"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-EMB-001"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "fs.root_dm_verity"
+probe_op = "eq"
+probe_expected = "enabled_ro"
+rationale = "Provides continuous block-level Merkle-tree verification of the entire root filesystem anchored to the signed kernel command line."
+attack_primitive = "Offline eMMC/SD rootfs tampering or runtime rootkit persistence modifying system binaries on edge gateways (Linux dm-verity)."
+remediation_summary = "Build squashfs/ext4 rootfs with veritysetup format, embed root hash in the signed FIT kernel cmdline, and set restart_on_corruption."
+artifact_kind = "kernel_cmdline"
+artifact_snippet = "ro root=/dev/dm-0 dm-mod.create=\"rootfs,,,ro,0 204800 verity 1 /dev/mmcblk0p2 /dev/mmcblk0p3 4096 4096 25600 1 sha256 <ROOT_HASH> <SALT> 1 restart_on_corruption\""
+verify_cmd = "veritysetup status rootfs | grep -q 'status:.*verified'"
+rollback_cmd = "Switch A/B boot slot via RAUC/Mender to prior verified dm-verity rootfs image."
+source_refs = ["SRC-LINUX-DM-VERITY", "SRC-UBOOT-FIT", "SRC-YOCTO-META-SEC"]
+
+  [[controls.regulations]]
+  id = "eu_cra"
+  clause = "Annex I Part I §2(e)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "iec_62443"
+  clause = "IEC 62443-4-2 CR 3.4"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nis2"
+  clause = "Art. 21(2)(a)"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-EMB-004"
+title = "Deploy Atomic Dual-Slot A/B Signed OTA Updates with Auto-Rollback"
+domain = "embedded_linux_edge"
+tiers = ["t1_embedded_linux"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "medium"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-EMB-001", "SW-EMB-003"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "ota.ab_signed_rollback"
+probe_op = "eq"
+probe_expected = "enabled"
+rationale = "Delivers resilient, tamper-proof fleet patching that automatically rolls back to the previous slot if an update fails health checks."
+attack_primitive = "Unsigned OTA package injection or interrupted firmware update bricking remote industrial gateways (RAUC / Mender)."
+remediation_summary = "Configure RAUC or Mender with dual A/B rootfs partitions, X.509 CMS/Ed25519 bundle signature verification, and U-Boot boot-limit=3 rollback."
+artifact_kind = "ansible"
+artifact_snippet = "[system]\ncompatible=shearwall-edge-v1\nbootloader=uboot\n[keyring]\npath=/etc/rauc/keyring.pem\ncheck-crl=true\n[slot.rootfs.0]\ndevice=/dev/mmcblk0p2\nbootname=A\n[slot.rootfs.1]\ndevice=/dev/mmcblk0p3\nbootname=B"
+verify_cmd = "rauc status --output-format=json | grep -q '\"booted\"'"
+rollback_cmd = "rauc status mark-bad && reboot (reverts deterministically to inactive verified slot)."
+source_refs = ["SRC-RAUC-OTA", "SRC-EU-CRA", "SRC-NIST-IR-8259"]
+
+  [[controls.regulations]]
+  id = "eu_cra"
+  clause = "Annex I Part I §2(c)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "en_18031"
+  clause = "EN 18031-1 §6.2.5 (SWU)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "uk_psti"
+  clause = "Schedule 1 §3 Security Updates"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nis2"
+  clause = "Art. 21(2)(e)"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-EMB-005"
+title = "Strip Compilers, Debuggers and Unneeded BusyBox Applets from Production Image"
+domain = "embedded_linux_edge"
+tiers = ["t1_embedded_linux"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "embedded.minimal_userspace"
+probe_op = "eq"
+probe_expected = "stripped"
+rationale = "Reduces post-compromise living-off-the-land utility availability and shrinks the CVE surface of embedded images."
+attack_primitive = "Post-exploitation pivoting using leftover telnetd, nc, tftp, wget, gcc, or gdb binaries on edge appliances (GTFOBins / Yocto meta-security)."
+remediation_summary = "Remove dbg-pkgs/tools-debug from IMAGE_FEATURES and disable unused BusyBox networking/shell applets (telnetd, ftpd, nc, tftp)."
+artifact_kind = "ansible"
+artifact_snippet = "# Yocto local.conf / image recipe\nEXTRA_IMAGE_FEATURES:remove = \"debug-tweaks tools-debug tools-sdk ssh-server-dropbear\"\n# BusyBox defconfig: # CONFIG_TELNETD is not set; # CONFIG_NC is not set; # CONFIG_TFTP is not set"
+verify_cmd = "which gcc gdb telnetd nc tftp 2>/dev/null && exit 1 || echo 'OK: minimal surface'"
+rollback_cmd = "Use separate unsigned lab-only SDK image for diagnostics; never ship debug tools in production."
+source_refs = ["SRC-YOCTO-META-SEC", "SRC-GTFOBINS", "SRC-EU-CRA"]
+
+  [[controls.regulations]]
+  id = "eu_cra"
+  clause = "Annex I Part I §2(j)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "etsi_en_303_645"
+  clause = "Provision 5.6-1"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "cis_controls_v8"
+  clause = "CIS 4.8"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-EMB-006"
+title = "Enable Hardware Watchdog Timer and Systemd RuntimeWatchdogSec"
+domain = "embedded_linux_edge"
+tiers = ["t1_embedded_linux"]
+profile = "l1_baseline"
+severity = "medium"
+blast_radius = "low"
+effort = "trivial"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "embedded.hw_watchdog_sec"
+probe_op = "lte"
+probe_expected = "30"
+rationale = "Ensures unattended edge nodes automatically recover from kernel panics, deadlocks, or availability attacks."
+attack_primitive = "Remote denial-of-service hanging field edge gateways without physical operator access."
+remediation_summary = "Configure RuntimeWatchdogSec=15s and RebootWatchdogSec=2min in /etc/systemd/system.conf bound to /dev/watchdog0."
+artifact_kind = "systemd"
+artifact_snippet = "[Manager]\nRuntimeWatchdogSec=15s\nRebootWatchdogSec=2min\nWatchdogDevice=/dev/watchdog0"
+verify_cmd = "systemd-analyze cat-config systemd/system.conf | grep -E 'RuntimeWatchdogSec'"
+rollback_cmd = "Increase RuntimeWatchdogSec to 30s if heavy flash compaction delays watchdog petting."
+source_refs = ["SRC-SYSTEMD-EXEC", "SRC-IEC-62443"]
+
+  [[controls.regulations]]
+  id = "eu_cra"
+  clause = "Annex I Part I §2(h)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "iec_62443"
+  clause = "IEC 62443-4-2 CR 7.1"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-EMB-007"
+title = "Isolate Mutable Data Partition with Quota Caps and Mount Hardening"
+domain = "embedded_linux_edge"
+tiers = ["t1_embedded_linux"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-EMB-003"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "fs.embedded_data_isolated"
+probe_op = "eq"
+probe_expected = "nodev_nosuid_noexec"
+rationale = "Prevents log floods or writable state directories from executing dropped binaries or exhausting system storage."
+attack_primitive = "Dropping and executing malicious ELF payloads on writable /data or /var overlay partitions."
+remediation_summary = "Mount persistent /data and ephemeral tmpfs overlays with nodev,nosuid,noexec and explicit size quotas."
+artifact_kind = "mount"
+artifact_snippet = "/dev/mmcblk0p4 /data ext4 defaults,nodev,nosuid,noexec 0 2\ntmpfs /var/log tmpfs defaults,nodev,nosuid,noexec,size=32M 0 0"
+verify_cmd = "findmnt -n -o OPTIONS /data | grep -E 'noexec.*nosuid|nosuid.*noexec'"
+rollback_cmd = "Remount with mount -o remount,defaults /data if maintenance tooling requires temporary changes."
+source_refs = ["SRC-YOCTO-META-SEC", "SRC-ANSSI-BP028"]
+
+  [[controls.regulations]]
+  id = "eu_cra"
+  clause = "Annex I Part I §2(h),(j)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "anssi_bp028"
+  clause = "R28 Partitioning & Mount Options"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "cis_benchmarks"
+  clause = "CIS Linux §1.1 Separate Partitions"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-EMB-008"
+title = "Disable Serial Console Shells and Unused USB Peripheral Ports"
+domain = "embedded_linux_edge"
+tiers = ["t1_embedded_linux"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "medium"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-EMB-002"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "embedded.serial_usb_locked"
+probe_op = "eq"
+probe_expected = "disabled"
+rationale = "Closes direct physical shell access over UART headers and blocks unauthorized USB mass-storage or HID attacks."
+attack_primitive = "Physical UART root shell login and rogue USB gadget/storage injection on unattended field hardware (ETSI EN 303 645 / IEC 62443)."
+remediation_summary = "Mask serial-getty@.service, remove console=ttyS0 shell spawning, and enforce USBGuard or kernel usbcore.authorized_default=0."
+artifact_kind = "kernel_cmdline"
+artifact_snippet = "quiet loglevel=3 usbcore.authorized_default=0\n# systemctl mask serial-getty@ttyS0.service serial-getty@ttyAMA0.service"
+verify_cmd = "systemctl is-enabled serial-getty@ttyS0.service 2>&1 | grep -qE 'masked|disabled'"
+rollback_cmd = "Authorize vetted USB hardware IDs in /etc/usbguard/rules.conf or unmask serial-getty on bench unit."
+source_refs = ["SRC-ETSI-EN-303-645", "SRC-IEC-62443", "SRC-YOCTO-META-SEC"]
+
+  [[controls.regulations]]
+  id = "iec_62443"
+  clause = "IEC 62443-4-2 CR 2.3 / CR 7.7"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "etsi_en_303_645"
+  clause = "Provision 5.6-2"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nerc_cip"
+  clause = "CIP-007-6 R1"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-EMB-009"
+title = "Tunnel Edge Fleet Management Exclusively Over WireGuard"
+domain = "embedded_linux_edge"
+tiers = ["t1_embedded_linux"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "medium"
+effort = "medium"
+requires_quorum = false
+anti_lockout = true
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "net.wireguard_mgmt_only"
+probe_op = "eq"
+probe_expected = "enabled"
+rationale = "Removes public-facing SSH/admin sockets by routing all fleet management over cryptographically authenticated WireGuard peers."
+attack_primitive = "Internet-wide credential brute-forcing and zero-day scanning against exposed edge management ports (Donenfeld NDSS 2017)."
+remediation_summary = "Deploy WireGuard with per-device Curve25519 keys, preshared keys for post-quantum resistance, and bind SSH strictly to wg0."
+artifact_kind = "ansible"
+artifact_snippet = "[Interface]\nPrivateKey = <DEVICE_WG_KEY>\nAddress = 10.200.0.42/32\n[Peer]\nPublicKey = <FLEET_HUB_PUBKEY>\nPresharedKey = <PQ_PSK>\nAllowedIPs = 10.200.0.1/32\nPersistentKeepalive = 25"
+verify_cmd = "wg show wg0 | grep -q 'peer:'"
+rollback_cmd = "Retain out-of-band console or secondary management VLAN during WireGuard key rotation."
+source_refs = ["SRC-DONENFELD-WIREGUARD", "SRC-NIST-SP-800-53"]
+
+  [[controls.regulations]]
+  id = "nis2"
+  clause = "Art. 21(2)(h),(j)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "eu_cra"
+  clause = "Annex I Part I §2(f),(j)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "iec_62443"
+  clause = "IEC 62443-4-2 CR 3.1"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-EMB-010"
+title = "Enforce Default-Deny Edge nftables Ingress, Forward and Egress Policy"
+domain = "embedded_linux_edge"
+tiers = ["t1_embedded_linux"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "high"
+effort = "low"
+requires_quorum = false
+anti_lockout = true
+depends_on = ["SW-EMB-009"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "firewall.edge_default_deny"
+probe_op = "eq"
+probe_expected = "enabled"
+rationale = "Prevents lateral movement between WAN, OT/LAN segments, and local management services on edge gateways."
+attack_primitive = "Unfiltered WAN-to-LAN pivoting and rogue outbound C2 beaconing from compromised edge appliances."
+remediation_summary = "Apply atomic nftables inet table with policy drop on input, forward, and output, explicitly allowing only WireGuard, NTS, and required OT/LAN flows."
+artifact_kind = "nftables"
+artifact_snippet = "table inet shearwall_edge {\n  chain input { type filter hook input priority 0; policy drop; iif lo accept; ct state established,related accept; iifname \"wg0\" tcp dport 22 accept; }\n  chain forward { type filter hook forward priority 0; policy drop; ct state established,related accept; }\n  chain output { type filter hook output priority 0; policy drop; oif lo accept; ct state established,related accept; udp dport { 51820, 123 } accept; }\n}"
+verify_cmd = "nft -c -f /etc/nftables.conf && nft list chain inet shearwall_edge input | grep -q 'policy drop'"
+rollback_cmd = "Stage with dead-man timer: nft -f /etc/nftables.conf.bak if operator confirmation is missed."
+source_refs = ["SRC-ANSSI-BP028", "SRC-IEC-62443", "SRC-NIST-SP-800-53"]
+
+  [[controls.conflicts]]
+  when_workload = "edge_router_nat"
+  action = "adapt"
+  adapted_value = "forward_explicit_zone_allowlist"
+  rationale = "Edge NAT routers must forward explicitly allowlisted LAN-to-WAN or OT-to-DMZ flows."
+  compensating_controls = ["SW-NET-003", "SW-NET-006"]
+
+  [[controls.regulations]]
+  id = "iec_62443"
+  clause = "IEC 62443-4-2 CR 5.1 / CR 5.2"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nerc_cip"
+  clause = "CIP-005-7 R1"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "eu_cra"
+  clause = "Annex I Part I §2(d),(j)"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-EMB-011"
+title = "Enforce Authenticated Network Time Security (NTS) Clock Synchronization"
+domain = "embedded_linux_edge"
+tiers = ["t1_embedded_linux", "t2_workstation_server"]
+profile = "l2_hardened"
+severity = "medium"
+blast_radius = "none"
+effort = "trivial"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "time.nts_enabled"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Prevents spoofed NTP time-shifting attacks that accept expired certificates or corrupt forensic log timestamps."
+attack_primitive = "Unauthenticated NTP MitM shifting system clocks backward to replay revoked TLS/OTA certificates (RFC 8915)."
+remediation_summary = "Configure chrony with authenticated NTS time servers (server time.cloudflare.com iburst nts) and disable unauthenticated NTP."
+artifact_kind = "ansible"
+artifact_snippet = "# /etc/chrony/chrony.conf\nserver time.cloudflare.com iburst nts\nserver nts.netnod.se iburst nts\nauthselectmode require\nmakestep 1.0 3"
+verify_cmd = "chronyc -N authdata | grep -q 'NTS'"
+rollback_cmd = "Use internal authenticated NTS/PTP grandmaster server on air-gapped networks."
+source_refs = ["SRC-RFC-8915-NTS", "SRC-BSI-TR-02102"]
+
+  [[controls.regulations]]
+  id = "dora"
+  clause = "Art. 10 / RTS Clock Sync"
+  level = "recommended"
+
+  [[controls.regulations]]
+  id = "pci_dss_4"
+  clause = "Req 10.6.1"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "AU-8"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-EMB-012"
+title = "Emit Signed SPDX/CycloneDX SBOM for Every Embedded Linux Image Build"
+domain = "embedded_linux_edge"
+tiers = ["t1_embedded_linux"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "none"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "embedded.spdx_sbom_present"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Enables rapid CVE impact triage across frozen BSPs, busybox, kernel, and vendored libraries for the full product lifecycle."
+attack_primitive = "Unpatched vendored OpenSSL, BusyBox, or kernel CVEs remaining invisible across deployed edge fleets (EU CRA)."
+remediation_summary = "Enable INHERIT += \"create-spdx\" in Yocto (or Buildroot CycloneDX export), sign the SBOM alongside the OTA bundle, and run automated CVE checks."
+artifact_kind = "ci_workflow"
+artifact_snippet = "# Yocto local.conf\nINHERIT += \"create-spdx cve-check\"\nSPDX_INCLUDE_SOURCES = \"0\""
+verify_cmd = "test -f build/tmp/deploy/spdx/*.spdx.tar.zst"
+rollback_cmd = "Non-destructive build metadata artifact."
+source_refs = ["SRC-YOCTO-META-SEC", "SRC-EU-CRA", "SRC-SLSA-V1"]
+
+  [[controls.regulations]]
+  id = "eu_cra"
+  clause = "Annex I Part II §1 (SBOM)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nis2"
+  clause = "Art. 21(2)(d)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_csf_2"
+  clause = "GV.SC-07"
+  level = "recommended"

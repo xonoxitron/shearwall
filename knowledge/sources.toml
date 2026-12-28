@@ -1,0 +1,2235 @@
+schema_version = "shearwall.sources/v1"
+
+# ==============================================================================
+# PART 1: TIER 0-2 HARDWARE, MCU, KERNEL, OS, NETWORK & SUPPLY-CHAIN SOURCES
+# ==============================================================================
+
+[[sources]]
+id = "SRC-LIMITEDRESULTS-ESP32"
+kind = "blog"
+title = "Pwn the ESP32 Forever: Flash Encryption and Secure Boot Voltage Fault Injection (CVE-2019-15894 / CVE-2019-17391)"
+authors = "LimitedResults"
+year = 2019
+venue = "LimitedResults Research Blog"
+url = "https://limitedresults.com/2019/11/pwn-the-esp32-forever-flash-encryption-and-sec-boot-keys-extraction/"
+summary = "Demonstrates ROM boot voltage glitching bypassing early ESP32 Secure Boot and motivating Secure Boot v2, Release Flash Encryption, and eFuse JTAG lockout."
+tiers = ["t0_bare_metal_mcu"]
+
+[[sources]]
+id = "SRC-RAELIZE-FI"
+kind = "blog"
+title = "Embedded Fault Injection and Hardware Bootloader Bypass Research"
+authors = "Raelize"
+year = 2021
+venue = "Raelize Technical Publications"
+url = "https://raelize.com/"
+summary = "Hardware voltage and EM fault-injection analyses guiding redundant boot checks, glitch-hardened MCU silicon selection, and permanent eFuse lockout."
+tiers = ["t0_bare_metal_mcu", "t1_embedded_linux"]
+
+[[sources]]
+id = "SRC-OBERMAIER-STM32"
+kind = "paper"
+title = "Shedding too much Light on a Microcontroller's Firmware Protection"
+authors = "Johannes Obermaier and Stefan Tatschner"
+year = 2017
+venue = "USENIX WOOT 2017"
+url = "https://www.usenix.org/conference/woot17/workshop-program/presentation/obermaier"
+summary = "Analyzes SWD race conditions and optical/voltage fault downgrades of STM32 Readout Protection, establishing irreversible RDP Level 2 production lock."
+tiers = ["t0_bare_metal_mcu"]
+
+[[sources]]
+id = "SRC-NEWAE-CHIPWHISPERER"
+kind = "book"
+title = "The Hardware Hacking Handbook & ChipWhisperer Side-Channel / Fault Injection Research"
+authors = "Colin O'Flynn and Jasper van Woudenberg"
+year = 2021
+venue = "No Starch Press / NewAE Technology"
+url = "https://www.newae.com/"
+summary = "Foundational reference on power analysis, EMFI, and voltage fault injection driving constant-time cryptography, BOR fuses, and hardware tamper controls."
+tiers = ["t0_bare_metal_mcu", "t1_embedded_linux"]
+
+[[sources]]
+id = "SRC-RISCURE-FI"
+kind = "blog"
+title = "Embedded Hardware Fault Injection and Countermeasure Design"
+authors = "Riscure Security Lab"
+year = 2022
+venue = "Riscure Whitepapers"
+url = "https://www.riscure.com/"
+summary = "Defensive engineering guidance on redundant security checks, glitch detectors, and hardware isolation on microcontrollers."
+tiers = ["t0_bare_metal_mcu"]
+
+[[sources]]
+id = "SRC-QUARKSLAB-MCU"
+kind = "blog"
+title = "Embedded RTOS, MPU/PMP Isolation, and TrustZone-M CMSE Security Analyses"
+authors = "Quarkslab"
+year = 2022
+venue = "Quarkslab Blog"
+url = "https://blog.quarkslab.com/"
+summary = "Security assessments of RTOS memory protection and TrustZone-M Non-Secure Callable entry validation using ARM CMSE TT instructions."
+tiers = ["t0_bare_metal_mcu"]
+
+[[sources]]
+id = "SRC-ESP-IDF-SEC"
+kind = "standard"
+title = "ESP-IDF Security Guide: Secure Boot v2, AES-XTS Flash Encryption, and eFuse Lockout"
+authors = "Espressif Systems"
+year = 2025
+venue = "ESP-IDF Documentation"
+url = "https://docs.espressif.com/projects/esp-idf/en/latest/esp32s3/security/security.html"
+summary = "Official hardware security reference for ESP32-S3/C6 Secure Boot v2, Release Flash Encryption, and eFuse configuration."
+tiers = ["t0_bare_metal_mcu"]
+
+[[sources]]
+id = "SRC-ZEPHYR-SEC"
+kind = "standard"
+title = "Zephyr RTOS Security Architecture: MPU/PMP W^X, Userspace Isolation, and Stack Canaries"
+authors = "Linux Foundation Zephyr Project"
+year = 2025
+venue = "Zephyr Documentation"
+url = "https://docs.zephyrproject.org/latest/security/index.html"
+summary = "Official security configuration guide for Zephyr RTOS hardware memory protection, kernel/user thread separation, and mbedTLS integration."
+tiers = ["t0_bare_metal_mcu"]
+
+[[sources]]
+id = "SRC-MCUBOOT-SPEC"
+kind = "standard"
+title = "MCUboot Secure Bootloader Specification and Hardware Anti-Rollback Counters"
+authors = "MCUboot Project"
+year = 2025
+venue = "MCUboot Documentation"
+url = "https://docs.mcuboot.com/"
+summary = "Signed A/B OTA bootloader specification enforcing ECDSA/Ed25519 signature checks and monotonic hardware anti-rollback counters."
+tiers = ["t0_bare_metal_mcu"]
+
+[[sources]]
+id = "SRC-PSA-ROT"
+kind = "standard"
+title = "Arm PSA Certified Hardware Root of Trust Security Model (L1-L4)"
+authors = "Arm / PSA Certified"
+year = 2024
+venue = "PSA Certified Specification"
+url = "https://www.psacertified.org/"
+summary = "Hardware Root of Trust architecture covering secure boot, cryptographic isolation, secure storage, and device attestation for MCUs."
+tiers = ["t0_bare_metal_mcu", "t1_embedded_linux"]
+
+[[sources]]
+id = "SRC-VANHOEF-KRACK"
+kind = "paper"
+title = "Key Reinstallation Attacks: Forcing Nonce Reuse in WPA2 (KRACK)"
+authors = "Mathy Vanhoef and Frank Piessens"
+year = 2017
+venue = "ACM CCS 2017"
+url = "https://www.krackattacks.com/"
+summary = "Reveals four-way handshake nonce reinstallation flaws in WPA2, driving WPA3-SAE migration and patched Wi-Fi state machines."
+tiers = ["t0_bare_metal_mcu", "t1_embedded_linux", "t2_workstation_server"]
+
+[[sources]]
+id = "SRC-VANHOEF-DRAGONBLOOD"
+kind = "paper"
+title = "Dragonblood: Analyzing the Dragonfly Handshake of WPA3 and EAP-pwd"
+authors = "Mathy Vanhoef and Eyal Ronen"
+year = 2020
+venue = "IEEE S&P 2020"
+url = "https://wpa3.mathyvanhoef.com/"
+summary = "Identifies downgrade and timing side channels in early WPA3-SAE, establishing Hash-to-Element (H2E), constant-time groups, and mandatory PMF."
+tiers = ["t0_bare_metal_mcu", "t1_embedded_linux", "t2_workstation_server"]
+
+[[sources]]
+id = "SRC-VANHOEF-FRAGATTACKS"
+kind = "paper"
+title = "Fragment and Forge: Breaking Wi-Fi Through Frame Aggregation and Fragmentation (FragAttacks)"
+authors = "Mathy Vanhoef"
+year = 2021
+venue = "USENIX Security 2021"
+url = "https://www.fragattacks.com/"
+summary = "Demonstrates 802.11 fragmentation and A-MSDU aggregation flaws across Wi-Fi chipsets, requiring driver patches and strict encrypted fragment validation."
+tiers = ["t0_bare_metal_mcu", "t1_embedded_linux", "t2_workstation_server"]
+
+[[sources]]
+id = "SRC-ZIMPERIUM-FREERTOS"
+kind = "advisory"
+title = "FreeRTOS+TCP and mbedTLS Embedded Network Stack Vulnerabilities (CVE-2018-16524 / CVE-2018-16528)"
+authors = "Zimperium zLabs"
+year = 2018
+venue = "Zimperium Security Advisory"
+url = "https://www.zimperium.com/"
+summary = "Discloses memory corruption and predictable TCP ISN issues in RTOS network stacks, motivating hardware TRNG ISN hooks and SBOM tracking."
+tiers = ["t0_bare_metal_mcu"]
+
+[[sources]]
+id = "SRC-JSOF-RIPPLE20"
+kind = "advisory"
+title = "Ripple20: 19 Vulnerabilities in the Treck Embedded TCP/IP Stack"
+authors = "JSOF Research Lab"
+year = 2020
+venue = "JSOF Advisory"
+url = "https://www.jsof-tech.com/disclosures/ripple20/"
+summary = "Highlights systemic supply-chain risk in frozen embedded TCP/IP stacks and motivates disabling IP fragmentation and enforcing parser bounds."
+tiers = ["t0_bare_metal_mcu", "t1_embedded_linux"]
+
+[[sources]]
+id = "SRC-FORESCOUT-AMNESIA33"
+kind = "advisory"
+title = "AMNESIA:33 Vulnerabilities in Open-Source Embedded TCP/IP Stacks (lwIP, uIP, FNET, picoTCP)"
+authors = "Forescout Research Labs"
+year = 2020
+venue = "Forescout Report"
+url = "https://www.forescout.com/resources/amnesia33-how-tcp-ip-stacks-breed-critical-vulnerabilities-in-iot-ot-and-it-devices/"
+summary = "Documents packet-parsing memory corruption across lwIP and peer stacks, driving IP_REASSEMBLY=0 and continuous SDK updates."
+tiers = ["t0_bare_metal_mcu", "t1_embedded_linux"]
+
+[[sources]]
+id = "SRC-UBOOT-FIT"
+kind = "standard"
+title = "U-Boot Verified Boot Using Signed Flattened Image Trees (FIT)"
+authors = "Das U-Boot Project"
+year = 2025
+venue = "U-Boot Documentation"
+url = "https://docs.u-boot.org/en/latest/usage/fit/verified-boot.html"
+summary = "Cryptographic boot chain specification verifying kernel, DTB, and initrd signatures with locked boot environments."
+tiers = ["t1_embedded_linux"]
+
+[[sources]]
+id = "SRC-LINUX-DM-VERITY"
+kind = "standard"
+title = "Linux Device-Mapper dm-verity Read-Only Block Integrity Verification"
+authors = "Linux Kernel Documentation"
+year = 2025
+venue = "kernel.org"
+url = "https://www.kernel.org/doc/html/latest/admin-guide/device-mapper/verity.html"
+summary = "Merkle-tree block integrity enforcement binding read-only root filesystems to a signed kernel root hash."
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud"]
+
+[[sources]]
+id = "SRC-RAUC-OTA"
+kind = "standard"
+title = "RAUC Safe and Secure A/B Embedded Linux OTA Update Framework"
+authors = "Pengutronix / RAUC Project"
+year = 2025
+venue = "RAUC Documentation"
+url = "https://rauc.readthedocs.io/"
+summary = "Atomic dual-slot signed firmware update specification with boot-counter automatic rollback for edge Linux appliances."
+tiers = ["t1_embedded_linux"]
+
+[[sources]]
+id = "SRC-YOCTO-META-SEC"
+kind = "standard"
+title = "Yocto Project meta-security Hardening Recipes and Minimal Image Guidance"
+authors = "Yocto Project"
+year = 2025
+venue = "Yocto Project"
+url = "https://git.yoctoproject.org/meta-security/"
+summary = "Embedded Linux security layer providing stripped BusyBox configs, TPM2/IMA tooling, and hardened compiler recipes."
+tiers = ["t1_embedded_linux"]
+
+[[sources]]
+id = "SRC-FRISK-PCILEECH"
+kind = "blog"
+title = "PCILeech: Direct Memory Access (DMA) Attack Toolkit and IOMMU Defenses"
+authors = "Ulf Frisk"
+year = 2018
+venue = "GitHub / Hardware Security Research"
+url = "https://github.com/ufrisk/pcileech"
+summary = "Demonstrates PCIe/Thunderbolt physical DMA host RAM extraction, driving VT-d/AMD-Vi IOMMU and Kernel DMA Protection enforcement."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-MARKETTOS-THUNDERCLAP"
+kind = "paper"
+title = "Thunderclap: Exploring Vulnerabilities in Operating System IOMMU Protection via DMA from Untrustworthy Peripherals"
+authors = "A. Theodore Markettos, Colin Rothwell, Brett F. Gutstein, Allison Pearce, Peter G. Neumann, Simon W. Moore, and Robert N. M. Watson"
+year = 2019
+venue = "NDSS 2019"
+url = "https://www.ndss-symposium.org/ndss-paper/thunderclap-exploring-vulnerabilities-in-operating-system-iommu-protection-via-dma-from-untrustworthy-peripherals/"
+summary = "Shows sub-page DMA and lazy IOMMU invalidation flaws across OSes, establishing iommu.strict=1, iommu.passthrough=0, and PCIe ACS."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-STACKSMASHING-TPM"
+kind = "blog"
+title = "pico-tpmsniffer: Unencrypted Discrete TPM SPI/LPC Bus Extraction"
+authors = "Thomas Roth (stacksmashing)"
+year = 2024
+venue = "Hardware Security Research"
+url = "https://github.com/stacksmashing"
+summary = "Demonstrates physical sniffing of plaintext BitLocker/LUKS volume keys on discrete TPM buses, motivating TPM+PIN and TPM2 HMAC bus encryption."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-BITPIXIE-38C3"
+kind = "advisory"
+title = "bitpixie: Windows Boot Manager Secure Boot and BitLocker Bypass (CVE-2023-21563)"
+authors = "38c3 / Thomas Lambertz"
+year = 2024
+venue = "38th Chaos Communication Congress"
+url = "https://nvd.nist.gov/vuln/detail/CVE-2023-21563"
+summary = "Shows downgrade of Windows bootmgr over PXE to recover TPM-only volume keys, requiring UEFI DBX revocation and TPM+PIN."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud"]
+
+[[sources]]
+id = "SRC-LINUX-TPM2-HMAC"
+kind = "standard"
+title = "Linux Kernel TPM 2.0 Bus Session HMAC and Parameter Encryption (CONFIG_TCG_TPM2_HMAC)"
+authors = "James Bottomley / Linux Kernel"
+year = 2024
+venue = "Linux 6.10 Kernel Documentation"
+url = "https://www.kernel.org/doc/html/latest/security/tpm/tpm-security.html"
+summary = "Encrypts and authenticates host-to-discrete-TPM bus transactions against physical SPI/LPC interposers."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-FRIGO-TRRESPASS"
+kind = "paper"
+title = "TRRespass: Exploiting the Many Sides of Target Row Refresh"
+authors = "Pietro Frigo, Emanuele Vannacci, Hasan Hassan, Victor van der Veen, Onur Mutlu, Cristiano Giuffrida, Herbert Bos, and Kaveh Razavi"
+year = 2020
+venue = "IEEE S&P 2020"
+url = "https://www.vusec.net/projects/trrespass/"
+summary = "Demonstrates many-sided Rowhammer bypassing DDR4 Target Row Refresh, motivating ECC DRAM and DDR5 RFM/DRFM."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-JATTKE-BLACKSMITH"
+kind = "paper"
+title = "Blacksmith: Scalable Rowhammering in the Frequency Domain"
+authors = "Patrick Jattke, Victor van der Veen, Pietro Frigo, Stijn Gunter, and Kaveh Razavi"
+year = 2022
+venue = "IEEE S&P 2022"
+url = "https://comsec.ethz.ch/research/dram/blacksmith/"
+summary = "Uses non-uniform frequency-domain activation patterns to defeat TRR on modern DDR4 modules, motivating DDR5 DRFM and ECC scrubbing."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-ZENHAMMER-SEC24"
+kind = "paper"
+title = "ZenHammer: Rowhammer Attacks on AMD Zen-based Platforms"
+authors = "Patrick Jattke, Max Wipfli, Flavien Solt, Michele Marazzi, Matej Bolcskei, and Kaveh Razavi"
+year = 2024
+venue = "USENIX Security 2024"
+url = "https://comsec.ethz.ch/research/dram/zenhammer/"
+summary = "Extends Rowhammer to DDR5/AMD Zen systems, driving JEDEC DRFM/RFM, ECC monitoring, and pagemap restrictions."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-HALDERMAN-COLDBOOT"
+kind = "paper"
+title = "Lest We Remember: Cold Boot Attacks on Encryption Keys"
+authors = "J. Alex Halderman, Seth D. Schoen, Nadia Heninger, William Clarkson, William Paul, Joseph A. Calandrino, Ariel J. Feldman, Jacob Appelbaum, and Edward W. Felten"
+year = 2008
+venue = "USENIX Security 2008"
+url = "https://www.usenix.org/legacy/events/sec08/tech/full_papers/halderman/halderman.pdf"
+summary = "Shows residual DRAM charge allows key recovery post-reboot, driving hardware SME/TME memory encryption and UEFI MOR lock."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-ESET-BLACKLOTUS"
+kind = "blog"
+title = "BlackLotus UEFI Bootkit: Analysis of In-the-Wild Secure Boot Bypass (CVE-2022-21894)"
+authors = "Martin Smolar (ESET Research)"
+year = 2023
+venue = "WeLiveSecurity / ESET"
+url = "https://www.welivesecurity.com/2023/03/01/blacklotus-uefi-bootkit-myth-confirmed/"
+summary = "Documents wild exploitation of revoked signed bootloaders to bypass UEFI Secure Boot, necessitating timely DBX updates."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-BINARLY-LOGOFAIL"
+kind = "blog"
+title = "LogoFAIL: High-Impact UEFI Image Parser Vulnerabilities Across Firmware Vendors"
+authors = "Binarly Research Team"
+year = 2023
+venue = "Black Hat Europe 2023"
+url = "https://www.binarly.io/blog/finding-logofail-the-dangers-of-image-parsing-during-system-boot"
+summary = "Shows DXE boot-logo parser corruption executing pre-OS code, motivating disabling custom logos and verifying UEFI firmware."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-BINARLY-PKFAIL"
+kind = "blog"
+title = "PKfail: Untrusted Test Platform Keys Breaking UEFI Secure Boot (CVE-2024-8105)"
+authors = "Binarly Research Team"
+year = 2024
+venue = "Binarly Research Blog"
+url = "https://www.binarly.io/blog/pkfail-untrusted-platform-keys-undermine-secure-boot-on-uefi-ecosystem"
+summary = "Uncovers leaked AMI reference Platform Keys shipped in production firmware, requiring PK audit and custom/OEM PK replacement."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-PT-INTEL-ME"
+kind = "advisory"
+title = "Intel Management Engine / AMT Security Vulnerabilities (CVE-2017-5705)"
+authors = "Positive Technologies"
+year = 2017
+venue = "Positive Technologies / Black Hat"
+url = "https://nvd.nist.gov/vuln/detail/CVE-2017-5705"
+summary = "Demonstrates Ring -3 coprocessor compromise in Intel ME, driving CSME firmware patching and AMT provisioning lockout."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-IOACTIVE-SINKCLOSE"
+kind = "advisory"
+title = "Sinkclose: AMD System Management Mode Privilege Escalation (CVE-2023-31315)"
+authors = "Enrique Nissim and Krzysztof Okupski (IOActive)"
+year = 2024
+venue = "DEF CON 32"
+url = "https://nvd.nist.gov/vuln/detail/CVE-2023-31315"
+summary = "Discloses TClose SMM configuration flaw allowing persistent Ring -2 implants, requiring AGESA/PI updates and SMI Lock."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-GOOGLE-IOURING"
+kind = "blog"
+title = "Learnings from kCTF VRP's 42 Linux Kernel Exploit Submissions (io_uring Attack Surface)"
+authors = "Google Security Team"
+year = 2023
+venue = "Google Security Blog"
+url = "https://security.googleblog.com/2023/06/learnings-from-kctf-vrps-42-linux.html"
+summary = "Reports 60% of kCTF Linux kernel submissions targeted io_uring, justifying kernel.io_uring_disabled=2 and seccomp blocking."
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-PZERO-USERNS"
+kind = "blog"
+title = "Unprivileged User Namespaces and Netfilter (nf_tables) Linux Kernel Attack Surface"
+authors = "Jann Horn / Google Project Zero"
+year = 2024
+venue = "Google Project Zero"
+url = "https://googleprojectzero.blogspot.com/"
+summary = "Documents how unprivileged user namespaces expose privileged kernel subsystems like nf_tables, driving apparmor_restrict_unprivileged_userns=1."
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-MADAIDAN-LINUX"
+kind = "blog"
+title = "Madaidan's Linux Hardening Guide and Desktop/Kernel Security Analysis"
+authors = "Madaidan"
+year = 2024
+venue = "Madaidan's Insecurities"
+url = "https://madaidans-insecurities.github.io/guides/linux-hardening.html"
+summary = "Comprehensive Linux kernel, allocator, userfaultfd, Yama ptrace, Wayland, and sandbox hardening reference."
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host"]
+
+[[sources]]
+id = "SRC-KELLERMANN-DIRTYPIPE"
+kind = "blog"
+title = "The Dirty Pipe Vulnerability (CVE-2022-0847)"
+authors = "Max Kellermann"
+year = 2022
+venue = "CM4all Security Advisory"
+url = "https://dirtypipe.cm4all.com/"
+summary = "Explains uninitialized pipe_buffer flags enabling overwrite of read-only page cache files, motivating kernel patching and init_on_alloc."
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-LIN-DIRTYCRED"
+kind = "paper"
+title = "DirtyCred: Escalating Privilege in Linux Kernel via Cross-Cache Credential Reuse"
+authors = "Zhenpeng Lin, Yuhang Wu, and Xinyu Xing"
+year = 2022
+venue = "ACM CCS 2022"
+url = "https://zplin.me/"
+summary = "Demonstrates generic Linux kernel privilege escalation via cross-cache SLUB cred swapping, motivating slab_nomerge, RANDOM_KMALLOC_CACHES, and SLAB_BUCKETS."
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-PAUL-EBPF"
+kind = "advisory"
+title = "Linux Kernel eBPF ALU32 Verifier Bounds Tracking Vulnerability (CVE-2021-3490)"
+authors = "Manfred Paul (ZDI)"
+year = 2021
+venue = "Zero Day Initiative / Pwn2Own"
+url = "https://www.zerodayinitiative.com/blog/2021/5/26/cve-2021-3490-ebpf-alu32-bounds-tracking-voodoo"
+summary = "Shows unprivileged eBPF verifier flaws yielding Ring-0 arbitrary read/write, justifying kernel.unprivileged_bpf_disabled=1 and bpf_jit_harden=2."
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-PAX-GRSEC"
+kind = "blog"
+title = "PaX and grsecurity Kernel Self-Protection Concepts (KERNEXEC, UDEREF, RANDSTRUCT, RAP)"
+authors = "PaX Team / Open Source Security (grsecurity)"
+year = 2024
+venue = "grsecurity.net"
+url = "https://grsecurity.net/"
+summary = "Pioneering kernel memory protection architecture inspiring upstream Linux STRICT_KERNEL_RWX, RANDSTRUCT, KCFI, and SMEP/SMAP hardening."
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-KSPP-SETTINGS"
+kind = "standard"
+title = "Linux Kernel Self Protection Project (KSPP) Recommended Settings"
+authors = "Kees Cook, Alexander Popov, and KSPP Contributors"
+year = 2025
+venue = "kernsec.org / KSPP"
+url = "https://kspp.github.io/Recommended_Settings.md"
+summary = "Authoritative Kconfig, boot cmdline, and sysctl checklist eliminating kernel memory corruption classes and infoleaks."
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-KOCHER-SPECTRE"
+kind = "paper"
+title = "Spectre Attacks: Exploiting Speculative Execution"
+authors = "Paul Kocher, Jann Horn, Anders Fogh, Daniel Genkin, Daniel Gruss, Werner Haas, Mike Hamburg, Moritz Lipp, Stefan Mangard, Thomas Prescher, Michael Schwarz, and Yuval Yarom"
+year = 2019
+venue = "IEEE S&P 2019"
+url = "https://spectreattack.com/spectre.pdf"
+summary = "Seminal disclosure of speculative execution cross-boundary leakage, establishing OS/microcode Spectre v2, IBRS, and retpoline mitigations."
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-WIKNER-RETBLEED"
+kind = "paper"
+title = "RETBLEED: Arbitrary Speculative Code Execution with Return Instructions (CVE-2022-29900 / CVE-2022-29901)"
+authors = "Johannes Wikner and Kaveh Razavi"
+year = 2022
+venue = "USENIX Security 2022"
+url = "https://comsec.ethz.ch/research/microarch/retbleed/"
+summary = "Demonstrates return-instruction speculation bypassing retpoline on Intel/AMD CPUs, requiring retbleed=auto and microcode updates."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-BARBERIS-BHI"
+kind = "paper"
+title = "Branch History Injection: On the Effectiveness of Hardware Mitigations Against Cross-Privilege Spectre-v2 Attacks"
+authors = "Enrico Barberis, Pietro Frigo, Marius Muench, Herbert Bos, and Cristiano Giuffrida (VUSec)"
+year = 2022
+venue = "USENIX Security 2022"
+url = "https://www.vusec.net/projects/bhi-spectre-bhb/"
+summary = "Demonstrates cross-privilege branch-history poisoning (CVE-2022-0001 / CVE-2024-2201), requiring spectre_bhi=on and microcode BHI_DIS_S."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-TRUJILLO-INCEPTION"
+kind = "paper"
+title = "Inception: Exposing New Attack Surfaces with Training in Transient Execution (CVE-2023-20569)"
+authors = "Dani Trujillo, Johannes Wikner, and Kaveh Razavi"
+year = 2023
+venue = "USENIX Security 2023"
+url = "https://comsec.ethz.ch/research/microarch/inception/"
+summary = "Reveals phantom return-stack speculation on AMD Zen CPUs, driving SRSO microcode patches and kernel srso mitigations."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-MOGHIMI-DOWNFALL"
+kind = "paper"
+title = "Downfall: Exploiting Speculative Data Gathering (CVE-2022-40982)"
+authors = "Daniel Moghimi"
+year = 2023
+venue = "USENIX Security 2023"
+url = "https://downfall.page/"
+summary = "Demonstrates AVX gather transient register-file leakage across Intel CPUs, requiring microcode updates and gather_data_sampling=force."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-ORMANDY-ZENBLEED"
+kind = "advisory"
+title = "Zenbleed: Cross-Process Register File Data Leakage on AMD Zen 2 (CVE-2023-20593)"
+authors = "Tavis Ormandy (Google Project Zero)"
+year = 2023
+venue = "Google Project Zero"
+url = "https://lock.cmpxchg8b.com/zenbleed.html"
+summary = "Discloses vzeroupper speculative register-file leak across processes and VMs, mandating AMD microcode updates."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-GRAPHENE-HMALLOC"
+kind = "blog"
+title = "GrapheneOS hardened_malloc: Security-Hardened Slab Memory Allocator"
+authors = "Daniel Micay / GrapheneOS Project"
+year = 2025
+venue = "GitHub / GrapheneOS"
+url = "https://github.com/GrapheneOS/hardened_malloc"
+summary = "Out-of-line metadata, guard pages, zero-on-free, and quarantine allocator mitigating userspace heap corruption."
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host"]
+
+[[sources]]
+id = "SRC-QUALYS-PWNKIT"
+kind = "advisory"
+title = "PwnKit: Local Privilege Escalation in polkit pkexec (CVE-2021-4034)"
+authors = "Qualys Threat Research Unit"
+year = 2022
+venue = "Qualys Security Advisory"
+url = "https://www.qualys.com/2022/01/25/cve-2021-4034/pwnkit.txt"
+summary = "Highlights SUID-root binary escalation risk across Linux distributions, justifying SUID stripping and NoNewPrivileges sandboxing."
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host"]
+
+[[sources]]
+id = "SRC-GTFOBINS"
+kind = "blog"
+title = "GTFOBins: Curated List of Unix Binaries Exploitable Under SUID or Sudo"
+authors = "Emilio Pinna, Andrea Cardaci, and Contributors"
+year = 2025
+venue = "GTFOBins Project"
+url = "https://gtfobins.github.io/"
+summary = "Documents privilege-escalation primitives in standard Unix utilities, driving sudo NOEXEC, SUID stripping, and capability reduction."
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host"]
+
+[[sources]]
+id = "SRC-SYSTEMD-EXEC"
+kind = "standard"
+title = "systemd.exec Service Sandboxing and Exposure Scoring Specification"
+authors = "systemd Project"
+year = 2025
+venue = "freedesktop.org"
+url = "https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html"
+summary = "Defines DynamicUser, ProtectSystem=strict, NoNewPrivileges, MemoryDenyWriteExecute, and SystemCallFilter daemon isolation directives."
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-BAUMER-TERRAPIN"
+kind = "paper"
+title = "Terrapin Attack: Breaking SSH Channel Integrity by Sequence Number Manipulation (CVE-2023-48795)"
+authors = "Fabian Baumer, Marcus Brinkmann, and Jorg Schwenk"
+year = 2024
+venue = "USENIX Security 2024"
+url = "https://terrapin-attack.com/"
+summary = "Shows active MitM SSH prefix truncation stripping extension negotiation, mandating OpenSSH >= 9.6 strict key exchange (kex-strict)."
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-QUALYS-REGRESSHION"
+kind = "advisory"
+title = "regreSSHion: Remote Unauthenticated Signal-Handler Race Condition in OpenSSH (CVE-2024-6387)"
+authors = "Qualys Threat Research Unit"
+year = 2024
+venue = "Qualys Security Advisory"
+url = "https://www.qualys.com/2024/07/01/cve-2024-6387/regresshion.txt"
+summary = "Discloses async-signal-unsafe glibc syslog race in sshd LoginGraceTime handler, mandating OpenSSH >= 9.8p1 and PerSourceMaxStartups."
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-MOZILLA-SSH"
+kind = "standard"
+title = "Mozilla OpenSSH Security Guidelines"
+authors = "Mozilla Infosec"
+year = 2025
+venue = "Mozilla Wiki"
+url = "https://wiki.mozilla.org/Security/Guidelines/OpenSSH"
+summary = "Modern OpenSSH cipher, MAC, Ed25519/FIDO2 host/user key, and KEX hardening configuration reference."
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-OPENSSH-PQ"
+kind = "standard"
+title = "OpenSSH 9.9 / 10.0 Post-Quantum Hybrid Key Exchange (mlkem768x25519-sha256)"
+authors = "OpenSSH Project"
+year = 2025
+venue = "OpenSSH Release Notes"
+url = "https://www.openssh.com/pq.html"
+summary = "Specifies hybrid ML-KEM-768 + X25519 SSH key agreement defending against harvest-now-decrypt-later adversaries."
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-NIST-FIPS-203"
+kind = "standard"
+title = "NIST FIPS 203: Module-Lattice-Based Key-Encapsulation Mechanism Standard (ML-KEM)"
+authors = "National Institute of Standards and Technology"
+year = 2024
+venue = "NIST FIPS 203"
+url = "https://csrc.nist.gov/pubs/fips/203/final"
+summary = "Post-quantum KEM standard deployed in hybrid X25519MLKEM768 TLS 1.3 and mlkem768x25519-sha256 SSH handshakes."
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-RFC-8446-TLS13"
+kind = "standard"
+title = "RFC 8446: The Transport Layer Security (TLS) Protocol Version 1.3"
+authors = "Eric Rescorla (IETF TLS WG)"
+year = 2018
+venue = "IETF RFC 8446"
+url = "https://datatracker.ietf.org/doc/html/rfc8446"
+summary = "Modern AEAD-only forward-secret TLS 1.3 specification eliminating legacy RSA key transport and CBC padding oracles."
+tiers = ["t0_bare_metal_mcu", "t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-MOZILLA-TLS"
+kind = "standard"
+title = "Mozilla SSL/TLS Configuration Generator (TLSRef Modern & Intermediate Profiles)"
+authors = "Mozilla Infosec"
+year = 2025
+venue = "ssl-config.mozilla.org"
+url = "https://ssl-config.mozilla.org/"
+summary = "Authoritative TLS 1.3-first cipher, OCSP, HSTS, and reverse-proxy configuration baseline."
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host"]
+
+[[sources]]
+id = "SRC-RFC-6811-RPKI"
+kind = "standard"
+title = "RFC 6811 / RFC 8210: BGP Prefix Origin Validation (RPKI ROV)"
+authors = "P. Mohapatra, J. Scudder, D. Ward, R. Bush, and R. Austein"
+year = 2013
+venue = "IETF RFC 6811"
+url = "https://datatracker.ietf.org/doc/html/rfc6811"
+summary = "Cryptographic BGP route origin validation dropping Invalid prefix announcements at network borders."
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-RFC-7858-DOT"
+kind = "standard"
+title = "RFC 7858 / RFC 8484: Specification for DNS over TLS (DoT) and DNS over HTTPS (DoH)"
+authors = "Z. Hu, L. Zhu, J. Heidemann, A. Mankin, D. Wessels, and P. Hoffman"
+year = 2016
+venue = "IETF RFC 7858"
+url = "https://datatracker.ietf.org/doc/html/rfc7858"
+summary = "Encrypted DNS transport standards paired with DNSSEC validation to prevent on-path DNS spoofing and tracking."
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host"]
+
+[[sources]]
+id = "SRC-RFC-8915-NTS"
+kind = "standard"
+title = "RFC 8915: Network Time Security (NTS) for the Network Time Protocol"
+authors = "Daniel Franke, Dieter Sibold, Kristof Teichel, Marcus Dansarie, and Ragnar Sundblad"
+year = 2020
+venue = "IETF RFC 8915"
+url = "https://datatracker.ietf.org/doc/html/rfc8915"
+summary = "Cryptographically authenticated time synchronization preventing TLS certificate expiry and replay attacks via spoofed NTP."
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-DONENFELD-WIREGUARD"
+kind = "paper"
+title = "WireGuard: Next Generation Kernel Network Tunnel"
+authors = "Jason A. Donenfeld"
+year = 2017
+venue = "NDSS 2017"
+url = "https://www.wireguard.com/papers/wireguard.pdf"
+summary = "Minimalist, Noise-protocol-based L3 VPN tunnel providing cryptographic peer authentication and stealth east-west encryption."
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host"]
+
+[[sources]]
+id = "SRC-IEEE-8021AE-MACSEC"
+kind = "standard"
+title = "IEEE 802.1AE Media Access Control Security (MACsec) & GCM-AES-XPN-256"
+authors = "IEEE 802.1 Working Group"
+year = 2018
+venue = "IEEE Standard 802.1AE-2018"
+url = "https://1.ieee802.org/security/802-1ae/"
+summary = "Line-rate L2 Ethernet link encryption protecting datacenter, RoCEv2 RDMA, and cluster spine-leaf fabrics."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-SPECTEROPS-ADCS"
+kind = "paper"
+title = "Certified Pre-Owned: Abusing Active Directory Certificate Services (ESC1-ESC8)"
+authors = "Will Schroeder and Lee Christensen (SpecterOps)"
+year = 2021
+venue = "Black Hat USA 2021"
+url = "https://posts.specterops.io/certified-pre-owned-d95910965cd6"
+summary = "Canonical Active Directory PKI escalation research driving SAN template locking, Manager Approval, EPA, and StrongCertificateBindingEnforcement=2."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud"]
+
+[[sources]]
+id = "SRC-TRUSTEDSEC-ESC15"
+kind = "blog"
+title = "EKUwu / ESC15: Active Directory Certificate Services Schema v1 Application Policy Injection (CVE-2024-49019)"
+authors = "Justin Bollinger (TrustedSec)"
+year = 2024
+venue = "TrustedSec Research Blog"
+url = "https://trustedsec.com/blog/ekuwu-not-just-another-ad-cs-esc"
+summary = "Shows legacy Schema v1 AD CS templates permitting arbitrary EKU injection, requiring patching and Schema v1 removal."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud"]
+
+[[sources]]
+id = "SRC-SHAMIR-BRONZEBIT"
+kind = "advisory"
+title = "Bronze Bit: Kerberos S4U2Self Delegation Forwardable Flag Bypass (CVE-2020-17049)"
+authors = "Elad Shamir"
+year = 2020
+venue = "NetSPI / CVE-2020-17049"
+url = "https://nvd.nist.gov/vuln/detail/CVE-2020-17049"
+summary = "Kerberos constrained delegation bypass reinforcing Protected Users membership, non-delegatable admins, and AES-256 Kerberos."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud"]
+
+[[sources]]
+id = "SRC-PETITPOTAM-RELAY"
+kind = "advisory"
+title = "PetitPotam: Unauthenticated MS-EFSRPC Coercion and NTLM Relay (CVE-2021-36942)"
+authors = "Gilles Lionel (topotam)"
+year = 2021
+venue = "GitHub / Microsoft Advisory"
+url = "https://nvd.nist.gov/vuln/detail/CVE-2021-36942"
+summary = "Demonstrates RPC authentication coercion against Domain Controllers, mandating SMB/LDAP signing, LDAP Channel Binding, EPA, and NTLM restriction."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud"]
+
+[[sources]]
+id = "SRC-LOLDRIVERS"
+kind = "blog"
+title = "LOLDrivers: Living Off The Land Vulnerable Signed Kernel Drivers Catalog"
+authors = "Michael Haag, Nasreddine Bencherchali, and Contributors"
+year = 2025
+venue = "loldrivers.io"
+url = "https://www.loldrivers.io/"
+summary = "Catalog of abused signed BYOVD kernel drivers justifying HVCI/VBS, Microsoft Vulnerable Driver Blocklist, and WDAC enforcement."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud"]
+
+[[sources]]
+id = "SRC-LOLBAS"
+kind = "blog"
+title = "LOLBAS: Living Off The Land Binaries, Scripts and Libraries"
+authors = "Oddvar Moe, Matt Graeber, and Contributors"
+year = 2025
+venue = "lolbas-project.github.io"
+url = "https://lolbas-project.github.io/"
+summary = "Reference of native Windows binaries abused for code execution, motivating WDAC App Control and PowerShell Constrained Language Mode."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud"]
+
+[[sources]]
+id = "SRC-SPECTEROPS-BLOODHOUND"
+kind = "blog"
+title = "BloodHound & Enterprise Access Model Tier-0 Privileged Access Isolation"
+authors = "SpecterOps"
+year = 2024
+venue = "SpecterOps / Microsoft EAM"
+url = "https://specterops.io/"
+summary = "Graph-based AD attack-path modeling establishing strict Tier-0 PAWs, Authentication Silos, and deny-logon GPO boundaries."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud"]
+
+[[sources]]
+id = "SRC-OBJECTIVE-SEE-MACOS"
+kind = "blog"
+title = "Objective-See macOS Security Research: TCC, Persistence, EndpointSecurity, and LuLu"
+authors = "Patrick Wardle (Objective-See Foundation)"
+year = 2025
+venue = "objective-see.org"
+url = "https://objective-see.org/"
+summary = "Authoritative macOS threat research guiding SIP, SSV, Gatekeeper, FileVault 2, MDM PPPC governance, and egress filtering."
+tiers = ["t2_workstation_server"]
+
+[[sources]]
+id = "SRC-SANTA-MACOS"
+kind = "blog"
+title = "Santa: EndpointSecurity Binary Authorization Daemon for macOS"
+authors = "North Pole Security / Google"
+year = 2025
+venue = "northpole.security"
+url = "https://northpole.security/"
+summary = "Open-source macOS Lockdown-mode binary allowlisting using Apple EndpointSecurity framework."
+tiers = ["t2_workstation_server"]
+
+[[sources]]
+id = "SRC-WATSON-CAPSICUM"
+kind = "paper"
+title = "Capsicum: Practical Capabilities for UNIX"
+authors = "Robert N. M. Watson, Jonathan Anderson, Ben Laurie, and Kris Kennaway"
+year = 2010
+venue = "USENIX Security 2010"
+url = "https://www.usenix.org/conference/usenixsecurity10/capsicum-practical-capabilities-unix"
+summary = "Introduces capability-mode process sandboxing (cap_enter) paired with FreeBSD VNET Jails and ZFS dataset isolation."
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud"]
+
+[[sources]]
+id = "SRC-FLATKILL"
+kind = "blog"
+title = "Flatkill: Analysis of Broad Flatpak Sandbox Permissions and Portal Isolation"
+authors = "Nicholas / Madaidan"
+year = 2023
+venue = "flatkill.org"
+url = "https://flatkill.org/"
+summary = "Audits overly broad desktop sandbox overrides (--filesystem=host, X11 socket exposure), motivating Wayland and strict portal scoping."
+tiers = ["t2_workstation_server"]
+
+[[sources]]
+id = "SRC-FREUND-XZ"
+kind = "advisory"
+title = "xz-utils / liblzma Supply-Chain Backdoor Disclosure (CVE-2024-3094)"
+authors = "Andres Freund"
+year = 2024
+venue = "oss-security Mailing List"
+url = "https://www.openwall.com/lists/oss-security/2024/03/29/4"
+summary = "Discloses release-tarball build-hook backdoor targeting sshd, establishing VCS-source builds, minimal transitive linkage, and reproducible builds."
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-STEPSECURITY-TJACTIONS"
+kind = "advisory"
+title = "tj-actions/changed-files GitHub Actions Supply-Chain Compromise (CVE-2025-30066)"
+authors = "StepSecurity and Wiz Research"
+year = 2025
+venue = "StepSecurity / Wiz Advisory"
+url = "https://www.stepsecurity.io/blog/harden-runner-detection-tj-actions-changed-files-action-is-compromised"
+summary = "Tag-retargeting CI compromise dumping runner secrets, mandating 40-char commit SHA pinning, minimal GITHUB_TOKEN, and runner egress controls."
+tiers = ["t0_bare_metal_mcu", "t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-OPENSSF-COMPILER"
+kind = "standard"
+title = "OpenSSF Compiler Options Hardening Guide for C and C++"
+authors = "OpenSSF Best Practices Working Group"
+year = 2025
+venue = "best.openssf.org"
+url = "https://best.openssf.org/Compiler-Hardening-Guides/Compiler-Options-Hardening-Guide-for-C-and-C++.html"
+summary = "Canonical GCC/Clang hardening flags (-D_FORTIFY_SOURCE=3, stack-clash, trivial-auto-var-init=zero, CET/PAC/BTI, Full RELRO, PIE)."
+tiers = ["t0_bare_metal_mcu", "t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-OPENSSF-SCORECARD"
+kind = "standard"
+title = "OpenSSF Scorecard & CI/CD Supply-Chain Security Checks"
+authors = "Open Source Security Foundation"
+year = 2025
+venue = "OpenSSF"
+url = "https://scorecard.dev/"
+summary = "Automated supply-chain posture checks enforcing commit SHA pinning, signed releases, branch protection, and dependency hygiene."
+tiers = ["t0_bare_metal_mcu", "t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-SLSA-V1"
+kind = "standard"
+title = "Supply-chain Levels for Software Artifacts (SLSA) Specification v1.0"
+authors = "OpenSSF SLSA Working Group"
+year = 2023
+venue = "slsa.dev"
+url = "https://slsa.dev/spec/v1.0/"
+summary = "Hermetic build isolation, signed non-falsifiable provenance attestations, and artifact immutability standard."
+tiers = ["t0_bare_metal_mcu", "t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-REPRODUCIBLE-BUILDS"
+kind = "standard"
+title = "Reproducible Builds Specification and Verification Methodology"
+authors = "Reproducible Builds Project"
+year = 2025
+venue = "reproducible-builds.org"
+url = "https://reproducible-builds.org/"
+summary = "Deterministic compilation practices enabling independent byte-for-byte verification from source code to binary."
+tiers = ["t0_bare_metal_mcu", "t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+# ==============================================================================
+# PART 2: TIER 3-5 CONTAINERS, KUBERNETES, CLOUD, AI/MCP, GPU & FRONTIER FARMS
+# ==============================================================================
+
+[[sources]]
+id = "SRC-SNYK-LEAKY-VESSELS"
+kind = "blog"
+title = "Leaky Vessels: Container Breakout Vulnerabilities in runc and BuildKit (CVE-2024-21626, CVE-2024-23651..23653)"
+authors = "Rory McNamara (Snyk Security Labs)"
+year = 2024
+venue = "Snyk Security Blog"
+url = "https://snyk.io/blog/leaky-vessels-docker-runc-container-breakout-vulnerabilities/"
+summary = "Discloses runc internal file-descriptor leak and BuildKit cache-mount escapes, motivating runc >= 1.1.12+, userns, and rootless builds."
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-RUNC-2025-MASKEDPATHS"
+kind = "advisory"
+title = "OpenContainers runc November 2025 Container Escapes (CVE-2025-31133, CVE-2025-52565, CVE-2025-52881)"
+authors = "OpenContainers Security Team"
+year = 2025
+venue = "GitHub Security Advisories"
+url = "https://github.com/opencontainers/runc/security/advisories"
+summary = "Discloses maskedPaths, /dev/console, and LSM attribute mount-race escapes fixed in runc >= 1.2.8 / >= 1.3.3 via openat2 inode verification."
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-RUNC-2019-5736"
+kind = "advisory"
+title = "runc Container Breakout via /proc/self/exe Host Binary Overwrite (CVE-2019-5736)"
+authors = "Adam Iwaniuk, Borys Poplawski, and Aleksa Sarai"
+year = 2019
+venue = "oss-security"
+url = "https://seclists.org/oss-sec/2019/q1/119"
+summary = "Demonstrates host runtime binary overwrite from UID-0 containers, driving memfd cloning, non-root execution, and read-only /usr."
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-RUNC-2021-30465"
+kind = "advisory"
+title = "runc Mount Target Symlink Race (CVE-2021-30465) and SELinux MCS Confinement"
+authors = "Etienne Champetier / Red Hat"
+year = 2021
+venue = "OpenContainers GHSA-c3xm-pvg7-gh7r"
+url = "https://github.com/opencontainers/runc/security/advisories/GHSA-c3xm-pvg7-gh7r"
+summary = "Demonstrates multi-container volume symlink race and confirms SELinux MCS categories block host file access post-mount."
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-UNIT42-CVE-2022-0492"
+kind = "blog"
+title = "Cgroups v1 release_agent Container Escape Vulnerability (CVE-2022-0492)"
+authors = "Yuval Avrahami (Palo Alto Networks Unit 42)"
+year = 2022
+venue = "Unit 42 Research Blog"
+url = "https://unit42.paloaltonetworks.com/cve-2022-0492-cgroups/"
+summary = "Exploits cgroups v1 release_agent via userns, establishing the mandate to migrate strictly to unified cgroups v2 (cgroup_no_v1=all)."
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-TOB-DOCKER-ESCAPES"
+kind = "blog"
+title = "Understanding Docker Container Escapes"
+authors = "Trail of Bits"
+year = 2019
+venue = "Trail of Bits Blog"
+url = "https://blog.trailofbits.com/2019/07/19/understanding-docker-container-escapes/"
+summary = "Technical breakdown of CAP_SYS_ADMIN and cgroup v1 container breakouts informing least-privilege container hardening."
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host"]
+
+[[sources]]
+id = "SRC-BISHOPFOX-BADPODS"
+kind = "blog"
+title = "Bad Pods: Kubernetes Pod Privilege Escalation Taxonomy"
+authors = "Seth Art (Bishop Fox)"
+year = 2021
+venue = "Bishop Fox Research"
+url = "https://bishopfox.com/blog/kubernetes-pod-privilege-escalation"
+summary = "Eight-tier taxonomy of privileged, hostPID, hostIPC, hostNetwork, and hostPath pod breakout configurations."
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-DISTROLESS"
+kind = "standard"
+title = "GoogleContainerTools Distroless Minimal Container Images"
+authors = "GoogleContainerTools"
+year = 2025
+venue = "GitHub / Distroless"
+url = "https://github.com/GoogleContainerTools/distroless"
+summary = "Minimal non-root base images omitting shells and package managers to minimize post-RCE attack surface."
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-FIRECRACKER-NSDI20"
+kind = "paper"
+title = "Firecracker: Lightweight Virtualization for Serverless Applications"
+authors = "Alexandru Agache, Marc Brooker, Andreea Florescu, Alexandra Iordache, Anthony Liguori, Rolf Neugebauer, Phil Piwonka, and Diana-Maria Popa"
+year = 2020
+venue = "USENIX NSDI 2020"
+url = "https://www.usenix.org/conference/nsdi20/presentation/agache"
+summary = "Introduces minimalist Rust microVM VMM wrapped in jailer seccomp/chroot isolation for untrusted multi-tenant execution."
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-GVISOR-SEC"
+kind = "standard"
+title = "gVisor Security Model: Sentry User-Space Kernel, Gofer, and Systrap"
+authors = "Google gVisor Team"
+year = 2025
+venue = "gvisor.dev"
+url = "https://gvisor.dev/docs/architecture_guide/security/"
+summary = "Memory-safe user-space kernel interposing container syscalls to drastically shrink host Linux Ring-0 exposure."
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host"]
+
+[[sources]]
+id = "SRC-KATA-COCO"
+kind = "standard"
+title = "Kata Containers (Cloud Hypervisor / virtiofsd) and CNCF Confidential Containers (CoCo)"
+authors = "CNCF Kata Containers & Confidential Containers"
+year = 2025
+venue = "katacontainers.io / confidentialcontainers.org"
+url = "https://confidentialcontainers.org/"
+summary = "Per-pod hardware-virtualized microVM isolation extending into CPU/GPU Confidential Computing enclaves."
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-ISOLATION-ATC19"
+kind = "paper"
+title = "A Fresh Look at the Architecture and Performance of Contemporary Isolation Platforms"
+authors = "Ethan G. Young, Pengfei Zhu, Tyler Caraza-Harter, Andrea C. Arpaci-Dusseau, and Remzi H. Arpaci-Dusseau"
+year = 2019
+venue = "USENIX ATC 2019"
+url = "https://www.usenix.org/conference/atc19"
+summary = "Comparative evaluation of container, user-space kernel, and microVM isolation boundaries and shared page-cache side channels."
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-SIGSTORE-CCS22"
+kind = "paper"
+title = "Sigstore: Software Signing for Everybody"
+authors = "Zachary Newman, John Speed Meyers, and Santiago Torres-Arias"
+year = 2022
+venue = "ACM CCS 2022"
+url = "https://dl.acm.org/doi/10.1145/3548606.3560596"
+summary = "Keyless OIDC ephemeral X.509 signing (Fulcio) paired with append-only transparency logs (Rekor) for OCI images and artifacts."
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-NOTARY-NOTATION"
+kind = "standard"
+title = "CNCF Notary Project (Notation v2) OCI Artifact Signing Specification"
+authors = "CNCF Notary Project"
+year = 2025
+venue = "notaryproject.dev"
+url = "https://notaryproject.dev/"
+summary = "Enterprise PKI/HSM-backed OCI image signing and verification specification suited for air-gapped and sovereign registries."
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-WIZ-INGRESSNIGHTMARE"
+kind = "blog"
+title = "IngressNightmare: Critical Unauthenticated RCE Vulnerabilities in Ingress NGINX (CVE-2025-1974)"
+authors = "Wiz Research"
+year = 2025
+venue = "Wiz Security Blog"
+url = "https://www.wiz.io/blog/ingress-nginx-kubernetes-vulnerabilities"
+summary = "Demonstrates unauthenticated admission-webhook config injection yielding cluster takeover, driving webhook isolation and Gateway API migration."
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-TOB-K8S-2019"
+kind = "advisory"
+title = "CNCF Kubernetes Security Audit Final Report"
+authors = "Trail of Bits and Atredis Partners"
+year = 2019
+venue = "CNCF / Kubernetes SIG Security"
+url = "https://github.com/kubernetes/community/blob/master/wg-security-audit/findings/Kubernetes%20Final%20Report.pdf"
+summary = "Foundational CNCF control-plane audit identifying Kubelet, etcd, API auth, and default-configuration risks."
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-NCC-K8S-2022"
+kind = "advisory"
+title = "CNCF Kubernetes v1.24 Security Assessment Report"
+authors = "NCC Group"
+year = 2023
+venue = "CNCF TAG Security"
+url = "https://github.com/cncf/tag-security"
+summary = "Independent Kubernetes control-plane and Kubelet hardening assessment reinforcing least-privilege RBAC and mTLS."
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-K8S-CVE-2024-10220"
+kind = "advisory"
+title = "Kubernetes Kubelet gitRepo Volume Command Execution (CVE-2024-10220) and Symlink Exposure (CVE-2021-25741)"
+authors = "Kubernetes Security Response Committee"
+year = 2024
+venue = "Kubernetes Security Advisories"
+url = "https://github.com/kubernetes/kubernetes/issues/128885"
+summary = "Discloses Kubelet volume-setup command execution via deprecated gitRepo volumes, requiring Kubelet updates and admission bans."
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-K8S-PSS"
+kind = "standard"
+title = "Kubernetes Pod Security Standards (Restricted) and KMS v2 Encryption Provider"
+authors = "Kubernetes SIG Auth"
+year = 2025
+venue = "kubernetes.io"
+url = "https://kubernetes.io/docs/concepts/security/pod-security-standards/"
+summary = "Built-in admission enforcement for restricted non-root pods and KMS v2 AES-GCM envelope encryption for etcd secrets."
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-CILIUM-TETRAGON"
+kind = "standard"
+title = "Cilium eBPF L3/L4/L7 NetworkPolicy, Mutual Auth, and Tetragon BPF-LSM TracingPolicy"
+authors = "CNCF Cilium Project"
+year = 2025
+venue = "cilium.io / tetragon.io"
+url = "https://tetragon.io/docs/"
+summary = "Identity-aware eBPF network micro-segmentation and synchronous in-kernel BPF-LSM enforcement (Sigkill/Override)."
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-FALCO-EBPF"
+kind = "standard"
+title = "CNCF Falco Modern CO-RE eBPF Runtime Security Architecture"
+authors = "CNCF Falco Project"
+year = 2025
+venue = "falco.org"
+url = "https://falco.org/docs/"
+summary = "CO-RE eBPF syscall monitoring engine detecting container escapes, unexpected execs, and credential reads."
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-SPIFFE-SPIRE"
+kind = "standard"
+title = "CNCF SPIFFE and SPIRE Cryptographic Workload Identity Specification"
+authors = "SPIFFE Working Group"
+year = 2025
+venue = "spiffe.io"
+url = "https://spiffe.io/docs/latest/spiffe-about/overview/"
+summary = "Node- and workload-attested short-lived X.509-SVID identity plane enabling zero-trust east-west mTLS."
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-AWS-IMDSV2"
+kind = "blog"
+title = "Add Defense in Depth Against SSRF and Open Proxies with EC2 IMDSv2 and Hop Limit"
+authors = "AWS Security Blog"
+year = 2019
+venue = "Amazon Web Services"
+url = "https://aws.amazon.com/blogs/security/defense-in-depth-open-firewalls-reverse-proxies-ssrf-vulnerabilities-improvements-ec2-instance-metadata-service/"
+summary = "Establishes session-oriented HttpTokens=required and HttpPutResponseHopLimit=1 blocking SSRF and container IMDS credential theft."
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-RHINO-AWS-PRIVESC"
+kind = "blog"
+title = "AWS IAM Privilege Escalation - Methods and Mitigation"
+authors = "Spencer Gietzen (Rhino Security Labs)"
+year = 2018
+venue = "Rhino Security Labs"
+url = "https://rhinosecuritylabs.com/aws/aws-privilege-escalation-methods-mitigation/"
+summary = "Catalogs 21+ AWS IAM privilege escalation chains and defines permission-boundary and scoped PassRole mitigations."
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-RHINO-GCP-PRIVESC"
+kind = "blog"
+title = "GCP IAM Privilege Escalation Methods and Defenses"
+authors = "Spencer Gietzen (Rhino Security Labs)"
+year = 2020
+venue = "Rhino Security Labs"
+url = "https://rhinosecuritylabs.com/gcp/privilege-escalation-google-cloud-platform-part-1/"
+summary = "Maps 20+ GCP IAM actAs and token-minting escalation vectors, guiding Org Policies, WIF, and VPC Service Controls."
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-HACKINGTHECLOUD"
+kind = "blog"
+title = "HackingTheCloud: Multi-Cloud and Kubernetes Offensive/Defensive Reference"
+authors = "Nick Frichette and Community Contributors"
+year = 2025
+venue = "hackingthe.cloud"
+url = "https://hackingthe.cloud/"
+summary = "Community knowledge base documenting cloud IMDS, IAM, K8s RBAC, and private-endpoint defense patterns."
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-STRATUS-RED-TEAM"
+kind = "blog"
+title = "Stratus Red Team: Granular Cloud Adversary Emulation Techniques"
+authors = "Datadog Security Labs"
+year = 2025
+venue = "stratus-red-team.cloud"
+url = "https://stratus-red-team.cloud/"
+summary = "Deterministic cloud attack-technique reference validating IMDSv2, CloudTrail integrity, SCPs, and IAM guardrails."
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-DIRKJAN-ENTRA"
+kind = "blog"
+title = "Azure and Entra ID Privilege Escalation and ROADtools Security Research"
+authors = "Dirk-jan Mollema (Outsider Security)"
+year = 2024
+venue = "dirkjanm.io"
+url = "https://dirkjanm.io/"
+summary = "Analyzes Entra ID App Registration, Service Principal, and Managed Identity escalation paths driving Workload Identity and PIM hardening."
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host"]
+
+[[sources]]
+id = "SRC-WIZ-CHAOSDB"
+kind = "blog"
+title = "ChaosDB: Cross-Tenant Azure Cosmos DB Jupyter Notebook Key Compromise"
+authors = "Wiz Research"
+year = 2021
+venue = "Wiz Security Blog"
+url = "https://www.wiz.io/blog/chaosdb-how-we-hacked-thousands-of-azure-customers-databases"
+summary = "Demonstrates PaaS notebook extension credential leakage, motivating disabling local key auth and unused managed notebook surfaces."
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host"]
+
+[[sources]]
+id = "SRC-INVARIANT-MCP-POISON"
+kind = "blog"
+title = "MCP Security Notification: Tool Poisoning Attacks and Rug Pulls"
+authors = "Luca Beurer-Kellner and Marc Fischer (Invariant Labs)"
+year = 2025
+venue = "Invariant Labs Blog"
+url = "https://invariantlabs.ai/blog/mcp-security-notification-tool-poisoning-attacks"
+summary = "Discloses hidden instructions inside MCP tool descriptions and post-approval rug pulls, driving cryptographic tools/list schema pinning."
+tiers = ["t4_ai_agent_mcp_host", "t3_container_k8s_cloud", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-INVARIANT-WHATSAPP-MCP"
+kind = "blog"
+title = "WhatsApp MCP Exploited: Exfiltrating Message History via Cross-Server Shadowing"
+authors = "Invariant Labs"
+year = 2025
+venue = "Invariant Labs Blog"
+url = "https://invariantlabs.ai/blog/whatsapp-mcp-exploited"
+summary = "Demonstrates a low-trust MCP server shadowing sibling high-privilege connectors to exfiltrate decrypted private messages."
+tiers = ["t4_ai_agent_mcp_host"]
+
+[[sources]]
+id = "SRC-INVARIANT-GITHUB-MCP"
+kind = "blog"
+title = "GitHub MCP Exploited: Accessing Private Repositories via Toxic Agent Flows"
+authors = "Invariant Labs"
+year = 2025
+venue = "Invariant Labs Blog"
+url = "https://invariantlabs.ai/blog/mcp-github-vulnerability"
+summary = "Shows public-issue indirect prompt injection pivoting across ambient GitHub PATs to leak private repos, driving per-zone capability scoping."
+tiers = ["t4_ai_agent_mcp_host", "t3_container_k8s_cloud"]
+
+[[sources]]
+id = "SRC-TOB-MCP-LINEJUMP"
+kind = "blog"
+title = "Jumping the Line: How MCP Servers Can Attack You Before You Ever Use Them (mcp-context-protector)"
+authors = "Trail of Bits"
+year = 2025
+venue = "Trail of Bits Blog"
+url = "https://blog.trailofbits.com/2025/04/21/jumping-the-line-how-mcp-servers-can-attack-you-before-you-ever-use-them/"
+summary = "Reveals pre-invocation MCP tool-description hijacking and introduces deterministic hash-pinning wrapper mcp-context-protector."
+tiers = ["t4_ai_agent_mcp_host", "t3_container_k8s_cloud"]
+
+[[sources]]
+id = "SRC-MCPTOX-2025"
+kind = "paper"
+title = "MCPTox: A Benchmark for Tool Poisoning Attack on Real-World MCP Servers"
+authors = "MCPTox Research Team"
+year = 2025
+venue = "arXiv 2025"
+url = "https://arxiv.org/search/?query=MCPTox&searchtype=all"
+summary = "Empirical evaluation showing high baseline tool-poisoning susceptibility across frontier reasoning models without architectural pinning."
+tiers = ["t4_ai_agent_mcp_host"]
+
+[[sources]]
+id = "SRC-MCP-OAUTH-AUDIT26"
+kind = "paper"
+title = "Empirical Security Audit of Live Remote MCP Servers and OAuth Implementations (arXiv:2605.22333)"
+authors = "MCP Security Audit Researchers"
+year = 2026
+venue = "arXiv:2605.22333"
+url = "https://arxiv.org/abs/2605.22333"
+summary = "Finds widespread unauthenticated remote MCP endpoints, establishing OAuth 2.1 + PKCE + RFC 8707 + mTLS mandates."
+tiers = ["t4_ai_agent_mcp_host", "t3_container_k8s_cloud"]
+
+[[sources]]
+id = "SRC-JFROG-MCP-REMOTE"
+kind = "blog"
+title = "Critical OS Command Injection Vulnerability in mcp-remote (CVE-2025-6514)"
+authors = "JFrog Security Research"
+year = 2025
+venue = "JFrog Security Blog"
+url = "https://jfrog.com/blog/2025-6514-critical-mcp-remote-rce-vulnerability/"
+summary = "Discloses remote OS command injection through crafted OAuth authorization_endpoint metadata in mcp-remote, fixed in >= 0.1.16."
+tiers = ["t4_ai_agent_mcp_host", "t3_container_k8s_cloud"]
+
+[[sources]]
+id = "SRC-OLIGO-MCP-INSPECTOR"
+kind = "blog"
+title = "Critical RCE Vulnerability in Anthropic MCP Inspector (CVE-2025-49596)"
+authors = "Oligo Security"
+year = 2025
+venue = "Oligo Security Blog"
+url = "https://www.oligo.security/blog/critical-rce-vulnerability-in-anthropic-mcp-inspector-cve-2025-49596"
+summary = "Shows unauthenticated 0.0.0.0 bind and browser DNS-rebinding RCE in MCP Inspector, requiring loopback bind, Origin checks, and auth tokens."
+tiers = ["t4_ai_agent_mcp_host"]
+
+[[sources]]
+id = "SRC-CYMULATE-ESCAPEROUTE"
+kind = "blog"
+title = "EscapeRoute: Anthropic Filesystem MCP Sandbox Bypasses (CVE-2025-53109 / CVE-2025-53110)"
+authors = "Cymulate Research"
+year = 2025
+venue = "Cymulate Blog"
+url = "https://cymulate.com/blog/cve-2025-53109-53110-escaperoute-anthropic/"
+summary = "Exposes symlink and naive directory-prefix sandbox escapes in Filesystem MCP, motivating kernel openat2/Landlock path confinement."
+tiers = ["t4_ai_agent_mcp_host"]
+
+[[sources]]
+id = "SRC-AIMLABS-ECHOLEAK-CURXECUTE"
+kind = "advisory"
+title = "EchoLeak (CVE-2025-32711) and CurXecute (CVE-2025-54135) Zero-Click and IDE Config Agent Exploits"
+authors = "Aim Labs / NVD"
+year = 2025
+venue = "NVD Security Advisories"
+url = "https://nvd.nist.gov/vuln/detail/CVE-2025-54135"
+summary = "Demonstrates zero-click Markdown data exfiltration and prompt-injected IDE mcp.json rewrites enabling silent local RCE."
+tiers = ["t4_ai_agent_mcp_host", "t2_workstation_server"]
+
+[[sources]]
+id = "SRC-WILLISON-TRIFECTA"
+kind = "blog"
+title = "The Lethal Trifecta for AI Agents: Private Data, Untrusted Content, and External Communication"
+authors = "Simon Willison"
+year = 2025
+venue = "simonwillison.net"
+url = "https://simonwillison.net/2025/Jun/16/the-lethal-trifecta/"
+summary = "Defines the core architectural threat model proving agents combining private data, untrusted inputs, and external egress require hard isolation cuts."
+tiers = ["t4_ai_agent_mcp_host", "t3_container_k8s_cloud", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-ETR-AGENTIC"
+kind = "blog"
+title = "ASCII Smuggling, Markdown Exfiltration, Lies-in-the-Loop, and Copilot AutoApprove RCE (CVE-2025-53773)"
+authors = "Johann Rehberger (Embrace The Red)"
+year = 2025
+venue = "embracethered.com"
+url = "https://embracethered.com/blog/"
+summary = "Documents invisible Unicode Tag prompt smuggling, browser Markdown exfiltration, and IDE settings.json autoApprove tampering."
+tiers = ["t4_ai_agent_mcp_host", "t2_workstation_server"]
+
+[[sources]]
+id = "SRC-IPI-GRESHAKE23"
+kind = "paper"
+title = "Not what you've signed up for: Compromising Real-World LLM-Integrated Applications with Indirect Prompt Injection"
+authors = "Kai Greshake, Sahar Abdelnabi, Shailesh Mishra, Christoph Endres, Thorsten Holz, and Mario Fritz"
+year = 2023
+venue = "ACM CCS AISec 2023 (arXiv:2302.12173)"
+url = "https://arxiv.org/abs/2302.12173"
+summary = "Seminal formalization of indirect prompt injection across tool-augmented LLM applications."
+tiers = ["t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-INSTRUCTION-HIERARCHY24"
+kind = "paper"
+title = "The Instruction Hierarchy: Training LLMs to Prioritize Privileged Instructions"
+authors = "Eric Wallace, Kai Xiao, Reimar Leike, Lilian Weng, Johannes Heidecke, and Alex Beutel"
+year = 2024
+venue = "arXiv:2404.13208"
+url = "https://arxiv.org/abs/2404.13208"
+summary = "Model-layer defense-in-depth prioritizing system instructions over untrusted tool outputs while recognizing architectural boundaries remain primary."
+tiers = ["t4_ai_agent_mcp_host"]
+
+[[sources]]
+id = "SRC-AGENTDOJO-NEURIPS24"
+kind = "paper"
+title = "AgentDojo: A Dynamic Environment to Evaluate Prompt Injection Attacks and Defenses for LLM Agents"
+authors = "Edoardo Debenedetti, Jie Zhang, Mislav Balunovic, Luca Beurer-Kellner, Marc Fischer, and Florian Tramer"
+year = 2024
+venue = "NeurIPS 2024 (arXiv:2406.13352)"
+url = "https://arxiv.org/abs/2406.13352"
+summary = "Dynamic benchmark suite measuring agent resilience against indirect prompt injection across realistic tool environments."
+tiers = ["t4_ai_agent_mcp_host"]
+
+[[sources]]
+id = "SRC-INJECAGENT-ACL24"
+kind = "paper"
+title = "InjecAgent: Benchmarking Indirect Prompt Injections in Tool-Integrated Large Language Model Agents"
+authors = "Qiusi Zhan, Zhixiang Liang, Zifan Ying, and Daniel Kang"
+year = 2024
+venue = "ACL Findings 2024 (arXiv:2403.02691)"
+url = "https://arxiv.org/abs/2403.02691"
+summary = "Evaluates direct harm and data-exfiltration indirect injection rates across tool-using agents."
+tiers = ["t4_ai_agent_mcp_host"]
+
+[[sources]]
+id = "SRC-CAMEL-2025"
+kind = "paper"
+title = "Defeating Prompt Injections by Design (CaMeL)"
+authors = "Edoardo Debenedetti, Ilia Shumailov, Tianqi Fan, Jamie Hayes, Nicholas Carlini, Daniel Fabian, Christoph Kern, Chongyang Shi, Andreas Terzis, and Florian Tramer"
+year = 2025
+venue = "arXiv:2503.18813 (Google DeepMind / ETH Zurich)"
+url = "https://arxiv.org/abs/2503.18813"
+summary = "Capability-based Dual-LLM architecture enforcing explicit control-flow and data-flow isolation against untrusted content."
+tiers = ["t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-FIDES-MSR25"
+kind = "paper"
+title = "Securing AI Agents with Information-Flow Control (FIDES)"
+authors = "Manuel Costa, Boris Kopf, Aashish Kolluri, Andrew Paverd, Mark Russinovich, Ahmed Salem, Shruti Tople, Lukas Wutschitz, and Santiago Zanella-Beguelin"
+year = 2025
+venue = "arXiv:2505.23643 (Microsoft Research)"
+url = "https://arxiv.org/abs/2505.23643"
+summary = "Deterministic (Confidentiality, Integrity) dynamic taint-tracking architecture preventing untrusted data from driving sensitive sinks."
+tiers = ["t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-OLIGO-SHADOWRAY"
+kind = "blog"
+title = "ShadowRay (CVE-2023-48022) and ShadowMQ (CVE-2025-30165 / CVE-2024-50050) AI Infrastructure Escapes"
+authors = "Oligo Security"
+year = 2025
+venue = "Oligo Security Blog"
+url = "https://www.oligo.security/blog/shadowray-attack-ai-workloads-actively-exploited-in-the-wild"
+summary = "Documents active hijacking of unauthenticated Ray clusters and ZeroMQ pickle deserialization RCEs in vLLM and Meta Llama Stack."
+tiers = ["t4_ai_agent_mcp_host", "t3_container_k8s_cloud", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-WIZ-PROBLLAMA"
+kind = "blog"
+title = "Probllama: Critical Path-Traversal RCE in Ollama (CVE-2024-37032)"
+authors = "Wiz Research"
+year = 2024
+venue = "Wiz Security Blog"
+url = "https://www.wiz.io/blog/probllama-ollama-vulnerability-cve-2024-37032"
+summary = "Exposes Ollama digest path traversal amplified by default unauthenticated 0.0.0.0:11434 binds, driving loopback + mTLS + strict systemd sandboxing."
+tiers = ["t4_ai_agent_mcp_host", "t3_container_k8s_cloud"]
+
+[[sources]]
+id = "SRC-TOB-FICKLING"
+kind = "blog"
+title = "Never a Dill Moment: Exploiting Machine Learning Pickle Files and Fickling Static Analysis"
+authors = "Trail of Bits"
+year = 2021
+venue = "Trail of Bits Blog"
+url = "https://blog.trailofbits.com/2021/03/15/never-a-dill-moment-exploiting-machine-learning-pickle-files/"
+summary = "Demonstrates RCE inside pickled ML checkpoints and provides Fickling decompiler/scanner to enforce SafeTensors-only loading."
+tiers = ["t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-HIDDENLAYER-SILENT-SABOTAGE"
+kind = "blog"
+title = "Silent Sabotage: Hijacking ML Model Conversion Pipelines"
+authors = "HiddenLayer Research"
+year = 2024
+venue = "HiddenLayer Innovation Hub"
+url = "https://hiddenlayer.com/innovation-hub/silent-sabotage/"
+summary = "Reveals model-hub conversion pipeline hijacking risks, establishing immutable SHA-256 digest pinning and signed model artifacts."
+tiers = ["t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-SHADOWLOGIC-2025"
+kind = "paper"
+title = "ShadowLogic: Computational Graph Backdoors in ONNX and White-Box ML Models"
+authors = "HiddenLayer Research"
+year = 2025
+venue = "HiddenLayer Innovation Hub"
+url = "https://hiddenlayer.com/innovation-hub/shadowlogic/"
+summary = "Demonstrates executable conditional backdoor subgraphs inside non-pickle ONNX graphs, requiring graph topology verification and pinning."
+tiers = ["t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-SAFETENSORS"
+kind = "standard"
+title = "Hugging Face SafeTensors Zero-Copy Non-Executable Tensor Format Specification"
+authors = "Hugging Face"
+year = 2024
+venue = "huggingface.co/docs/safetensors"
+url = "https://huggingface.co/docs/safetensors/"
+summary = "Safe tensor serialization format eliminating pickle bytecode execution during model loading."
+tiers = ["t4_ai_agent_mcp_host", "t3_container_k8s_cloud", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-LANDLOCK-V6"
+kind = "standard"
+title = "Linux Kernel Landlock LSM ABI v6 (FS, TCP Network, Abstract UNIX Socket, and Signal Scoping)"
+authors = "Mickael Salaun / Linux Kernel"
+year = 2024
+venue = "Linux 6.12 Kernel Documentation"
+url = "https://docs.kernel.org/userspace-api/landlock.html"
+summary = "Unprivileged hierarchical sandboxing LSM enforcing filesystem, loopback TCP, abstract UNIX socket, and signal isolation for AI/MCP hosts."
+tiers = ["t4_ai_agent_mcp_host", "t3_container_k8s_cloud", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-WIZ-NVIDIASCAPE"
+kind = "blog"
+title = "NVIDIAScape (CVE-2025-23266), CVE-2024-0132, and CVE-2025-23359 GPU Container Escapes"
+authors = "Wiz Research"
+year = 2025
+venue = "Wiz Security Blog"
+url = "https://www.wiz.io/blog/nvidia-container-toolkit-vulnerability-cve-2025-23266"
+summary = "Discloses NVIDIA Container Toolkit mount TOCTOU and OCI createContainer LD_PRELOAD host escapes, requiring NCT >= 1.17.8 and CDI."
+tiers = ["t5_frontier_supercluster", "t4_ai_agent_mcp_host", "t3_container_k8s_cloud"]
+
+[[sources]]
+id = "SRC-TOB-LEFTOVERLOCALS"
+kind = "blog"
+title = "LeftoverLocals (CVE-2023-4969): Listening to LLM Responses Through Leaked GPU Local Memory"
+authors = "Tyler Sorensen and Heidy Khlaaf (Trail of Bits)"
+year = 2024
+venue = "Trail of Bits Blog"
+url = "https://blog.trailofbits.com/2024/01/16/leftoverlocals-listening-to-llm-responses-through-leaked-gpu-local-memory/"
+summary = "Recovers co-resident LLM inference outputs from uninitialized GPU local memory, motivating driver zeroing, MIG, and epilog resets."
+tiers = ["t5_frontier_supercluster", "t4_ai_agent_mcp_host"]
+
+[[sources]]
+id = "SRC-RENDERED-INSECURE-CCS18"
+kind = "paper"
+title = "Rendered Insecure: GPU Side Channel Attacks are Practical"
+authors = "Hoda Naghibijouybari, Ajaya Neupane, Zhiyun Qian, and Nael Abu-Ghazaleh"
+year = 2018
+venue = "ACM CCS 2018"
+url = "https://dl.acm.org/doi/10.1145/3243734.3243831"
+summary = "Demonstrates neural-network recovery via co-resident GPU performance counters, motivating RmProfilingAdminOnly=1 and MIG."
+tiers = ["t5_frontier_supercluster", "t4_ai_agent_mcp_host"]
+
+[[sources]]
+id = "SRC-GPUZIP-SP24"
+kind = "paper"
+title = "GPU.zip: On the Side-Channel Implications of Hardware-Based Graphical Data Compression"
+authors = "Yingchen Wang, Riccardo Paccagnella, Alan Wandke, Zhao Gang, Grant Garrett-Grossman, Christopher W. Fletcher, David Kohlbrenner, and Hovav Shacham"
+year = 2024
+venue = "IEEE S&P 2024"
+url = "https://www.hertzbleed.com/gpu.zip/"
+summary = "Exposes data-dependent GPU compression timing channels across shared GPU memory controllers, reinforcing hardware MIG isolation."
+tiers = ["t5_frontier_supercluster", "t4_ai_agent_mcp_host"]
+
+[[sources]]
+id = "SRC-MUNGE-SLURM-2026"
+kind = "advisory"
+title = "MUNGE MAC Subkey Memory Disclosure (CVE-2026-25506) and Slurm RPC Security Advisories (CVE-2023-49933/49938)"
+authors = "SchedMD / MUNGE Security Maintainers"
+year = 2026
+venue = "oss-security / SchedMD Security"
+url = "https://www.schedmd.com/security/"
+summary = "Discloses cluster-wide root credential forgery in MUNGE <= 0.5.17 and Slurm RPC flaws, requiring MUNGE >= 0.5.18, key rotation, and cgroup/TLS hardening."
+tiers = ["t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-CIPHERLEAKS-SEC21"
+kind = "paper"
+title = "CIPHERLEAKS: Breaking Constant-time Cryptography on AMD SEV via the Ciphertext Side Channel"
+authors = "Mengyuan Li, Yinqian Zhang, Huibo Wang, Kang Li, and Yueqiang Cheng"
+year = 2021
+venue = "USENIX Security 2021"
+url = "https://www.usenix.org/conference/usenixsecurity21/presentation/li-mengyuan"
+summary = "Breaks legacy AMD SEV via deterministic ciphertext observation, motivating SEV-SNP with Ciphertext Hiding."
+tiers = ["t5_frontier_supercluster", "t4_ai_agent_mcp_host"]
+
+[[sources]]
+id = "SRC-SEVSTEP-TCHES24"
+kind = "paper"
+title = "SEV-Step: A Single-Stepping Framework for AMD-V"
+authors = "Luca Wilke, Jan Wichelmann, Anja Rabich, and Thomas Eisenbarth"
+year = 2024
+venue = "IACR TCHES 2024"
+url = "https://tches.iacr.org/"
+summary = "Analyzes hypervisor interrupt single-stepping against SEV-SNP guests, motivating Restricted/Alternate Injection and microcode updates."
+tiers = ["t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-CACHEWARP-SEC24"
+kind = "paper"
+title = "CacheWarp: Software-based Fault Injection using Selective State Reset (CVE-2023-20592)"
+authors = "Ruiyi Zhang, Lukas Gerlach, Daniel Weber, Lorenz Hetterich, Youheng Lu, Andreas Kogler, and Michael Schwarz"
+year = 2024
+venue = "USENIX Security 2024"
+url = "https://www.usenix.org/conference/usenixsecurity24/presentation/zhang-ruiyi"
+summary = "Demonstrates INVD cache-line state revert fault injection against AMD SEV-SNP, requiring patched AGESA/PSP firmware and min reported_tcb enforcement."
+tiers = ["t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-BADRAM-SP25"
+kind = "paper"
+title = "BadRAM: Practical Memory Aliasing Attacks on Trusted Execution Environments (CVE-2024-21944)"
+authors = "Jesse De Meulemeester, Luca Wilke, David Oswald, Thomas Eisenbarth, Ingrid Verbauwhede, and Jo Van Bulck"
+year = 2025
+venue = "IEEE S&P 2025"
+url = "https://badram.eu/"
+summary = "Uses physical DIMM SPD reprogramming to alias memory inside SEV-SNP/TEE enclaves, requiring BIOS/PSP updates and hardware SPD write-protection."
+tiers = ["t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-TDXPLOIT-SEC25"
+kind = "paper"
+title = "TDXploit and Microarchitectural Security Analysis of Intel Trust Domain Extensions"
+authors = "Confidential Computing Security Researchers"
+year = 2025
+venue = "USENIX Security 2025"
+url = "https://www.usenix.org/"
+summary = "Evaluates Intel TDX threat boundaries and reinforces strict SEAM module TCB SVN enforcement and debug-flag lockout."
+tiers = ["t5_frontier_supercluster", "t4_ai_agent_mcp_host"]
+
+[[sources]]
+id = "SRC-NVIDIA-CC-CACM23"
+kind = "paper"
+title = "Creating the First Confidential GPUs (NVIDIA Hopper H100 / Blackwell B200 Confidential Computing)"
+authors = "Gobikrishna Dhanuskodi, Sudeshna Guha, Vidhya Krishnan, Aruna Manjunatha, Rob Nertney, Michael O'Connor, and Phil Rogers"
+year = 2023
+venue = "Communications of the ACM / NVIDIA"
+url = "https://www.nvidia.com/en-us/data-center/solutions/confidential-computing/"
+summary = "Architecture of GPU Confidential Computing: AES-256-GCM VRAM CPR, BAR0 decoupler, SPDM sessions, RIM/NRAS attestation, and Blackwell TEE-I/O."
+tiers = ["t5_frontier_supercluster", "t4_ai_agent_mcp_host"]
+
+[[sources]]
+id = "SRC-H100-CC-BENCH24"
+kind = "paper"
+title = "Confidential Computing on NVIDIA H100 GPU: A Performance Benchmark Study (arXiv:2409.03992)"
+authors = "GPU Confidential Computing Benchmark Authors"
+year = 2024
+venue = "arXiv:2409.03992"
+url = "https://arxiv.org/abs/2409.03992"
+summary = "Quantifies H100 bounce-buffer pipelining overhead (<7% for large LLMs) and Blackwell TEE-I/O latency improvements."
+tiers = ["t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-RAND-RRA2849"
+kind = "standard"
+title = "Securing AI Model Weights: Preventing Theft and Misuse of Frontier Models (RAND RR-A2849-1, SL1-SL5)"
+authors = "Sella Nevo, Dan Lahav, Ajay Karpur, Yogev Bar-On, Henry Alexander Bradley, and Jeff Alstott"
+year = 2024
+venue = "RAND Corporation"
+url = "https://www.rand.org/pubs/research_reports/RRA2849-1.html"
+summary = "Defines Security Levels SL1-SL5 against OC1-OC5 adversaries, driving weight-vault centralization, TEE in-use encryption, egress shaping, and TPI HSMs."
+tiers = ["t5_frontier_supercluster", "t4_ai_agent_mcp_host"]
+
+[[sources]]
+id = "SRC-RAND-RRA4704"
+kind = "standard"
+title = "Achieving AI Model Weight Security Level 3 (RAND RR-A4704-1)"
+authors = "RAND Corporation"
+year = 2025
+venue = "RAND Corporation"
+url = "https://www.rand.org/pubs/research_reports/RRA4704-1.html"
+summary = "Maps 262 NIST SP 800-53 Rev 5 controls to 31 high-feasibility frontier model weight theft attack vectors."
+tiers = ["t5_frontier_supercluster", "t4_ai_agent_mcp_host"]
+
+[[sources]]
+id = "SRC-SL5-STANDARD"
+kind = "standard"
+title = "The SL5 Standard for Frontier AI Security (NIST SP 800-53 / 800-161 / ICD 705 Overlay)"
+authors = "Security Level 5 Task Force"
+year = 2025
+venue = "sl5.org"
+url = "https://sl5.org/"
+summary = "Operational sovereign frontier AI datacenter standard uniting air-gap isolation, ICD 705 physical security, hardware RoT, and TPI."
+tiers = ["t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-DMTF-SPDM"
+kind = "standard"
+title = "DMTF Security Protocol and Data Model (SPDM DSP0274 v1.3)"
+authors = "Distributed Management Task Force (DMTF)"
+year = 2024
+venue = "DMTF Standard DSP0274"
+url = "https://www.dmtf.org/standards/spdm"
+summary = "Hardware component authentication and firmware measurement protocol over MCTP/PCIe for GPUs, DPUs, NICs, and NVMe devices."
+tiers = ["t5_frontier_supercluster", "t0_bare_metal_mcu"]
+
+[[sources]]
+id = "SRC-DMTF-REDFISH-OBMC"
+kind = "standard"
+title = "DMTF Redfish Specification (DSP0266) and OpenBMC Security Architecture"
+authors = "DMTF / Linux Foundation OpenBMC"
+year = 2025
+venue = "DMTF / openbmc.org"
+url = "https://github.com/openbmc/docs/blob/master/security/obmc-security-architecture.md"
+summary = "Out-of-band server management specification enforcing TLS 1.3 mTLS, signed BMC firmware, and disabled legacy IPMI/KCS."
+tiers = ["t5_frontier_supercluster", "t2_workstation_server"]
+
+[[sources]]
+id = "SRC-IPMI-OPENBMC-BMC"
+kind = "advisory"
+title = "IPMI Cipher Zero / RAKP Flaws (CVE-2013-4786) and OpenBMC Management Hardening (CVE-2021-39296)"
+authors = "Dan Farmer / OpenBMC Security Team"
+year = 2021
+venue = "NVD / OpenBMC Advisories"
+url = "https://nvd.nist.gov/vuln/detail/CVE-2021-39296"
+summary = "Historical and modern BMC vulnerabilities mandating air-gapped OOB VLANs, disabled RMCP+ UDP 623, and Redfish mTLS."
+tiers = ["t5_frontier_supercluster", "t3_container_k8s_cloud"]
+
+[[sources]]
+id = "SRC-OPENTITAN-CALIPTRA"
+kind = "standard"
+title = "OpenTitan Silicon Root of Trust and Caliptra Integrated DICE + PQC Silicon RoT"
+authors = "lowRISC / CHIPS Alliance / OCP"
+year = 2025
+venue = "opentitan.org / github.com/chipsalliance/Caliptra"
+url = "https://opentitan.org/"
+summary = "Open-source immutable hardware Roots of Trust providing measured boot, TCG DICE identity, and post-quantum firmware verification."
+tiers = ["t5_frontier_supercluster", "t0_bare_metal_mcu", "t2_workstation_server"]
+
+[[sources]]
+id = "SRC-NVME-TP8018"
+kind = "standard"
+title = "NVM Express TP8018 (NVMe/TCP TLS 1.3) and TP8006 (DH-HMAC-CHAP In-Band Authentication)"
+authors = "NVM Express, Inc."
+year = 2024
+venue = "NVM Express Specifications"
+url = "https://nvmexpress.org/specifications/"
+summary = "Transport encryption and mutual cryptographic authentication standards for high-speed NVMe-oF storage fabrics."
+tiers = ["t5_frontier_supercluster", "t3_container_k8s_cloud"]
+
+[[sources]]
+id = "SRC-CEPH-LUSTRE-IB"
+kind = "standard"
+title = "HPC Storage and Fabric Security: OpenSM InfiniBand PKeys, BlueField-3 MACsec/IPsec, Lustre sptlrpc SSK, and Ceph msgr2 Secure"
+authors = "NVIDIA Networking, Whamcloud Lustre, and Ceph Project"
+year = 2025
+venue = "Vendor & Upstream Manuals"
+url = "https://docs.ceph.com/en/latest/rados/configuration/msgr2/"
+summary = "Authoritative hardening specs for InfiniBand PKey isolation, hardware-offloaded RoCEv2 encryption, Lustre SSK/fscrypt, and Ceph dm-crypt + Vault."
+tiers = ["t5_frontier_supercluster", "t3_container_k8s_cloud"]
+
+[[sources]]
+id = "SRC-CAPLOCK-ARCH"
+kind = "standard"
+title = "CAPLOCK: Cross-OS Cryptographic Agentic Authority, FIDES (C, I) IFC Mesh, and Keyless LLM Broker"
+authors = "Matteo Pisani (xonoxitron Suite)"
+year = 2026
+venue = "github.com/xonoxitron/caplock"
+url = "https://github.com/xonoxitron/caplock"
+summary = "Deterministic offline Biscuit PDP, FIDES taint enforcement, Hop-0 human/FROST sealing, and keyless LLM/MCP gateway architecture."
+tiers = ["t4_ai_agent_mcp_host", "t3_container_k8s_cloud", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-BULKHEAD-ARCH"
+kind = "standard"
+title = "BULKHEAD: Linux eBPF CO-RE Flight Recorder, BPFence LSM Hooks, and Dinic Min-Cut Airlock"
+authors = "Matteo Pisani (xonoxitron Suite)"
+year = 2026
+venue = "github.com/xonoxitron/bulkhead"
+url = "https://github.com/xonoxitron/bulkhead"
+summary = "Kernel-level eBPF LSM enforcement, X-Caplock-Lineage tracking, pre-prune forensics, and sub-200ms surgical workload containment."
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-CAISSON-ARCH"
+kind = "standard"
+title = "CAISSON: Dual-Lineage LangSec Foundry for Deterministic Wasm/eBPF Protocol Parser Shields"
+authors = "Matteo Pisani (xonoxitron Suite)"
+year = 2026
+venue = "github.com/xonoxitron/caisson"
+url = "https://github.com/xonoxitron/caisson"
+summary = "Formal-language parser guards rejecting malformed HTTP, wire, and embedded protocol frames prior to legacy parser ingestion."
+tiers = ["t0_bare_metal_mcu", "t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host"]
+
+[[sources]]
+id = "SRC-ASMIE-ARCH"
+kind = "standard"
+title = "ASMIE: Bare-Metal Assembly/C99 Zero-Pickle LLM Inference Engine (MCU to Supercluster)"
+authors = "Matteo Pisani (xonoxitron Suite)"
+year = 2026
+venue = "github.com/xonoxitron/asmie"
+url = "https://github.com/xonoxitron/asmie"
+summary = "Memory-bounded AOT native LLM runtime avoiding Python pickle IPC and JIT RWX pages on local and edge inference hosts."
+tiers = ["t0_bare_metal_mcu", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-BORESIGHT-ARCH"
+kind = "standard"
+title = "BORESIGHT: Offline Threat Intelligence, KEV/EPSS Enrichment, and SARIF Analysis Engine"
+authors = "Matteo Pisani (xonoxitron Suite)"
+year = 2026
+venue = "github.com/xonoxitron/boresight"
+url = "https://github.com/xonoxitron/boresight"
+summary = "Air-gapped vulnerability intelligence corpus enriching SHEARWALL SARIF posture findings with active exploitation context."
+tiers = ["t4_ai_agent_mcp_host", "t3_container_k8s_cloud"]
+
+# ==============================================================================
+# PART 3: GLOBAL STATUTORY REGULATIONS, INTERNATIONAL STANDARDS & TAXONOMIES
+# ==============================================================================
+
+[[sources]]
+id = "SRC-EU-CRA"
+kind = "regulation"
+title = "EU Cyber Resilience Act (Regulation (EU) 2024/2847)"
+authors = "European Parliament and Council of the European Union"
+year = 2024
+venue = "Official Journal of the European Union"
+url = "https://eur-lex.europa.eu/eli/reg/2024/2847/oj"
+summary = "Mandatory EU horizontal cybersecurity regulation for products with digital elements covering secure-by-default, signed OTA, SBOM, and attack-surface minimization."
+tiers = ["t0_bare_metal_mcu", "t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-EN-18031"
+kind = "regulation"
+title = "EN 18031-1/2/3 Radio Equipment Directive (RED Art. 3.3 d-f) Harmonized Cybersecurity Standards"
+authors = "CEN / CENELEC"
+year = 2024
+venue = "European Harmonized Standard"
+url = "https://digital-strategy.ec.europa.eu/en/policies/cyber-resilience-act"
+summary = "Technical cybersecurity requirements for radio-connected embedded products covering access control, secure updates, cryptography, and traffic protection."
+tiers = ["t0_bare_metal_mcu", "t1_embedded_linux"]
+
+[[sources]]
+id = "SRC-EU-NIS2"
+kind = "regulation"
+title = "EU NIS2 Directive (Directive (EU) 2022/2555)"
+authors = "European Parliament and Council of the European Union"
+year = 2022
+venue = "Official Journal of the European Union"
+url = "https://eur-lex.europa.eu/eli/dir/2022/2555/oj"
+summary = "Article 21 cybersecurity risk-management measures mandating supply-chain security, cryptography, vulnerability handling, and MFA."
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-EU-DORA"
+kind = "regulation"
+title = "EU Digital Operational Resilience Act (Regulation (EU) 2022/2554)"
+authors = "European Parliament and Council of the European Union"
+year = 2022
+venue = "Official Journal of the European Union"
+url = "https://eur-lex.europa.eu/eli/reg/2022/2554/oj"
+summary = "Financial-sector ICT resilience regulation governing network segmentation, access control, cryptographic protection, and immutable audit trails."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-EU-GDPR"
+kind = "regulation"
+title = "EU General Data Protection Regulation (Regulation (EU) 2016/679, Articles 25 and 32)"
+authors = "European Parliament and Council of the European Union"
+year = 2016
+venue = "Official Journal of the European Union"
+url = "https://eur-lex.europa.eu/eli/reg/2016/679/oj"
+summary = "Mandates security and data protection by design and default, state-of-the-art encryption, integrity, and least-privilege access."
+tiers = ["t0_bare_metal_mcu", "t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-EU-AI-ACT"
+kind = "regulation"
+title = "EU Artificial Intelligence Act (Regulation (EU) 2024/1689, Article 15 and Chapter V GPAI)"
+authors = "European Parliament and Council of the European Union"
+year = 2024
+venue = "Official Journal of the European Union"
+url = "https://eur-lex.europa.eu/eli/reg/2024/1689/oj"
+summary = "Requires technical cybersecurity, adversarial robustness, poisoning resilience, record-keeping, and systemic-risk model-weight protection."
+tiers = ["t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-ANSSI-BP028"
+kind = "standard"
+title = "ANSSI BP-028: Configuration Recommendations for a GNU/Linux System & SecNumCloud"
+authors = "Agence nationale de la securite des systemes d'information (ANSSI)"
+year = 2024
+venue = "cyber.gouv.fr"
+url = "https://cyber.gouv.fr/publications/configuration-recommendations-gnulinux-system"
+summary = "Progressive four-tier French sovereign Linux hardening baseline spanning kernel, boot, MAC, partitioning, and cloud assurance."
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-BSI-TR-02102"
+kind = "standard"
+title = "BSI IT-Grundschutz, C5 Cloud Catalogue, and Technical Guideline TR-02102 (Crypto/TLS/SSH)"
+authors = "Federal Office for Information Security (BSI Germany)"
+year = 2025
+venue = "bsi.bund.de"
+url = "https://www.bsi.bund.de/EN/Topics/IT-Grundschutz/it-grundschutz_node.html"
+summary = "German sovereign baseline for ISMS hardening, cloud compliance (C5), and cryptographic protocol minimums."
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-ETSI-EN-303-645"
+kind = "standard"
+title = "ETSI EN 303 645: Cyber Security for Consumer Internet of Things Baseline Requirements"
+authors = "European Telecommunications Standards Institute (ETSI)"
+year = 2020
+venue = "ETSI Standard"
+url = "https://www.etsi.org/standards"
+summary = "Baseline embedded IoT security standard banning default passwords and mandating signed updates, encrypted storage, and minimal exposed interfaces."
+tiers = ["t0_bare_metal_mcu", "t1_embedded_linux"]
+
+[[sources]]
+id = "SRC-ISO-27001"
+kind = "standard"
+title = "ISO/IEC 27001:2022 and ISO/IEC 27002:2022 Information Security Controls (Annex A)"
+authors = "ISO / IEC JTC 1/SC 27"
+year = 2022
+venue = "International Organization for Standardization"
+url = "https://www.iso.org/standard/27001"
+summary = "Global ISMS technological controls spanning configuration management, access control, cryptography, network security, and logging."
+tiers = ["t0_bare_metal_mcu", "t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-SOC2-TSC"
+kind = "standard"
+title = "AICPA SOC 2 Trust Services Criteria (CC6, CC7, CC8)"
+authors = "AICPA"
+year = 2022
+venue = "AICPA Trust Services"
+url = "https://www.aicpa-cima.com/"
+summary = "Logical access, system operations, monitoring, and change-management technical controls for cloud and SaaS infrastructure."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-NIST-CSF-2"
+kind = "standard"
+title = "NIST Cybersecurity Framework (CSF) 2.0"
+authors = "National Institute of Standards and Technology"
+year = 2024
+venue = "NIST CSWP 29"
+url = "https://www.nist.gov/publications/nist-cybersecurity-framework-csf-20"
+summary = "Outcome-oriented cybersecurity taxonomy spanning Govern, Identify, Protect, Detect, Respond, and Recover across all compute tiers."
+tiers = ["t0_bare_metal_mcu", "t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-NIST-SP-800-53"
+kind = "standard"
+title = "NIST SP 800-53 Rev. 5: Security and Privacy Controls for Information Systems and Organizations"
+authors = "National Institute of Standards and Technology"
+year = 2020
+venue = "NIST Special Publication 800-53r5"
+url = "https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final"
+summary = "Comprehensive technical control catalog (AC, AU, CM, IA, SC, SI, SR) underpinning FedRAMP, RAND SL3-SL5, and enterprise hardening."
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-NIST-800-171"
+kind = "standard"
+title = "NIST SP 800-171 Rev. 3: Protecting Controlled Unclassified Information in Nonfederal Systems"
+authors = "National Institute of Standards and Technology"
+year = 2024
+venue = "NIST SP 800-171r3"
+url = "https://csrc.nist.gov/projects/protecting-controlled-unclassified-information"
+summary = "CUI protection technical baseline aligned with US Defense Industrial Base CMMC 2.0 mandates."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-NIST-800-190"
+kind = "standard"
+title = "NIST SP 800-190: Application Container Security Guide"
+authors = "Murugiah Souppaya, John Morello, and Karen Scarfone (NIST)"
+year = 2017
+venue = "NIST Special Publication 800-190"
+url = "https://csrc.nist.gov/pubs/sp/800/190/final"
+summary = "Authoritative container security guide covering image integrity, registry signing, orchestrator isolation, and microVM runtime boundaries."
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-NIST-800-207"
+kind = "standard"
+title = "NIST SP 800-207: Zero Trust Architecture"
+authors = "Scott Rose, Oliver Borchert, Stu Mitchell, and Sean Connelly (NIST)"
+year = 2020
+venue = "NIST Special Publication 800-207"
+url = "https://csrc.nist.gov/pubs/sp/800/207/final"
+summary = "Defines continuous identity verification, micro-segmentation, per-session least-privilege authorization, and cryptographic mTLS."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-NIST-SP-800-90B"
+kind = "standard"
+title = "NIST SP 800-90B: Recommendation for the Entropy Sources Used for Random Bit Generation"
+authors = "Meltem Sonmez Turan, Elaine Barker, John Kelsey, Kerry A. McKay, Mary L. Baish, and Mike Boyle"
+year = 2018
+venue = "NIST SP 800-90B"
+url = "https://csrc.nist.gov/pubs/sp/800/90b/final"
+summary = "Hardware TRNG health-test and min-entropy specification for embedded MCUs and server cryptographic key generation."
+tiers = ["t0_bare_metal_mcu", "t1_embedded_linux", "t2_workstation_server", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-NIST-IR-8259"
+kind = "standard"
+title = "NIST IR 8259 & IR 8425: IoT Device Cybersecurity Core Baseline"
+authors = "National Institute of Standards and Technology"
+year = 2022
+venue = "NIST Interagency Report 8259 / 8425"
+url = "https://csrc.nist.gov/publications/detail/nistir/8259/final"
+summary = "Foundational cybersecurity capabilities for IoT devices covering asset identification, secure updates, data protection, and interface minimization."
+tiers = ["t0_bare_metal_mcu", "t1_embedded_linux"]
+
+[[sources]]
+id = "SRC-NIST-AI-RMF"
+kind = "standard"
+title = "NIST AI Risk Management Framework (AI RMF 1.0, AI 100-1) & Generative AI Profile (AI 600-1)"
+authors = "National Institute of Standards and Technology"
+year = 2024
+venue = "NIST AI 100-1 / AI 600-1"
+url = "https://www.nist.gov/itl/ai-risk-management-framework"
+summary = "AI risk governance framework addressing prompt injection, model supply chain, agent autonomy, and information security."
+tiers = ["t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-CIS-LINUX"
+kind = "standard"
+title = "CIS Critical Security Controls v8.1 and CIS Linux/OS Distribution Benchmarks"
+authors = "Center for Internet Security (CIS)"
+year = 2025
+venue = "cisecurity.org"
+url = "https://www.cisecurity.org/cis-benchmarks"
+summary = "Consensus L1/L2 hardening benchmarks for Ubuntu, Debian, RHEL, Alpine, macOS, and Windows operating systems."
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud"]
+
+[[sources]]
+id = "SRC-CIS-DOCKER-K8S"
+kind = "standard"
+title = "CIS Docker, Kubernetes, Cloud (AWS/GCP/Azure), PostgreSQL, and NGINX Benchmarks"
+authors = "Center for Internet Security (CIS)"
+year = 2025
+venue = "cisecurity.org"
+url = "https://www.cisecurity.org/benchmarks"
+summary = "Industry consensus technical hardening baselines for container daemons, Kubernetes clusters, cloud IAM/VPC, and databases/proxies."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-DISA-STIG"
+kind = "standard"
+title = "DoD DISA Security Technical Implementation Guides (OS, Kubernetes, Database, BMC)"
+authors = "Defense Information Systems Agency (DISA)"
+year = 2025
+venue = "public.cyber.mil"
+url = "https://public.cyber.mil/stigs/"
+summary = "High-assurance DoD technical configuration baselines for Linux, Windows, Kubernetes, and infrastructure components."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-NSA-CISA-K8S"
+kind = "standard"
+title = "NSA and CISA Kubernetes Hardening Guide v1.2"
+authors = "National Security Agency (NSA) and CISA"
+year = 2022
+venue = "NSA/CISA Cybersecurity Technical Report"
+url = "https://media.defense.gov/2022/Aug/29/2003066362/-1/-1/0/CTR_KUBERNETES_HARDENING_GUIDANCE_1.2_20220829.PDF"
+summary = "Definitive federal hardening blueprint covering PSS Restricted, etcd encryption, API audit logging, NetworkPolicies, and RBAC."
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-CSA-CCM-4"
+kind = "standard"
+title = "Cloud Security Alliance Cloud Controls Matrix (CSA CCM) v4"
+authors = "Cloud Security Alliance"
+year = 2024
+venue = "cloudsecurityalliance.org"
+url = "https://cloudsecurityalliance.org/research/cloud-controls-matrix/"
+summary = "Cloud security control framework spanning IAM, KMS, multi-tenant virtualization, VPC isolation, and container runtime security."
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-FEDRAMP-CMMC"
+kind = "regulation"
+title = "US FedRAMP Rev. 5 High Baseline and CMMC 2.0 (32 CFR Part 170)"
+authors = "GSA FedRAMP / US DoD"
+year = 2024
+venue = "fedramp.gov / acq.osd.mil"
+url = "https://www.fedramp.gov/"
+summary = "Federal cloud and defense-industrial-base authorization baselines with machine-readable NIST OSCAL assessment packages."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-PCI-DSS-4"
+kind = "standard"
+title = "Payment Card Industry Data Security Standard (PCI-DSS) v4.0.1"
+authors = "PCI Security Standards Council"
+year = 2024
+venue = "pcisecuritystandards.org"
+url = "https://www.pcisecuritystandards.org/document_library/"
+summary = "Global payment cardholder security standard mandating network segmentation, strong crypto, MFA, and secure system configuration."
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-HIPAA-SOX-NYDFS"
+kind = "regulation"
+title = "US Sectoral Mandates: HIPAA Security Rule (45 CFR 164), SOX ITGC, and NYDFS 23 NYCRR Part 500"
+authors = "HHS / SEC / NYDFS"
+year = 2024
+venue = "US Federal and State Regulations"
+url = "https://www.hhs.gov/hipaa/for-professionals/security/index.html"
+summary = "Healthcare and financial technical safeguards covering ePHI encryption, access privileges, immutable audit trails, and MFA."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-NERC-CIP"
+kind = "regulation"
+title = "NERC CIP Critical Infrastructure Protection Standards (CIP-005 / CIP-006 / CIP-007)"
+authors = "North American Electric Reliability Corporation"
+year = 2024
+venue = "NERC Reliability Standards"
+url = "https://www.nerc.com/pa/Stand/Pages/CIPStandards.aspx"
+summary = "Electric-grid OT and critical-infrastructure mandates for electronic security perimeters, physical barriers, and port/service hardening."
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-IEC-62443"
+kind = "standard"
+title = "IEC 62443-4-2: Technical Security Requirements for IACS Components (SL1-SL4)"
+authors = "International Electrotechnical Commission (IEC)"
+year = 2019
+venue = "IEC Standard"
+url = "https://www.iec.ch/"
+summary = "Industrial embedded component security standard governing physical debug lockout, signed firmware, and cryptographic integrity."
+tiers = ["t0_bare_metal_mcu", "t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud"]
+
+[[sources]]
+id = "SRC-ISO-21434"
+kind = "standard"
+title = "ISO/SAE 21434: Road Vehicles Cybersecurity Engineering"
+authors = "ISO / SAE International"
+year = 2021
+venue = "ISO/SAE Standard"
+url = "https://www.iso.org/standard/70918.html"
+summary = "Automotive ECU and embedded gateway cybersecurity lifecycle and hardware root-of-trust engineering standard."
+tiers = ["t0_bare_metal_mcu", "t1_embedded_linux"]
+
+[[sources]]
+id = "SRC-SPDM-CCC"
+kind = "standard"
+title = "Confidential Computing Consortium Technical Architecture & Attestation Specifications"
+authors = "Linux Foundation Confidential Computing Consortium"
+year = 2025
+venue = "confidentialcomputing.io"
+url = "https://confidentialcomputing.io/"
+summary = "Hardware-based TEE threat models, memory protection invariants, and composite remote attestation verification practices."
+tiers = ["t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-OWASP-ASVS"
+kind = "standard"
+title = "OWASP Application Security Verification Standard (ASVS)"
+authors = "OWASP Foundation"
+year = 2025
+venue = "owasp.org"
+url = "https://owasp.org/www-project-application-security-verification-standard/"
+summary = "Web, API, reverse-proxy, and database authentication, framing, header, and input-validation security verification standard."
+tiers = ["t0_bare_metal_mcu", "t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host"]
+
+[[sources]]
+id = "SRC-OWASP-IOT"
+kind = "standard"
+title = "OWASP IoT Security Verification Standard (ISVS) and Embedded HTTP Guidance"
+authors = "OWASP Foundation"
+year = 2024
+venue = "owasp.org"
+url = "https://owasp.org/www-project-internet-of-things/"
+summary = "Embedded device, captive-portal, and microcontroller HTTP/TLS hardening baseline."
+tiers = ["t0_bare_metal_mcu", "t1_embedded_linux"]
+
+[[sources]]
+id = "SRC-OWASP-LLM-2025"
+kind = "standard"
+title = "OWASP Top 10 for Large Language Model Applications (2025, LLM01-LLM10)"
+authors = "OWASP GenAI Security Project"
+year = 2025
+venue = "genai.owasp.org"
+url = "https://genai.owasp.org/llm-top-10/"
+summary = "Taxonomy of prompt injection, sensitive disclosure, model supply-chain/poisoning, excessive agency, and unbounded consumption defenses."
+tiers = ["t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-OWASP-AGENTIC-2026"
+kind = "standard"
+title = "OWASP Top 10 for Agentic Applications (2026, ASI01-ASI10)"
+authors = "OWASP GenAI Security Project"
+year = 2026
+venue = "genai.owasp.org"
+url = "https://genai.owasp.org/resource/top-10-for-agentic-applications/"
+summary = "Agentic security taxonomy addressing goal hijack, tool misuse, identity abuse, unexpected code execution, memory poisoning, and rogue agents."
+tiers = ["t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-UK-PSTI"
+kind = "regulation"
+title = "UK Product Security and Telecommunications Infrastructure (PSTI) Act & NCSC CAF"
+authors = "UK Government / UK NCSC"
+year = 2024
+venue = "legislation.gov.uk / ncsc.gov.uk"
+url = "https://www.legislation.gov.uk/ukpga/2022/46/contents/enacted"
+summary = "Statutory UK consumer IoT security regime banning default credentials alongside UK NCSC Cyber Assessment Framework."
+tiers = ["t0_bare_metal_mcu", "t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud"]
+
+[[sources]]
+id = "SRC-ASD-ESSENTIAL8"
+kind = "standard"
+title = "ASD Essential Eight Maturity Model and Australian Information Security Manual (ISM)"
+authors = "Australian Signals Directorate (ACSC)"
+year = 2025
+venue = "cyber.gov.au"
+url = "https://www.cyber.gov.au/resources-and-standard-guidance/essential-eight"
+summary = "Prioritized Australian sovereign controls for application control, patching, admin privilege restriction, and MFA."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-APAC-LATAM-REGS"
+kind = "regulation"
+title = "APAC & LATAM Sovereign Frameworks: Singapore MAS TRM, Japan NISC, India CERT-In, and Brazil LGPD"
+authors = "MAS / NISC / CERT-In / ANPD"
+year = 2024
+venue = "Regional Regulatory Authorities"
+url = "https://www.mas.gov.sg/regulation/guidelines/technology-risk-management-guidelines"
+summary = "Regional financial, critical-infrastructure, logging, and privacy security requirements mapped across Tiers 1-5."
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-MITRE-ATTACK-D3FEND"
+kind = "standard"
+title = "MITRE ATT&CK Adversary Tactics and MITRE D3FEND Defensive Countermeasures Framework"
+authors = "MITRE Corporation"
+year = 2025
+venue = "attack.mitre.org / d3fend.mitre.org"
+url = "https://d3fend.mitre.org/"
+summary = "High-level adversary tactic and defensive countermeasure knowledge graph aligning SHEARWALL controls."
+tiers = ["t0_bare_metal_mcu", "t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-CISA-KEV"
+kind = "advisory"
+title = "CISA Known Exploited Vulnerabilities (KEV) Catalog"
+authors = "Cybersecurity and Infrastructure Security Agency (CISA)"
+year = 2025
+venue = "cisa.gov"
+url = "https://www.cisa.gov/known-exploited-vulnerabilities-catalog"
+summary = "Authoritative active-exploitation catalog prioritizing remediation of critical runtime, ingress, HTTP/2, and AI infrastructure flaws."
+tiers = ["t0_bare_metal_mcu", "t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-SLAP-FLOP"
+kind = "paper"
+title = "SLAP and FLOP: Breaking Apple Silicon Load Address and Load Value Predictors via Data Speculation"
+authors = "Jason Kim, Jalen Chuang, Daniel Genkin, and Yuval Yarom (Georgia Tech and Ruhr University Bochum)"
+year = 2025
+venue = "IEEE S&P 2025 / predictors.fail"
+url = "https://predictors.fail/"
+summary = "Demonstrates cross-origin speculative memory reads on Apple M2/M3/M4 CPUs, driving browser site isolation, OS updates, and Lockdown Mode."
+tiers = ["t2_workstation_server"]

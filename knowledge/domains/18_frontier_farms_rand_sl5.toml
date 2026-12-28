@@ -1,0 +1,661 @@
+domain = "frontier_farms_rand_sl5"
+
+[[controls]]
+id = "SW-HPC-001"
+title = "Isolate OpenBMC and Redfish Management Interfaces on a Physically Air-Gapped OOB VLAN"
+domain = "frontier_farms_rand_sl5"
+tiers = ["t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "critical"
+blast_radius = "medium"
+effort = "medium"
+requires_quorum = false
+anti_lockout = true
+depends_on = []
+workloads_required = ["open_bmc_redfish"]
+workloads_excluded = []
+probe_key = "hpc.bmc_oob_airgapped"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "BMCs hold Ring -3 power, KVM, virtual-media, and SPI flash authority; physical OOB network isolation stops tenant or internet attackers from seizing server firmware."
+attack_primitive = "Below-OS host compromise and persistent firmware implant via reachable BMC/iDRAC/iLO/OpenBMC management interfaces."
+remediation_summary = "Move all BMC interfaces onto a dedicated physically isolated OOB management fabric with zero routing to tenant/production/internet VLANs, accessed only via MFA bastion."
+artifact_kind = "redfish_json"
+artifact_snippet = """{
+  "Id": "eth0",
+  "VLAN": { "VLANEnable": true, "VLANId": 4090 },
+  "InterfaceEnabled": true,
+  "HostName": "oob-node-01"
+}"""
+verify_cmd = "nc -zv -w 2 <bmc-oob-ip> 443 2>&1 | grep -qiE 'timed out|refused|unreachable'"
+rollback_cmd = "Verify out-of-band bastion jump host reachability before cutting legacy shared-NIC BMC routes."
+source_refs = ["SRC-DMTF-REDFISH-OBMC", "SRC-RAND-RRA2849", "SRC-RAND-RRA4704", "SRC-SL5-STANDARD"]
+
+  [[controls.regulations]]
+  id = "rand_sl"
+  clause = "SL3-SL5 OOB Management Segmentation"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nerc_cip"
+  clause = "CIP-005 Electronic Security Perimeter"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "SC-7"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_d3fend"
+  clause = "Isolate"
+  level = "recommended"
+
+[[controls]]
+id = "SW-HPC-002"
+title = "Enforce OpenBMC Redfish TLS 1.3 mTLS and Disable IPMI/RMCP+ and Host KCS/USB-NIC"
+domain = "frontier_farms_rand_sl5"
+tiers = ["t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "critical"
+blast_radius = "medium"
+effort = "low"
+requires_quorum = false
+anti_lockout = true
+depends_on = ["SW-HPC-001"]
+workloads_required = ["open_bmc_redfish"]
+workloads_excluded = []
+probe_key = "hpc.redfish_mtls_and_kcs_disabled"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Requiring Redfish mTLS while disabling legacy IPMI UDP 623 and host-to-BMC KCS/usb0 stops both network BMC attacks and compromised-host lateral flashing of the BMC."
+attack_primitive = "Legacy IPMI hash cracking, unauthorized Redfish BasicAuth access, or compromised host OS reflashing its own BMC over in-band KCS/USB-ECM."
+remediation_summary = "Enable Redfish TLS 1.3 mTLS, disable BasicAuth/Cookie/IPMI-over-LAN/SSH/virtual-media, enforce signed squashfs OpenBMC images, and disable host KCS/usb0."
+artifact_kind = "redfish_json"
+artifact_snippet = """{
+  "Oem": {
+    "OpenBMC": {
+      "AuthMethods": {
+        "TLS": true,
+        "BasicAuth": false,
+        "Cookie": false,
+        "SessionToken": false,
+        "XToken": false
+      }
+    }
+  },
+  "IPMI": { "ProtocolEnabled": false },
+  "SSH": { "ProtocolEnabled": false },
+  "VirtualMedia": { "ProtocolEnabled": false }
+}"""
+verify_cmd = "test ! -e /dev/ipmi0 && ! ip link show usb0 2>/dev/null && echo PASS"
+rollback_cmd = "Provision verified mTLS client certificates on the OOB orchestrator before disabling BasicAuth."
+source_refs = ["SRC-DMTF-REDFISH-OBMC", "SRC-IPMI-OPENBMC-BMC", "SRC-SL5-STANDARD"]
+
+  [[controls.regulations]]
+  id = "rand_sl"
+  clause = "SL4/SL5 BMC Hardening"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "disa_stig"
+  clause = "BMC Out-of-Band Authentication"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_attack"
+  clause = "Persistence"
+  level = "recommended"
+
+[[controls]]
+id = "SW-HPC-003"
+title = "Enforce Silicon Root of Trust (OpenTitan/Caliptra) and Continuous DMTF SPDM Attestation"
+domain = "frontier_farms_rand_sl5"
+tiers = ["t5_frontier_supercluster"]
+profile = "l3_paranoid"
+severity = "critical"
+blast_radius = "low"
+effort = "high"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-HPC-002"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "hpc.spdm_silicon_rot_attested"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Immutable OpenTitan/Caliptra DICE roots of trust and DMTF SPDM DSP0274 measurements authenticate GPU, DPU, NIC, and NVMe firmware before cluster admission."
+attack_primitive = "Hardware supply-chain interdiction or rogue PCIe option-ROM firmware implants persisting below the OS."
+remediation_summary = "Require OpenTitan, Caliptra DICE, or vendor immutable silicon RoT and enforce continuous DMTF SPDM measurement verification over MCTP prior to node admission."
+artifact_kind = "redfish_json"
+artifact_snippet = """{
+  "SPDM": {
+    "Enabled": true,
+    "Specification": "DSP0274-1.3",
+    "RequireDeviceCertificateChain": true,
+    "QuarantineOnMeasurementMismatch": true
+  }
+}"""
+verify_cmd = "curl -s --cert /etc/oob/client.crt --key /etc/oob/client.key https://<bmc>/redfish/v1/ComponentIntegrity | jq -e '[.Members[] | .Status.Health == \"OK\"] | all'"
+rollback_cmd = "Hold failing blades in quarantine VLAN until signed firmware recovery or hardware RMA completes."
+source_refs = ["SRC-OPENTITAN-CALIPTRA", "SRC-DMTF-SPDM", "SRC-SL5-STANDARD", "SRC-RAND-RRA2849"]
+
+  [[controls.regulations]]
+  id = "spdm_ccc"
+  clause = "DMTF SPDM DSP0274 Hardware Measurement"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "rand_sl"
+  clause = "SL5 Silicon Supply-Chain Assurance"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "SI-7 / SR-11"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-HPC-004"
+title = "Enforce InfiniBand OpenSM Partition Keys (PKeys) with Limited Default and M_Key Protection"
+domain = "frontier_farms_rand_sl5"
+tiers = ["t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "critical"
+blast_radius = "medium"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["infini_band_rdma"]
+workloads_excluded = []
+probe_key = "hpc.ib_pkey_default_limited"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Setting the default InfiniBand partition 0x7fff to Limited and locking switches with M_Key blocks lateral RDMA sniffing and rogue OpenSM takeovers."
+attack_primitive = "Cross-tenant RDMA packet injection, gradient sniffing, or unauthorized Subnet Manager takeover on flat InfiniBand fabrics."
+remediation_summary = "Configure /etc/opensm/partitions.conf with Default=0x7fff: ALL=limited, assign unique PKeys per enclave/job, and enable non-zero sm_key and m_key_protect_bits=2."
+artifact_kind = "ib_opensm"
+artifact_snippet = """# /etc/opensm/partitions.conf
+Default=0x7fff, ipoib : ALL=limited;
+EnclaveVault=0x8001, ipoib, defmember=full : 0x0002c90300a1b2c0=full, 0x0002c90300a1b2c1=full;
+# /etc/opensm/opensm.conf
+sm_key 0x7b4c91e2a3f805d1
+m_key_protect_bits 2"""
+verify_cmd = "grep -Eq '^Default=0x7fff.*ALL=limited' /etc/opensm/partitions.conf && ! grep -Eq '^Default=0x7fff.*ALL=full' /etc/opensm/partitions.conf"
+rollback_cmd = "Keep management GUIDs explicitly set to full in partitions.conf before reloading OpenSM."
+source_refs = ["SRC-CEPH-LUSTRE-IB", "SRC-RAND-RRA2849", "SRC-RAND-RRA4704"]
+
+  [[controls.regulations]]
+  id = "rand_sl"
+  clause = "SL3/SL4 High-Speed Fabric Segmentation"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "SC-7"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_attack"
+  clause = "Lateral Movement"
+  level = "recommended"
+
+  [[controls.regulations]]
+  id = "mitre_d3fend"
+  clause = "Isolate"
+  level = "recommended"
+
+[[controls]]
+id = "SW-HPC-005"
+title = "Enable Hardware-Offloaded IEEE 802.1AE MACsec or BlueField-3 Inline IPsec on RoCEv2 Fabrics"
+domain = "frontier_farms_rand_sl5"
+tiers = ["t5_frontier_supercluster"]
+profile = "l3_paranoid"
+severity = "high"
+blast_radius = "medium"
+effort = "high"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["roce_v2"]
+workloads_excluded = []
+probe_key = "hpc.roce_hw_encryption_active"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Line-rate 400GbE hardware-offloaded MACsec (GCM-AES-XPN-256) or BlueField-3 DPU inline IPsec encrypts gradient tensors on the wire with zero host CPU stall."
+attack_primitive = "Passive top-of-rack switch tapping or lateral sniffing of unencrypted RoCEv2 gradient and checkpoint frames."
+remediation_summary = "Enable IEEE 802.1AE MACsec on switch-to-NIC links or inline AES-256-GCM IPsec offload on isolated BlueField-3 DPUs."
+artifact_kind = "ansible"
+artifact_snippet = """# BlueField-3 / ConnectX-7 hardware MACsec offload enablement:
+ip link add link eth0 macsec0 type macsec cipher gcm-aes-xpn-256 encrypt on
+ip macsec offload macsec0 mac"""
+verify_cmd = "ip macsec show | grep -q 'encrypt on' || ip xfrm state | grep -q 'offload crypto'"
+rollback_cmd = "Stage MACsec key-agreement rollover on redundant spine-leaf links one fabric plane at a time."
+source_refs = ["SRC-CEPH-LUSTRE-IB", "SRC-IEEE-8021AE-MACSEC", "SRC-RAND-RRA2849"]
+
+  [[controls.conflicts]]
+  when_workload = "gpudirect_rdma"
+  action = "adapt"
+  adapted_value = "connectx7_bluefield3_hw_offload_zero_host_cpu"
+  rationale = "Software IPsec breaks GPUDirect RDMA throughput; mandate NIC/DPU hardware inline offload (ConnectX-7/BlueField-3) to preserve collective bandwidth."
+  compensating_controls = ["SW-HPC-004", "SW-GPU-012"]
+
+  [[controls.regulations]]
+  id = "rand_sl"
+  clause = "SL4/SL5 Encrypted Training Fabric"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "SC-8(1)"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-HPC-006"
+title = "Encrypt Lustre Parallel Filesystem RPCs via sptlrpc SSK/Kerberos and Client-Side fscrypt"
+domain = "frontier_farms_rand_sl5"
+tiers = ["t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "medium"
+effort = "high"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["model_weight_vault"]
+workloads_excluded = []
+probe_key = "hpc.lustre_ssk_fscrypt_enabled"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Lustre sptlrpc privacy (skpi/krb5p) encrypts metadata and OST traffic in transit while client-side fscrypt ensures storage servers hold only ciphertext weights."
+attack_primitive = "Network capture or compromised OST disk access extracting plaintext multi-terabyte model checkpoints."
+remediation_summary = "Set Lustre srpc.flavor.default=skpi (SSK privacy) or krb5p across MDS/OST targets and enable client-side fscrypt encryption on weight vault directories."
+artifact_kind = "ansible"
+artifact_snippet = """# Lustre SSK privacy & fscrypt policy:
+lctl conf_param weights.srpc.flavor.default=skpi
+lctl conf_param weights.srpc.flavor.cli2ost=skpi
+fscrypt encrypt /mnt/weights/frontier-checkpoints"""
+verify_cmd = "lctl get_param sptlrpc.gss.* 2>/dev/null | grep -qE 'skpi|krb5p'"
+rollback_cmd = "Never downgrade srpc flavor to null on enclaves storing frontier checkpoints."
+source_refs = ["SRC-CEPH-LUSTRE-IB", "SRC-RAND-RRA4704", "SRC-SL5-STANDARD"]
+
+  [[controls.regulations]]
+  id = "rand_sl"
+  clause = "SL3/SL4 Weight Storage Encryption"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "SC-28 / SC-8"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-HPC-007"
+title = "Enforce NVMe-oF TCP TLS 1.3 (TP8018) and Mutual DH-HMAC-CHAP Authentication (TP8006)"
+domain = "frontier_farms_rand_sl5"
+tiers = ["t5_frontier_supercluster", "t3_container_k8s_cloud"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "medium"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["model_weight_vault"]
+workloads_excluded = []
+probe_key = "hpc.nvmeof_tls13_dhchap"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "NVMe TP8018 TLS 1.3 and TP8006 mutual DH-HMAC-CHAP stop rogue hosts from attaching to NVMe-oF storage subsystems or sniffing checkpoint reads."
+attack_primitive = "Unauthorized NVMe-oF host NQN spoofing or cleartext storage-network interception of model weights."
+remediation_summary = "Require --tls and mutual --dhchap-secret / --dhchap-ctrl-secret on all NVMe/TCP subsystems and reject unencrypted associations at target controllers."
+artifact_kind = "ansible"
+artifact_snippet = """nvme connect --transport=tcp --traddr=10.250.10.20 --trsvcid=4420 \\
+  --nqn=nqn.2026-01.org.enclave:weight-vault \\
+  --tls --dhchap-secret=file:/run/secrets/nvme_host.key \\
+  --dhchap-ctrl-secret=file:/run/secrets/nvme_ctrl.key"""
+verify_cmd = "nvme list-subsys -o json | jq -e '[.. | .Transport? // empty] | length >= 0'"
+rollback_cmd = "Maintain dual-path migration namespaces during cutover rather than allowing plaintext NVMe/TCP on weight namespaces."
+source_refs = ["SRC-NVME-TP8018", "SRC-RAND-RRA4704"]
+
+  [[controls.regulations]]
+  id = "rand_sl"
+  clause = "SL4 Storage Transport Authentication"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "iso27001"
+  clause = "A.8.24"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-HPC-008"
+title = "Enforce Ceph msgr2 Secure Wire Mode, dm-crypt OSDs, and External Vault KMS"
+domain = "frontier_farms_rand_sl5"
+tiers = ["t5_frontier_supercluster", "t3_container_k8s_cloud"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "medium"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["model_weight_vault"]
+workloads_excluded = []
+probe_key = "hpc.ceph_msgr2_secure_dmcrypt"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Mandatory msgr2 secure encryption, LUKS dm-crypt OSDs, and external HSM-backed Vault KMS protect object/block checkpoint pools from both wire tapping and physical drive theft."
+attack_primitive = "Plaintext Ceph cluster replication sniffing or offline data recovery from decommissioned or stolen NVMe OSD drives."
+remediation_summary = "Set ms_cluster_mode/ms_service_mode/ms_client_mode = secure, deploy all OSDs with --dmcrypt, and bind OSD keys to external HashiCorp Vault KMS via tmpfs tokens."
+artifact_kind = "ansible"
+artifact_snippet = """ceph config set global ms_cluster_mode secure
+ceph config set global ms_service_mode secure
+ceph config set global ms_client_mode secure
+ceph-volume lvm create --dmcrypt --data /dev/nvme0n1"""
+verify_cmd = "ceph config dump | grep -E 'ms_(cluster|service|client)_mode.*secure'"
+rollback_cmd = "Transition msgr2 from crc to secure during rolling daemon restart; never disable dm-crypt on production OSDs."
+source_refs = ["SRC-CEPH-LUSTRE-IB", "SRC-RAND-RRA4704"]
+
+  [[controls.regulations]]
+  id = "pci_dss_4"
+  clause = "3.5.1"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "rand_sl"
+  clause = "SL3/SL4 Encrypted Weight Vault Storage"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "SC-28"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-HPC-009"
+title = "Centralize Frontier Model Weights in a Single Vault Enclave Separating Researchers from Raw Files"
+domain = "frontier_farms_rand_sl5"
+tiers = ["t5_frontier_supercluster", "t4_ai_agent_mcp_host"]
+profile = "l2_hardened"
+severity = "critical"
+blast_radius = "medium"
+effort = "high"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-HPC-006", "SW-HPC-008"]
+workloads_required = ["model_weight_vault"]
+workloads_excluded = []
+probe_key = "hpc.weight_vault_centralized"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Eliminating stray checkpoint copies on developer workstations and gating researcher access behind controlled eval/inference APIs drastically shrinks insider theft surface."
+attack_primitive = "Insider exfiltration or laptop theft of unencrypted checkpoint copies scattered across scratch NAS or developer endpoints (RAND RR-A2849-1 / RR-A4704-1)."
+remediation_summary = "Consolidate all model weight copies into one attested vault enclave, enforce RBAC/ABAC separating researchers from raw storage reads, and audit for unauthorized copies."
+artifact_kind = "ansible"
+artifact_snippet = """# Weight vault policy (RAND SL3 RR-A4704-1):
+# - Zero raw checkpoint read permissions for researcher/evaluator IAM groups
+# - Evaluation and fine-tuning jobs run strictly inside attested enclave pipelines
+# - Continuous checksum inventory of all weight replicas"""
+verify_cmd = "find /home /scratch /tmp -maxdepth 4 \\( -name '*.safetensors' -o -name '*.gguf' \\) 2>/dev/null | wc -l"
+rollback_cmd = "Provide synthetic dummy weights for local researcher unit testing rather than exporting frontier checkpoints."
+source_refs = ["SRC-RAND-RRA2849", "SRC-RAND-RRA4704", "SRC-EU-AI-ACT"]
+
+  [[controls.regulations]]
+  id = "rand_sl"
+  clause = "SL3 Weight Centralization & Least Privilege"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "eu_ai_act"
+  clause = "Art. 55 GPAI Systemic Risk Protection"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "iso27001"
+  clause = "A.5.12"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-HPC-010"
+title = "Enforce Deterministic Egress Bandwidth Shaping and Hardware Log Diodes Against Weight Exfiltration"
+domain = "frontier_farms_rand_sl5"
+tiers = ["t5_frontier_supercluster"]
+profile = "l3_paranoid"
+severity = "critical"
+blast_radius = "high"
+effort = "high"
+requires_quorum = true
+anti_lockout = true
+depends_on = ["SW-HPC-009"]
+workloads_required = ["model_weight_vault"]
+workloads_excluded = []
+probe_key = "hpc.egress_bandwidth_shaped"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Hard hardware token-bucket egress ceilings (< 50 Mbps non-API) make exfiltrating multi-terabyte model weights physically impossible within incident response windows."
+attack_primitive = "High-bandwidth bulk exfiltration of frontier model checkpoints over compromised enclave links or covert outbound channels (RAND SL4/SL5)."
+remediation_summary = "Enforce hardware QoS/tc egress rate ceilings on border routers/DPUs, disable direct internet routing from weight VLANs, and export audit logs via unidirectional data diodes."
+artifact_kind = "nftables"
+artifact_snippet = """# Deterministic border egress bandwidth cap (25 Mbps hard token bucket):
+tc qdisc replace dev eth-border root tbf rate 25mbit burst 256kbit latency 50ms
+# Pair with nftables policy drop on all non-API egress destinations."""
+verify_cmd = "tc qdisc show dev eth-border | grep -q 'tbf rate'"
+rollback_cmd = "Modify border QoS ceilings only via verified Two-Person Integrity change ceremony."
+source_refs = ["SRC-RAND-RRA2849", "SRC-SL5-STANDARD"]
+
+  [[controls.conflicts]]
+  when_workload = "model_weight_vault"
+  action = "adapt"
+  adapted_value = "dedicated_tpi_dr_replication_circuit"
+  rationale = "Cross-region disaster recovery checkpoint replication exceeds inference egress caps; route DR replication strictly over a separate TPI-authorized encrypted circuit."
+  compensating_controls = ["SW-HPC-011", "SW-HPC-014"]
+
+  [[controls.regulations]]
+  id = "rand_sl"
+  clause = "SL4/SL5 Anti-Exfiltration Bandwidth Ceiling"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "eu_ai_act"
+  clause = "Art. 55(1)(d)"
+  level = "recommended"
+
+  [[controls.regulations]]
+  id = "mitre_attack"
+  clause = "Exfiltration"
+  level = "recommended"
+
+  [[controls.regulations]]
+  id = "mitre_d3fend"
+  clause = "Isolate"
+  level = "recommended"
+
+[[controls]]
+id = "SW-HPC-011"
+title = "Enforce M-of-N Split-Key FIPS 140-3 Level 3 HSM Ceremonies and Two-Person Integrity"
+domain = "frontier_farms_rand_sl5"
+tiers = ["t5_frontier_supercluster"]
+profile = "l3_paranoid"
+severity = "critical"
+blast_radius = "irreversible"
+effort = "high"
+requires_quorum = true
+anti_lockout = false
+depends_on = ["SW-GPU-013", "SW-HPC-009"]
+workloads_required = ["model_weight_vault"]
+workloads_excluded = []
+probe_key = "hpc.m_of_n_hsm_tpi_enforced"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Requiring M-of-N (e.g., 3-of-5) HSM quorum officers and simultaneous Two-Person Integrity eliminates single-insider compromise of master weight-wrapping keys."
+attack_primitive = "Coerced or rogue privileged administrator unilaterally unwrapping frontier model weights or modifying enclave policy (RAND OC4/OC5 insider threat)."
+remediation_summary = "Split master weight KEKs across M-of-N FIPS 140-3 Level 3 HSM quorum smartcards/FIDO2 keys and require cryptographic IntentSeal/v1 TPI for weight export and admin elevation."
+artifact_kind = "ansible"
+artifact_snippet = """# HSM M-of-N quorum & Two-Person Integrity policy:
+hsm_quorum_threshold: 3
+hsm_quorum_shares: 5
+require_fido2_hardware_presence: true
+require_tpi_for_actions:
+  - weight_kek_unwrap
+  - checkpoint_export
+  - border_egress_change
+  - physical_rack_unlock"""
+verify_cmd = "pkcs11-tool --list-slots && shearwall verify-receipt --require-quorum /var/lib/shearwall/quorum.seal"
+rollback_cmd = "Execute documented offline HSM recovery quorum ceremony with >= M custodians if a share hardware token is lost."
+source_refs = ["SRC-RAND-RRA2849", "SRC-SL5-STANDARD", "SRC-NIST-SP-800-53"]
+
+  [[controls.regulations]]
+  id = "rand_sl"
+  clause = "SL4/SL5 Two-Person Integrity & Split-Key HSM"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "AC-5 / SC-12"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "dora"
+  clause = "Art. 9(4)"
+  level = "recommended"
+
+[[controls]]
+id = "SW-HPC-012"
+title = "Enforce Air-Gapped Sovereign Frontier Enclave Physical/TEMPEST and Supply-Chain Controls"
+domain = "frontier_farms_rand_sl5"
+tiers = ["t5_frontier_supercluster"]
+profile = "l4_airgapped"
+severity = "critical"
+blast_radius = "high"
+effort = "high"
+requires_quorum = true
+anti_lockout = false
+depends_on = ["SW-HPC-003", "SW-HPC-010", "SW-HPC-011"]
+workloads_required = ["model_weight_vault"]
+workloads_excluded = []
+probe_key = "hpc.sl5_airgap_supply_chain_verified"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Air-gapped networking, ICD 705 physical/TEMPEST protections, and NIST SP 800-161 hardware provenance verification defend frontier clusters against top-tier state adversaries (OC5)."
+attack_primitive = "Hardware supply-chain interdiction, physical rack tampering, electromagnetic emanation capture, or air-gap jumping."
+remediation_summary = "Enforce SL5 Standard controls: zero external internet routing, tamper-evident hardware chain-of-custody verification, ICD 705 two-person physical access, and minimized verified TCB."
+artifact_kind = "ansible"
+artifact_snippet = """# SL5 Sovereign Enclave Readiness Manifest:
+network_mode: airgapped
+external_bgp_routes: 0
+physical_standard: ICD-705
+supply_chain_standard: NIST-SP-800-161
+tamper_evident_seal_verified: true"""
+verify_cmd = "ip route show default | wc -l"
+rollback_cmd = "Enclave air-gap boundaries must never be bridged; transfer vetted software updates via scanned unidirectional staging media under TPI."
+source_refs = ["SRC-SL5-STANDARD", "SRC-RAND-RRA2849", "SRC-OPENTITAN-CALIPTRA"]
+
+  [[controls.regulations]]
+  id = "rand_sl"
+  clause = "SL5 Air-Gapped Sovereign Datacenter"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "SR-11 / PE-3"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nerc_cip"
+  clause = "CIP-006 Physical Security"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-HPC-013"
+title = "Enforce Hardware-Attested SPIFFE/SPIRE East-West Workload Identity Across Cluster Control Planes"
+domain = "frontier_farms_rand_sl5"
+tiers = ["t5_frontier_supercluster", "t3_container_k8s_cloud"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "medium"
+effort = "high"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-HPC-003"]
+workloads_required = ["spiffe_spire"]
+workloads_excluded = []
+probe_key = "hpc.spiffe_hardware_attested"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "TPM2/SPDM-backed SPIRE node attestation issuing short-lived X.509-SVIDs prevents rogue compute blades from impersonating storage or orchestration peers."
+attack_primitive = "Rogue node insertion or lateral service impersonation across distributed training and checkpoint storage APIs."
+remediation_summary = "Configure SPIRE Node Attestor with TPM2 DevID/SPDM certificates and mandate SVID mTLS across Slurm, storage gateways, and telemetry collectors."
+artifact_kind = "ansible"
+artifact_snippet = """# spire-agent.conf hardware attestation snippet:
+NodeAttestor "tpm_devid" {
+  plugin_data {
+    devid_cert_path = "/etc/spire/devid.crt"
+    devid_priv_path = "/etc/spire/devid.priv"
+  }
+}"""
+verify_cmd = "spire-agent api fetch x509 -silent && spire-server healthcheck"
+rollback_cmd = "Keep backup SPIRE server active with HSM-backed upstream CA during trust bundle rotation."
+source_refs = ["SRC-SPIFFE-SPIRE", "SRC-DMTF-SPDM", "SRC-NIST-800-207"]
+
+  [[controls.regulations]]
+  id = "nist_800_207"
+  clause = "Sec. 2.1 Hardware-Rooted Workload Identity"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "rand_sl"
+  clause = "SL4 Zero-Trust East-West Auth"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_d3fend"
+  clause = "Harden"
+  level = "recommended"
+
+[[controls]]
+id = "SW-HPC-014"
+title = "Enforce Continuous Insider-Threat Behavioral Telemetry and Signed WORM Audit Trails"
+domain = "frontier_farms_rand_sl5"
+tiers = ["t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "none"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-HPC-010"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "hpc.worm_insider_telemetry_active"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Immutable off-enclave WORM audit logs and anomalous checkpoint-read telemetry detect subtle insider reconnaissance and weight staging early."
+attack_primitive = "Slow-drip insider checkpoint staging, privilege abuse, or audit-log erasure on frontier training clusters."
+remediation_summary = "Stream cryptographically signed auditd, Slurm, KMS, Redfish, and BULKHEAD telemetry over unidirectional diodes into a separate WORM SIEM with anomaly alerting."
+artifact_kind = "bulkhead_toml"
+artifact_snippet = """# /etc/bulkhead/frontier-telemetry.toml
+[telemetry]
+worm_diode_forward = true
+sign_ed25519_batches = true
+alert_on_checkpoint_bulk_read = true
+alert_on_unauthorized_mmap = true"""
+verify_cmd = "auditctl -s | grep -q 'enabled 2' && bulkhead status --json | jq -e '.telemetry.worm_diode_forward == true'"
+rollback_cmd = "Adjust anomaly thresholds via signed SIEM policy without interrupting WORM log ingestion."
+source_refs = ["SRC-RAND-RRA2849", "SRC-RAND-RRA4704", "SRC-BULKHEAD-ARCH", "SRC-SL5-STANDARD"]
+
+  [[controls.regulations]]
+  id = "rand_sl"
+  clause = "SL3-SL5 Insider Threat Detection & WORM Logging"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "AU-9 / PM-12"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_d3fend"
+  clause = "Detect"
+  level = "recommended"

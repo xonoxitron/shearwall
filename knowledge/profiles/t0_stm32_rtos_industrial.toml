@@ -1,0 +1,35 @@
+id = "t0_stm32_rtos_industrial"
+title = "Tier 0: STM32U5 / Zephyr RTOS Industrial Controller (TrustZone-M)"
+tier = "t0_bare_metal_mcu"
+profile = "l3_paranoid"
+description = "Hard real-time industrial Cortex-M33 MCU (STM32U5, 786 KiB SRAM, 2 MiB Flash) running Zephyr RTOS, Arm TrustZone-M, MCUboot signed OTA, and hard real-time control ISRs (< 50 us)."
+os = "zephyr"
+arch = "armv8m"
+mcu_family = "stm32u5"
+flash_kib = 2048
+sram_kib = 786
+max_isr_latency_us = 50
+workloads = ["zephyr", "mcuboot", "trust_zone_m", "hard_realtime_isr", "mbed_tls"]
+regulations = ["eu_cra", "en_18031", "iec_62443", "iso_21434", "psa_certified", "nist_ir_8259", "openssf", "slsa"]
+
+[sample_facts]
+"mcu.secure_boot_v2" = "enabled"
+"mcu.flash_encryption_mode" = "disabled"
+"mcu.debug_interface_lock" = "rdp_level_1"
+"mcu.mpu_wx_guard" = "enabled"
+"mcu.trustzone_cmse_checks" = "missing_ns_ptr_validation"
+"mcu.ota_signature_verification" = "ecdsa_p256_or_ed25519"
+"mcu.hw_anti_rollback" = "disabled"
+"mcu.brownout_tamper_reset" = "disabled"
+"mcu.fi_redundant_checks" = "disabled"
+"mcu.hw_trng_health_test" = "enabled"
+"mcu.compiler_stack_protector" = "strong_with_auto_init_zero"
+"mcu.bootloader_flash_wrp" = "disabled"
+"mcu.nvs_secret_encryption" = "disabled"
+"mcu.hw_watchdog" = "enabled_panic_reset"
+"mcu.key_zeroization" = "disabled"
+"mbedtls.tls13_aead_bounded" = "tls13_sw_only"
+"mbedtls.cert_verify_mode" = "required_no_pin"
+"build.openssf_stack_fortify_flags" = "enforced"
+"build.openssf_auto_init_zero" = "enforced"
+"supply_chain.reproducible_build_verified" = "unverified"

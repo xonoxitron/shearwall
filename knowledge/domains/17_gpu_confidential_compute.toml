@@ -1,0 +1,646 @@
+domain = "gpu_confidential_compute"
+
+[[controls]]
+id = "SW-GPU-001"
+title = "Patch NVIDIA Container Toolkit (>= 1.17.8) and GPU Operator Against NVIDIAScape Escapes"
+domain = "gpu_confidential_compute"
+tiers = ["t4_ai_agent_mcp_host", "t5_frontier_supercluster", "t3_container_k8s_cloud"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["nvidia_gpu_cluster"]
+workloads_excluded = []
+probe_key = "gpu.nct_version"
+probe_op = "gte"
+probe_expected = "1.17.8"
+rationale = "Upgrading NVIDIA Container Toolkit and GPU Operator closes TOCTOU mount escapes and privileged createContainer LD_PRELOAD host-root breakouts."
+attack_primitive = "Host root container escape via NVIDIA Container Toolkit mount TOCTOU or OCI hook LD_PRELOAD inheritance (CVE-2024-0132, CVE-2025-23359, NVIDIAScape CVE-2025-23266)."
+remediation_summary = "Upgrade nvidia-container-toolkit >= 1.17.8 and nvidia/gpu-operator >= 25.3.1 across all GPU compute nodes."
+artifact_kind = "ansible"
+artifact_snippet = """- name: Upgrade NVIDIA Container Toolkit to >= 1.17.8
+  ansible.builtin.package:
+    name: nvidia-container-toolkit
+    state: latest
+- name: Verify patched nvidia-ctk release
+  ansible.builtin.command: nvidia-ctk --version
+  changed_when: false"""
+verify_cmd = "nvidia-ctk --version | head -n1"
+rollback_cmd = "Cordon and drain affected GPU node rather than rolling back to vulnerable NCT releases."
+source_refs = ["SRC-WIZ-NVIDIASCAPE", "SRC-RAND-RRA2849"]
+
+  [[controls.regulations]]
+  id = "cisa_kev"
+  clause = "GPU Runtime Escape Patching"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "rand_sl"
+  clause = "SL3 Compute Host Patching"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nis2"
+  clause = "Art. 21(2)(e)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_attack"
+  clause = "Privilege Escalation"
+  level = "recommended"
+
+[[controls]]
+id = "SW-GPU-002"
+title = "Migrate GPU Containers to Container Device Interface (CDI) and Block LD_PRELOAD Admission"
+domain = "gpu_confidential_compute"
+tiers = ["t4_ai_agent_mcp_host", "t5_frontier_supercluster", "t3_container_k8s_cloud"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-GPU-001"]
+workloads_required = ["nvidia_gpu_cluster"]
+workloads_excluded = []
+probe_key = "gpu.cdi_mode_enabled"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "CDI replaces legacy privileged runtime hooks with declarative device specs, while admission policy blocks dangerous dynamic linker env variables."
+attack_primitive = "Privileged OCI hook hijacking via attacker-supplied LD_PRELOAD, LD_LIBRARY_PATH, or legacy cuda-compat hooks (NVIDIAScape)."
+remediation_summary = "Generate /etc/cdi/nvidia.yaml, set mode = \"cdi\" and features.disable-cuda-compat-lib-hook = true, and reject LD_PRELOAD/LD_AUDIT via Kyverno."
+artifact_kind = "k8s_manifest"
+artifact_snippet = """# /etc/nvidia-container-runtime/config.toml
+[nvidia-container-runtime]
+mode = "cdi"
+[features]
+disable-cuda-compat-lib-hook = true"""
+verify_cmd = "grep -Eq 'mode\\s*=\\s*\"cdi\"' /etc/nvidia-container-runtime/config.toml && test -f /etc/cdi/nvidia.yaml"
+rollback_cmd = "Regenerate /etc/cdi/nvidia.yaml after driver upgrades using nvidia-ctk cdi generate."
+source_refs = ["SRC-WIZ-NVIDIASCAPE", "SRC-NIST-800-190"]
+
+  [[controls.regulations]]
+  id = "nist_800_190"
+  clause = "Sec. 4.3 Runtime Device Isolation"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "rand_sl"
+  clause = "SL3/SL4 GPU Runtime Containment"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_d3fend"
+  clause = "Harden"
+  level = "recommended"
+
+[[controls]]
+id = "SW-GPU-003"
+title = "Enforce Hardware NVIDIA MIG Partitioning on Multi-Tenant Shared GPUs"
+domain = "gpu_confidential_compute"
+tiers = ["t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "critical"
+blast_radius = "medium"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-GPU-002"]
+workloads_required = ["multi_tenant_gpu_inference"]
+workloads_excluded = []
+probe_key = "gpu.mig_enabled"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "MIG assigns dedicated hardware SMs, L2 cache slices, memory controllers, and HBM space per tenant, eliminating software time-slicing and MPS cross-tenant leakage."
+attack_primitive = "Cross-tenant weight/token scraping and cache contention across software time-sliced or MPS-shared GPUs."
+remediation_summary = "Enable NVIDIA MIG (nvidia-smi -mig 1) on multi-tenant A100/H100/H200/B200 GPUs and forbid shared MPS across distinct trust domains."
+artifact_kind = "ansible"
+artifact_snippet = """nvidia-smi -i 0 -mig 1
+nvidia-smi mig -cgi 1g.10gb,1g.10gb -C"""
+verify_cmd = "nvidia-smi --query-gpu=mig.mode.current --format=csv,noheader"
+rollback_cmd = "Drain tenant workloads before toggling MIG geometry or reverting to whole-GPU single-tenant mode."
+source_refs = ["SRC-TOB-LEFTOVERLOCALS", "SRC-RENDERED-INSECURE-CCS18", "SRC-GPUZIP-SP24"]
+
+  [[controls.conflicts]]
+  when_workload = "frontier_gpu_training"
+  action = "adapt"
+  adapted_value = "whole_gpu_single_tenant_isolation_with_epilog_reset"
+  rationale = "Multi-GPU frontier training requires full NVLink/whole-GPU allocation rather than MIG slices; enforce single-tenant job fencing plus post-job GPU reset."
+  compensating_controls = ["SW-GPU-008", "SW-GPU-011"]
+
+  [[controls.regulations]]
+  id = "csa_ccm_4"
+  clause = "IVS-04 Hardware Tenant Isolation"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "eu_ai_act"
+  clause = "Art. 15(5)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_d3fend"
+  clause = "Isolate"
+  level = "recommended"
+
+[[controls]]
+id = "SW-GPU-004"
+title = "Mitigate LeftoverLocals and Restrict GPU Performance Counters to Admin Users"
+domain = "gpu_confidential_compute"
+tiers = ["t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "low"
+effort = "trivial"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "gpu.rm_profiling_admin_only"
+probe_op = "eq"
+probe_expected = "1"
+rationale = "Patched GPU drivers zero local SRAM between kernels while RmProfilingAdminOnly=1 denies unprivileged hardware counter access used in model-extraction side channels."
+attack_primitive = "Co-resident LLM response recovery from uninitialized GPU local memory (LeftoverLocals CVE-2023-4969) and GPU perf-counter/compression side channels (Rendered Insecure, GPU.zip)."
+remediation_summary = "Apply GPU driver updates for CVE-2023-4969 and set NVreg_RestrictProfilingToAdminUsers=1 in /etc/modprobe.d/nvidia.conf."
+artifact_kind = "sysctl"
+artifact_snippet = """# /etc/modprobe.d/99-shearwall-nvidia.conf
+options nvidia NVreg_RestrictProfilingToAdminUsers=1"""
+verify_cmd = "grep -q 'RmProfilingAdminOnly: 1' /proc/driver/nvidia/params"
+rollback_cmd = "Grant profiling access only on dedicated single-tenant benchmarking nodes via explicit admin approval."
+source_refs = ["SRC-TOB-LEFTOVERLOCALS", "SRC-RENDERED-INSECURE-CCS18", "SRC-GPUZIP-SP24"]
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "SC-4"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "rand_sl"
+  clause = "SL3/SL4 Side-Channel Mitigation"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_attack"
+  clause = "Credential Access"
+  level = "recommended"
+
+[[controls]]
+id = "SW-GPU-005"
+title = "Enforce Strict IOMMU DMA Remapping and PCIe ACS Across GPU and NIC Topologies"
+domain = "gpu_confidential_compute"
+tiers = ["t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "critical"
+blast_radius = "medium"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "gpu.iommu_strict_and_acs"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Strict IOMMU TLB invalidation and PCIe Access Control Services stop compromised PCIe devices or peer-to-peer DMA from reading host RAM across isolation domains."
+attack_primitive = "Malicious or compromised PCIe/GPU/NIC DMA reads and writes bypassing OS page tables (Thunderclap NDSS 2019)."
+remediation_summary = "Boot with intel_iommu=on (or amd_iommu=force_enable) iommu=force iommu.strict=1 iommu.passthrough=0 and enable PCIe ACS in UEFI/BIOS."
+artifact_kind = "sysctl"
+artifact_snippet = """# /etc/default/grub kernel cmdline:
+GRUB_CMDLINE_LINUX_DEFAULT="intel_iommu=on iommu=force iommu.strict=1 iommu.passthrough=0" """
+verify_cmd = "grep -q 'iommu.strict=1' /proc/cmdline && lspci -vvv 2>/dev/null | grep -q 'SrcValid+'"
+rollback_cmd = "Update GRUB cmdline and reboot during maintenance if legacy PCIe Gen4 RDMA requires documented single-tenant adaptation."
+source_refs = ["SRC-MARKETTOS-THUNDERCLAP", "SRC-FRISK-PCILEECH", "SRC-RAND-RRA2849"]
+
+  [[controls.conflicts]]
+  when_workload = "gpudirect_rdma"
+  action = "adapt"
+  adapted_value = "pcie_gen5_tdisp_ats_or_single_tenant_pkey_fenced_enclave"
+  rationale = "Strict IOMMU invalidation can add 5-15% small-message latency on legacy Gen4 GPUDirect RDMA; use Blackwell PCIe Gen5 TDISP/ATS or strict single-tenant PKey fencing."
+  compensating_controls = ["SW-GPU-012", "SW-HPC-004"]
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "SC-39"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "rand_sl"
+  clause = "SL4 Hardware DMA Isolation"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_d3fend"
+  clause = "Isolate"
+  level = "recommended"
+
+[[controls]]
+id = "SW-GPU-006"
+title = "Isolate NVIDIA Fabric Manager Control Plane and Enforce Cgroup Device Allowlists"
+domain = "gpu_confidential_compute"
+tiers = ["t5_frontier_supercluster", "t4_ai_agent_mcp_host"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "low"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-GPU-002"]
+workloads_required = ["nvidia_gpu_cluster"]
+workloads_excluded = []
+probe_key = "gpu.fabric_manager_isolated"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Confining NVSwitch Fabric Manager strictly to the host hypervisor domain with immutable binaries prevents tenant alteration of NVLink routing tables."
+attack_primitive = "Unauthorized NVSwitch routing table manipulation exposing cross-tenant NVLink peer traffic."
+remediation_summary = "Bind nvidia-fabricmanager exclusively to host management domain, verify binary via IMA/dm-verity, and restrict /dev/nvidia* device nodes via cgroups v2."
+artifact_kind = "systemd"
+artifact_snippet = """# /etc/systemd/system/nvidia-fabricmanager.service.d/99-shearwall.conf
+[Service]
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+RestrictAddressFamilies=AF_UNIX AF_INET
+IPAddressAllow=127.0.0.1/8
+IPAddressDeny=any"""
+verify_cmd = "ss -tulpn | grep fabricmanager | grep -v 127.0.0.1 && echo FAIL || echo PASS"
+rollback_cmd = "Allow explicit management control-plane CIDR for multi-node NVLink partition orchestration."
+source_refs = ["SRC-NVIDIA-CC-CACM23", "SRC-RAND-RRA2849"]
+
+  [[controls.regulations]]
+  id = "rand_sl"
+  clause = "SL4 Multi-GPU Fabric Control Integrity"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "iso27001"
+  clause = "A.8.20"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-GPU-007"
+title = "Patch Slurm and MUNGE (>= 0.5.18) with Rotated 0400 Keys and Unprivileged SlurmUser"
+domain = "gpu_confidential_compute"
+tiers = ["t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "medium"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["slurm_hpc"]
+workloads_excluded = []
+probe_key = "hpc.munge_and_slurm_patched"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Patching MUNGE CVE-2026-25506 and Slurm RPC flaws prevents any unprivileged user from forging root cluster credentials across thousands of GPU nodes."
+attack_primitive = "Cluster-wide root credential forgery via MUNGE MAC subkey leak (CVE-2026-25506) or Slurm RPC/sbcast token reuse (CVE-2023-49933, CVE-2023-49938)."
+remediation_summary = "Upgrade MUNGE >= 0.5.18, immediately rotate /etc/munge/munge.key (1024-bit CSPRNG, 0400 munge:munge), upgrade Slurm >= 24.11, and run SlurmUser=slurm."
+artifact_kind = "slurm_conf"
+artifact_snippet = """# /etc/slurm/slurm.conf
+SlurmUser=slurm
+AuthType=auth/munge
+CommunicationParameters=NoInAddrAny
+# Post-upgrade key rotation:
+# dd if=/dev/urandom bs=1 count=1024 of=/etc/munge/munge.key && chmod 0400 /etc/munge/munge.key && chown munge:munge /etc/munge/munge.key"""
+verify_cmd = "munged --version && stat -c '%a %U:%G' /etc/munge/munge.key"
+rollback_cmd = "Coordinate atomic MUNGE key rollover across slurmctld and all compute nodes in a maintenance drain window."
+source_refs = ["SRC-MUNGE-SLURM-2026", "SRC-RAND-RRA4704"]
+
+  [[controls.regulations]]
+  id = "cisa_kev"
+  clause = "HPC Auth Critical Patching"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "rand_sl"
+  clause = "SL3 Scheduler Authentication Integrity"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "IA-5"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_attack"
+  clause = "Privilege Escalation"
+  level = "recommended"
+
+[[controls]]
+id = "SW-GPU-008"
+title = "Enforce Slurm Cgroup GPU Fencing, pam_slurm_adopt, TLS RPCs, and Epilog HBM Scrubbing"
+domain = "gpu_confidential_compute"
+tiers = ["t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "low"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-GPU-007"]
+workloads_required = ["slurm_hpc"]
+workloads_excluded = []
+probe_key = "hpc.slurm_cgroup_and_scrub_enforced"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Cgroup device/RAM fencing, pam_slurm_adopt SSH gating, and epilog GPU HBM resets prevent cross-job GPU snooping and residual tensor recovery."
+attack_primitive = "Unauthorized access to unallocated GPUs, lingering SSH sessions on compute nodes, or scraping residual HBM/tmp weights between Slurm jobs."
+remediation_summary = "Set ConstrainDevices=yes, ConstrainRAMSpace=yes in cgroup.conf, enable pam_slurm_adopt, enable Slurm TLS plugin, and run GPU reset/tmp scrub in Epilog."
+artifact_kind = "slurm_conf"
+artifact_snippet = """# /etc/slurm/cgroup.conf
+CgroupPlugin=cgroup/v2
+ConstrainCores=yes
+ConstrainRAMSpace=yes
+ConstrainDevices=yes
+# /etc/slurm/slurm.conf
+ProctrackType=proctrack/cgroup
+TaskPlugin=task/cgroup,task/affinity
+TLSParameters=ca_cert_file=/etc/slurm/tls/ca.crt
+Epilog=/etc/slurm/epilog-gpu-scrub.sh"""
+verify_cmd = "grep -E 'ConstrainDevices=yes|ConstrainRAMSpace=yes' /etc/slurm/cgroup.conf && grep -q pam_slurm_adopt /etc/pam.d/sshd"
+rollback_cmd = "Test epilog GPU reset timing on a canary node before rolling cluster-wide."
+source_refs = ["SRC-MUNGE-SLURM-2026", "SRC-TOB-LEFTOVERLOCALS", "SRC-RAND-RRA4704"]
+
+  [[controls.regulations]]
+  id = "rand_sl"
+  clause = "SL3/SL4 Compute Node Job Isolation"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "SC-4"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_d3fend"
+  clause = "Isolate"
+  level = "recommended"
+
+[[controls]]
+id = "SW-GPU-009"
+title = "Enforce Intel TDX Module Hardening and Minimum TCB SVN Policy Verification"
+domain = "gpu_confidential_compute"
+tiers = ["t5_frontier_supercluster", "t4_ai_agent_mcp_host"]
+profile = "l3_paranoid"
+severity = "critical"
+blast_radius = "medium"
+effort = "high"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-GPU-005"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "cc.intel_tdx_tcb_current"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Intel TDX MKTME with cryptographic memory integrity and patched SEAM module isolates confidential AI workloads from a compromised host hypervisor."
+attack_primitive = "Compromised hypervisor DRAM inspection or TDX single-stepping/microarchitectural attacks (TDXploit)."
+remediation_summary = "Enable Intel TDX with current signed SEAM module and CPU microcode, disable TD debug flags, and enforce minimum TCB SVN in Intel Trust Authority policy."
+artifact_kind = "ansible"
+artifact_snippet = """# Verify TDX host enablement & guest TD attributes policy:
+# Attestation policy requires:
+#   tdx_is_debuggable == false
+#   tcb_status in ["UpToDate"]
+#   seam_svn >= min_patched_svn"""
+verify_cmd = "dmesg | grep -iE 'tdx:.*initialized' && test -c /dev/tdx_guest"
+rollback_cmd = "Update BIOS/SEAM module on staging blade before migrating production confidential VMs."
+source_refs = ["SRC-TDXPLOIT-SEC25", "SRC-SPDM-CCC", "SRC-RAND-RRA2849"]
+
+  [[controls.regulations]]
+  id = "spdm_ccc"
+  clause = "Confidential Computing CPU TEE Baseline"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "rand_sl"
+  clause = "SL4 In-Use Weight Protection"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "eu_ai_act"
+  clause = "Art. 15(5) GPAI Weight Protection"
+  level = "recommended"
+
+[[controls]]
+id = "SW-GPU-010"
+title = "Enforce AMD SEV-SNP with RMP Integrity, Ciphertext Hiding, and CacheWarp/BadRAM Patches"
+domain = "gpu_confidential_compute"
+tiers = ["t5_frontier_supercluster", "t4_ai_agent_mcp_host"]
+profile = "l3_paranoid"
+severity = "critical"
+blast_radius = "medium"
+effort = "high"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-GPU-005", "SW-GPU-014"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "cc.amd_sev_snp_patched"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "AMD SEV-SNP with current AGESA/PSP firmware, Ciphertext Hiding, and Restricted Injection defeats legacy SEV ciphertext leaks, CacheWarp state resets, and BadRAM aliasing."
+attack_primitive = "TEE subversions via ciphertext side channels (CipherLeaks), interrupt single-stepping (SEV-Step), INVD state reset (CacheWarp CVE-2023-20592), and DRAM aliasing (BadRAM CVE-2024-21944)."
+remediation_summary = "Require SEV-SNP (ban legacy SEV/SEV-ES), update AGESA/PSP microcode past CacheWarp/BadRAM baselines, enable Ciphertext Hiding + Restricted Injection, and verify reported_tcb."
+artifact_kind = "ansible"
+artifact_snippet = """# Attestation verifier minimum policy for AMD SEV-SNP:
+{
+  "guest_policy_debug": false,
+  "require_ciphertext_hiding": true,
+  "require_restricted_injection": true,
+  "min_reported_tcb_microcode_patched_cachewarp_badram": true
+}"""
+verify_cmd = "dmesg | grep -i 'SEV-SNP supported' && sevctl show version 2>/dev/null || true"
+rollback_cmd = "Quarantine any host failing reported_tcb attestation checks from receiving KMS unwrap keys."
+source_refs = ["SRC-CIPHERLEAKS-SEC21", "SRC-SEVSTEP-TCHES24", "SRC-CACHEWARP-SEC24", "SRC-BADRAM-SP25"]
+
+  [[controls.regulations]]
+  id = "spdm_ccc"
+  clause = "SEV-SNP TCB Attestation Baseline"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "rand_sl"
+  clause = "SL4/SL5 Confidential Compute Integrity"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_d3fend"
+  clause = "Harden"
+  level = "recommended"
+
+[[controls]]
+id = "SW-GPU-011"
+title = "Enable NVIDIA Hopper H100 / Blackwell B200 Confidential Computing Mode (CPR AES-256-GCM)"
+domain = "gpu_confidential_compute"
+tiers = ["t5_frontier_supercluster", "t4_ai_agent_mcp_host"]
+profile = "l3_paranoid"
+severity = "critical"
+blast_radius = "medium"
+effort = "high"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-GPU-009", "SW-GPU-010"]
+workloads_required = ["nvidia_gpu_cluster"]
+workloads_excluded = []
+probe_key = "gpu.cc_mode_on_devtools_off"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "GPU CC encrypts VRAM Compute Protected Regions with AES-256-GCM and enforces BAR0 decoupling and SPDM PCIe sessions so host admins cannot read model weights."
+attack_primitive = "Host hypervisor or PCIe bus interposer dumping plaintext model weights and prompts from GPU HBM or DMA transfers."
+remediation_summary = "Set nvidia-smi conf-compute -scc on, verify DevTools mode is OFF in production, and pipeline pinned bounce buffers on Hopper H100."
+artifact_kind = "ansible"
+artifact_snippet = """nvidia-smi conf-compute -scc on
+nvidia-smi conf-compute -sdtm off
+nvidia-smi conf-compute -f"""
+verify_cmd = "nvidia-smi conf-compute -f | grep -q 'CC status: ON' && nvidia-smi conf-compute -f | grep -q 'DevTools mode: OFF'"
+rollback_cmd = "Reset GPU CC mode only after zeroizing loaded weights and draining confidential VMs."
+source_refs = ["SRC-NVIDIA-CC-CACM23", "SRC-H100-CC-BENCH24", "SRC-RAND-RRA2849"]
+
+  [[controls.conflicts]]
+  when_workload = "frontier_gpu_training"
+  action = "adapt"
+  adapted_value = "pipelined_bounce_buffers_or_blackwell_tee_io"
+  rationale = "Unpipelined H100 CC bounce buffers incur 30-40% stall and H100 NVLink is unencrypted; pipeline pinned transfers (<7% overhead) or use Blackwell B200 TEE-I/O."
+  compensating_controls = ["SW-GPU-012", "SW-GPU-013"]
+
+  [[controls.regulations]]
+  id = "rand_sl"
+  clause = "SL4 In-Use GPU Weight Encryption"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "spdm_ccc"
+  clause = "Accelerator Confidential Compute"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "eu_ai_act"
+  clause = "Art. 15(5) Frontier Weight Security"
+  level = "recommended"
+
+[[controls]]
+id = "SW-GPU-012"
+title = "Enable Blackwell TEE-I/O (PCIe TDISP/IDE) and Hardware NVLink Encryption"
+domain = "gpu_confidential_compute"
+tiers = ["t5_frontier_supercluster"]
+profile = "l4_airgapped"
+severity = "critical"
+blast_radius = "medium"
+effort = "high"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-GPU-011"]
+workloads_required = ["nvidia_gpu_cluster", "frontier_gpu_training"]
+workloads_excluded = []
+probe_key = "gpu.blackwell_tee_io_nvlink_enc"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Blackwell TEE-I/O (TDISP + PCIe IDE) and hardware NVLink/NVSwitch encryption protect multi-GPU confidential training links at 1-3% overhead without exposing cleartext gradients."
+attack_primitive = "Physical bus tapping or cross-GPU snooping over unencrypted multi-GPU NVLink and PCIe peer-to-peer links."
+remediation_summary = "Enable PCIe TDISP/IDE TEE-I/O and hardware NVLink/NVSwitch encryption on HGX/GB200 Blackwell clusters; avoid spanning plaintext H100 NVLink across untrusted host domains."
+artifact_kind = "ansible"
+artifact_snippet = """# Blackwell TEE-I/O & NVLink encryption readiness policy:
+# Verify PCIe IDE link encryption active + NVSwitch CC key agreement verified via SPDM."""
+verify_cmd = "nvidia-smi conf-compute -g 0 && nv-attestation-cli --mode local"
+rollback_cmd = "Restrict multi-GPU workloads to single-node verified enclaves if TEE-I/O firmware is unavailable."
+source_refs = ["SRC-NVIDIA-CC-CACM23", "SRC-H100-CC-BENCH24", "SRC-SL5-STANDARD"]
+
+  [[controls.regulations]]
+  id = "rand_sl"
+  clause = "SL4/SL5 Multi-GPU Confidential Fabric"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "spdm_ccc"
+  clause = "PCIe TDISP / IDE Link Protection"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-GPU-013"
+title = "Gate Model Decryption Key Release on Composite CPU TEE + NVIDIA NRAS/RIM Attestation"
+domain = "gpu_confidential_compute"
+tiers = ["t5_frontier_supercluster", "t4_ai_agent_mcp_host"]
+profile = "l3_paranoid"
+severity = "critical"
+blast_radius = "medium"
+effort = "high"
+requires_quorum = true
+anti_lockout = false
+depends_on = ["SW-GPU-011"]
+workloads_required = ["nvidia_gpu_cluster"]
+workloads_excluded = []
+probe_key = "gpu.composite_remote_attestation"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Binding KMS/HSM key unwrap to a fresh nonce jointly verified across CPU TEE quotes and NVIDIA NRAS/RIM manifests ensures tampered nodes never obtain decryption keys."
+attack_primitive = "Replay attacks or modified VBIOS/guest kernel images extracting model weight decryption keys from KMS."
+remediation_summary = "Require fresh >= 128-bit nonce verification across both CPU TEE quote (ITA/KDS) and GPU evidence (NRAS or air-gapped verifier + signed RIM + OCSP) prior to KMS unwrap."
+artifact_kind = "ansible"
+artifact_snippet = """# Composite attestation key-release verifier gate:
+nv-attestation-cli --mode remote --nonce "$(openssl rand -hex 32)" --rim-url https://rim.internal/ --ocsp-url https://ocsp.internal/"""
+verify_cmd = "nv-attestation-cli --mode local | grep -q 'overall_result.*PASS'"
+rollback_cmd = "Never bypass attestation checks to release production weights; investigate TCB/RIM drift on failing hardware."
+source_refs = ["SRC-NVIDIA-CC-CACM23", "SRC-SPDM-CCC", "SRC-RAND-RRA2849", "SRC-SL5-STANDARD"]
+
+  [[controls.regulations]]
+  id = "rand_sl"
+  clause = "SL4/SL5 Attested Key Release"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "spdm_ccc"
+  clause = "Composite Remote Attestation"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_207"
+  clause = "Sec. 2.1 Continuous Hardware Verification"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-GPU-014"
+title = "Enforce Hardware DDR4/DDR5 DIMM SPD Write-Protection and ECC Scrubbing (BadRAM Defense)"
+domain = "gpu_confidential_compute"
+tiers = ["t5_frontier_supercluster"]
+profile = "l4_airgapped"
+severity = "high"
+blast_radius = "low"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "cc.dimm_spd_locked_and_ecc"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Locking DIMM SPD EEPROMs and enabling DDR5 ECC/DRFM blocks physical memory-aliasing attacks (BadRAM) and Rowhammer bit flips against confidential compute memory."
+attack_primitive = "Physical DIMM SPD reprogramming creating aliased memory ranges that break TEE encryption integrity (BadRAM IEEE S&P 2025) or Rowhammer bit flips."
+remediation_summary = "Enable BIOS SPD write-protection lock, verify DIMM inventory hashes during chassis seal checks, and enable DDR5 ECC scrubbing + DRFM."
+artifact_kind = "redfish_json"
+artifact_snippet = """{
+  "Attributes": {
+    "SpdWriteDisable": "Enabled",
+    "MemoryPatrolScrub": "Enabled",
+    "Ddr5DrfmEnable": "Enabled",
+    "EccCheckEnable": "Enabled"
+  }
+}"""
+verify_cmd = "edac-util -s && dmidecode -t memory | grep -i 'Error Correction Type:.*ECC'"
+rollback_cmd = "Unlock SPD only during vendor-authorized hardware servicing outside active confidential enclaves."
+source_refs = ["SRC-BADRAM-SP25", "SRC-ZENHAMMER-SEC24", "SRC-SL5-STANDARD"]
+
+  [[controls.regulations]]
+  id = "rand_sl"
+  clause = "SL5 Physical Hardware Tamper Resistance"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "spdm_ccc"
+  clause = "Physical Memory Integrity"
+  level = "recommended"

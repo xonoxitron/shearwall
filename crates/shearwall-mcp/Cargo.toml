@@ -1,0 +1,22 @@
+[package]
+name = "shearwall-mcp"
+description = "Zero-external-dependency synchronous stdio JSON-RPC 2.0 MCP 2025-06-18 server for SHEARWALL"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+homepage.workspace = true
+repository.workspace = true
+
+[dependencies]
+shearwall-core = { workspace = true, features = ["std"] }
+shearwall-kb = { workspace = true }
+shearwall-probe = { workspace = true }
+shearwall-emit = { workspace = true }
+shearwall-txn = { workspace = true }
+serde = { workspace = true, features = ["std"] }
+serde_json = { workspace = true, features = ["std"] }
+
+[lints]
+workspace = true

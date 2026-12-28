@@ -1,0 +1,64 @@
+id = "t5_frontier_gpu_supercluster"
+title = "Tier 5: Frontier AI GPU Supercluster & Model Weight Vault (RAND SL4-SL5)"
+tier = "t5_frontier_supercluster"
+profile = "l4_airgapped"
+description = "Sovereign multi-thousand-GPU Hopper/Blackwell AI training cluster with OpenBMC/Redfish OOB air-gap, OpenTitan/Caliptra SPDM silicon RoT, TDX/SEV-SNP/NVIDIA CC, Slurm/MUNGE, InfiniBand PKeys, RoCEv2 BlueField-3 MACsec, encrypted Lustre/NVMe-oF/Ceph weight vaults, and RAND SL4-SL5 TPI/HSM quorum gates."
+os = "linux"
+arch = "x86_64"
+workloads = [
+  "nvidia_gpu_cluster",
+  "frontier_gpu_training",
+  "multi_tenant_gpu_inference",
+  "infini_band_rdma",
+  "roce_v2",
+  "gpudirect_rdma",
+  "slurm_hpc",
+  "open_bmc_redfish",
+  "spiffe_spire",
+  "model_weight_vault",
+  "bulkhead_ebpf_agent",
+]
+regulations = [
+  "rand_sl",
+  "spdm_ccc",
+  "eu_ai_act",
+  "nist_ai_rmf",
+  "nist_800_53",
+  "nist_800_207",
+  "nis2",
+  "dora",
+  "nerc_cip",
+  "disa_stig",
+  "iso27001",
+  "cisa_kev",
+]
+
+[sample_facts]
+"gpu.nct_version" = "1.17.7"
+"gpu.cdi_mode_enabled" = "false"
+"gpu.mig_enabled" = "false"
+"gpu.rm_profiling_admin_only" = "0"
+"gpu.iommu_strict_and_acs" = "false"
+"gpu.fabric_manager_isolated" = "false"
+"hpc.munge_and_slurm_patched" = "false"
+"hpc.slurm_cgroup_and_scrub_enforced" = "false"
+"cc.intel_tdx_tcb_current" = "false"
+"cc.amd_sev_snp_patched" = "false"
+"gpu.cc_mode_on_devtools_off" = "false"
+"gpu.blackwell_tee_io_nvlink_enc" = "false"
+"gpu.composite_remote_attestation" = "false"
+"cc.dimm_spd_locked_and_ecc" = "false"
+"hpc.bmc_oob_airgapped" = "false"
+"hpc.redfish_mtls_and_kcs_disabled" = "false"
+"hpc.spdm_silicon_rot_attested" = "false"
+"hpc.ib_pkey_default_limited" = "false"
+"hpc.roce_hw_encryption_active" = "false"
+"hpc.lustre_ssk_fscrypt_enabled" = "false"
+"hpc.nvmeof_tls13_dhchap" = "false"
+"hpc.ceph_msgr2_secure_dmcrypt" = "false"
+"hpc.weight_vault_centralized" = "false"
+"hpc.egress_bandwidth_shaped" = "false"
+"hpc.m_of_n_hsm_tpi_enforced" = "false"
+"hpc.sl5_airgap_supply_chain_verified" = "false"
+"hpc.spiffe_hardware_attested" = "false"
+"hpc.worm_insider_telemetry_active" = "false"

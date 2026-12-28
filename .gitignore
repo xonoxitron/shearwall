@@ -1,0 +1,38 @@
+# Rust build artifacts
+/target/
+**/*.rs.bk
+*.pdb
+
+# Profiling & coverage
+*.profraw
+*.profdata
+/coverage/
+/lcov.info
+
+# Local secrets, signing keys & environment
+.env
+.env.*
+*.pem
+*.key
+*.sk
+*.secret
+
+# Generated local SHEARWALL outputs, snapshots, receipts & reports
+/shearwall-out/
+/dist/
+*.snap.json
+*.receipt.json
+*.evidence.json
+*.sarif
+*.oscal.json
+*.dossier.html
+
+# Editors & OS artifacts
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+.idea/
+.vscode/
+!.vscode/extensions.json

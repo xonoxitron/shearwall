@@ -1,0 +1,669 @@
+domain = "mcu_rtos_firmware"
+
+[[controls]]
+id = "SW-MCU-001"
+title = "Enable Hardware Secure Boot v2 with Immutable Key Digest"
+domain = "mcu_rtos_firmware"
+tiers = ["t0_bare_metal_mcu"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "irreversible"
+effort = "medium"
+requires_quorum = true
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "mcu.secure_boot_v2"
+probe_op = "eq"
+probe_expected = "enabled"
+rationale = "Enforces immutable ROM signature verification of bootloader and application images on power-up."
+attack_primitive = "Unsigned SPI flash modification and early bootloader hijack on unprotected MCU silicon (LimitedResults, CVE-2019-15894)."
+remediation_summary = "Enable CONFIG_SECURE_BOOT_V2_ENABLED=y and burn the RSA-3072 or ECDSA-P256 public key digest into one-time eFuse BLK_KEY0 after staging."
+artifact_kind = "esp_sdkconfig"
+artifact_snippet = "CONFIG_SECURE_BOOT=y\nCONFIG_SECURE_BOOT_V2_ENABLED=y\nCONFIG_SECURE_BOOT_BUILD_SIGNED_BINARIES=y\nCONFIG_SECURE_BOOT_V2_RSA_ENABLED=y"
+verify_cmd = "espefuse.py summary | grep -E 'SECURE_BOOT_EN.*= True'"
+rollback_cmd = "IRREVERSIBLE once production eFuse is burned; validate signing pipeline on dev units with CONFIG_SECURE_BOOT_ALLOW_JTAG=y first."
+source_refs = ["SRC-LIMITEDRESULTS-ESP32", "SRC-ESP-IDF-SEC", "SRC-PSA-ROT", "SRC-NIST-IR-8259"]
+
+  [[controls.conflicts]]
+  when_workload = "dev_workstation"
+  action = "adapt"
+  adapted_value = "staging_signed_debug"
+  rationale = "Bring-up silicon requires iterative flashing before production eFuse locking."
+  compensating_controls = ["SW-MCU-004", "SW-MCU-006"]
+
+  [[controls.regulations]]
+  id = "eu_cra"
+  clause = "Annex I Part I §2(d),(e)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "en_18031"
+  clause = "EN 18031-1 §6.2.5 (SWU/ACM)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "etsi_en_303_645"
+  clause = "Provision 5.7-1"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "psa_certified"
+  clause = "PSA-RoT L2 Secure Boot"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "iec_62443"
+  clause = "IEC 62443-4-2 CR 3.4"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-MCU-002"
+title = "Enable AES-XTS Flash Encryption in Release Mode"
+domain = "mcu_rtos_firmware"
+tiers = ["t0_bare_metal_mcu"]
+profile = "l2_hardened"
+severity = "critical"
+blast_radius = "irreversible"
+effort = "medium"
+requires_quorum = true
+anti_lockout = false
+depends_on = ["SW-MCU-001"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "mcu.flash_encryption_mode"
+probe_op = "eq"
+probe_expected = "release"
+rationale = "Protects firmware intellectual property, keys, and credentials stored in external SPI NOR flash against offline dumping."
+attack_primitive = "Physical SPI flash desoldering, clip readout, and plaintext firmware secret extraction (LimitedResults, CVE-2019-17391)."
+remediation_summary = "Configure CONFIG_SECURE_FLASH_ENC_ENABLED=y and CONFIG_SECURE_FLASH_ENCRYPTION_MODE_RELEASE=y with hardware-generated 256-bit XTS key."
+artifact_kind = "esp_sdkconfig"
+artifact_snippet = "CONFIG_SECURE_FLASH_ENC_ENABLED=y\nCONFIG_SECURE_FLASH_ENCRYPTION_MODE_RELEASE=y\nCONFIG_SECURE_FLASH_ENCRYPTION_AES256=y"
+verify_cmd = "espefuse.py summary | grep -E 'SPI_BOOT_CRYPT_CNT.*= 7|DIS_DOWNLOAD_MANUAL_ENCRYPT.*= True'"
+rollback_cmd = "IRREVERSIBLE in Release mode; validate OTA re-encryption workflow in Development mode before production burn."
+source_refs = ["SRC-LIMITEDRESULTS-ESP32", "SRC-ESP-IDF-SEC", "SRC-PSA-ROT"]
+
+  [[controls.conflicts]]
+  when_workload = "dev_workstation"
+  action = "adapt"
+  adapted_value = "development_mode"
+  rationale = "Development units need UART re-flashing during firmware bring-up."
+  compensating_controls = ["SW-MCU-013"]
+
+  [[controls.regulations]]
+  id = "eu_cra"
+  clause = "Annex I Part I §2(f)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "en_18031"
+  clause = "EN 18031-2 §6.2.4 (CSC)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "etsi_en_303_645"
+  clause = "Provision 5.4-1"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "gdpr"
+  clause = "Art. 32(1)(a)"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-MCU-003"
+title = "Permanently Lock Out JTAG, SWD and UART Bootloader Debug Ports"
+domain = "mcu_rtos_firmware"
+tiers = ["t0_bare_metal_mcu"]
+profile = "l2_hardened"
+severity = "critical"
+blast_radius = "irreversible"
+effort = "low"
+requires_quorum = true
+anti_lockout = false
+depends_on = ["SW-MCU-001", "SW-MCU-006"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "mcu.debug_interface_lock"
+probe_op = "eq"
+probe_expected = "permanent_locked"
+rationale = "Eliminates physical debug attachment, live SRAM extraction, and bootloader download-mode downgrade on deployed hardware."
+attack_primitive = "SWD/JTAG readout, RDP1-to-RDP0 downgrade races, and UART ROM download-mode abuse (Obermaier & Tatschner USENIX WOOT 2017)."
+remediation_summary = "Burn DIS_PAD_JTAG, DIS_USB_JTAG, and DIS_DOWNLOAD_MODE eFuses on ESP32-S3/C6, or set irreversible RDP Level 2 option bytes on STM32."
+artifact_kind = "esp_sdkconfig"
+artifact_snippet = "CONFIG_SECURE_DISABLE_ROM_DL_MODE=y\nCONFIG_SECURE_BOOT_ALLOW_JTAG=n\n# STM32 production option bytes: RDP=0xCC (Level 2 permanent lockout)"
+verify_cmd = "espefuse.py summary | grep -E 'DIS_PAD_JTAG|DIS_USB_JTAG|DIS_DOWNLOAD_MODE'"
+rollback_cmd = "IRREVERSIBLE hardware fuse lock; verify signed OTA recovery path before locking production lot."
+source_refs = ["SRC-OBERMAIER-STM32", "SRC-LIMITEDRESULTS-ESP32", "SRC-ESP-IDF-SEC", "SRC-IEC-62443"]
+
+  [[controls.conflicts]]
+  when_workload = "dev_workstation"
+  action = "skip_with_compensation"
+  adapted_value = "jtag_authenticated_dev_only"
+  rationale = "Active hardware bring-up requires JTAG/SWD step debugging on isolated lab boards."
+  compensating_controls = ["SW-MCU-001", "SW-MCU-004"]
+
+  [[controls.regulations]]
+  id = "eu_cra"
+  clause = "Annex I Part I §2(d),(j)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "iec_62443"
+  clause = "IEC 62443-4-2 CR 1.13 / CR 7.7"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "etsi_en_303_645"
+  clause = "Provision 5.6-2"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "iso_21434"
+  clause = "Clause 10.4.2 Production Debug Lock"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-MCU-004"
+title = "Enforce MPU/PMP W^X Memory Protection and Stack Guard Pages"
+domain = "mcu_rtos_firmware"
+tiers = ["t0_bare_metal_mcu"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "low"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "mcu.mpu_wx_guard"
+probe_op = "eq"
+probe_expected = "enabled"
+rationale = "Prevents code execution from writable SRAM and traps RTOS task stack overflows before adjacent heap or kernel structures corrupt."
+attack_primitive = "Stack buffer overflow into privileged RTOS TCB memory and SRAM shellcode execution (Quarkslab / NCC Group embedded audits)."
+remediation_summary = "Enable Arm MPU or RISC-V PMP hardware memory protection with non-executable data regions and unmapped stack guard pages."
+artifact_kind = "zephyr_prj_conf"
+artifact_snippet = "CONFIG_ARM_MPU=y\nCONFIG_MPU_STACK_GUARD=y\nCONFIG_HW_STACK_PROTECTION=y\nCONFIG_USERSPACE=y\nCONFIG_MPU_ALLOW_FLASH_WRITE=n"
+verify_cmd = "grep -E 'CONFIG_(ARM_MPU|MPU_STACK_GUARD|HW_STACK_PROTECTION)=y' build/zephyr/.config"
+rollback_cmd = "Disable CONFIG_USERSPACE while keeping CONFIG_MPU_STACK_GUARD=y if a legacy driver needs direct peripheral MMIO."
+source_refs = ["SRC-QUARKSLAB-MCU", "SRC-ZEPHYR-SEC", "SRC-PSA-ROT"]
+
+  [[controls.conflicts]]
+  when_workload = "hard_realtime_isr"
+  action = "adapt"
+  adapted_value = "mpu_stack_guard_with_iram_isr"
+  rationale = "Hard real-time ISRs (< 50 us) cannot tolerate syscall privilege-switch overhead per interrupt."
+  compensating_controls = ["SW-MCU-011", "SW-MCU-014"]
+
+  [[controls.regulations]]
+  id = "eu_cra"
+  clause = "Annex I Part I §2(a),(j)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "psa_certified"
+  clause = "PSA-RoT L2 Isolation"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_ir_8259"
+  clause = "Data Protection & Software Integrity"
+  level = "recommended"
+
+  [[controls.regulations]]
+  id = "mitre_d3fend"
+  clause = "Harden"
+  level = "recommended"
+
+[[controls]]
+id = "SW-MCU-005"
+title = "Isolate Secure World via Arm TrustZone-M SAU and CMSE Pointer Checks"
+domain = "mcu_rtos_firmware"
+tiers = ["t0_bare_metal_mcu"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "medium"
+effort = "high"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-MCU-004"]
+workloads_required = ["trust_zone_m"]
+workloads_excluded = []
+probe_key = "mcu.trustzone_cmse_checks"
+probe_op = "eq"
+probe_expected = "enabled"
+rationale = "Confines cryptographic keys and attestation state inside Secure World while blocking confused-deputy writes across NSC gateways."
+attack_primitive = "Unchecked Non-Secure Callable (NSC) pointer arguments allowing Non-Secure firmware to read or overwrite Secure RAM (Quarkslab / Trail of Bits)."
+remediation_summary = "Compile Secure firmware with -mcmse, lock SAU/IDAU boundaries, and validate every NSC pointer with cmse_check_address_range()."
+artifact_kind = "c_header"
+artifact_snippet = "#include <arm_cmse.h>\n#define SW_VALIDATE_NS_PTR(ptr, len) \\\n    (cmse_check_address_range((void *)(ptr), (len), CMSE_NONSECURE | CMSE_MPU_READWRITE) != NULL)"
+verify_cmd = "arm-none-eabi-objdump -d build/secure.elf | grep -q 'tt '"
+rollback_cmd = "Revert individual NSC entry wrapper changes while preserving SAU secure region partitioning."
+source_refs = ["SRC-QUARKSLAB-MCU", "SRC-PSA-ROT", "SRC-ZEPHYR-SEC"]
+
+  [[controls.regulations]]
+  id = "psa_certified"
+  clause = "PSA-RoT L3 Hardware Isolation"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "iec_62443"
+  clause = "IEC 62443-4-2 CR 3.4"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "eu_cra"
+  clause = "Annex I Part I §2(d),(f)"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-MCU-006"
+title = "Enforce MCUboot Cryptographically Signed OTA Firmware Updates"
+domain = "mcu_rtos_firmware"
+tiers = ["t0_bare_metal_mcu"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "medium"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "mcu.ota_signature_verification"
+probe_op = "eq"
+probe_expected = "ecdsa_p256_or_ed25519"
+rationale = "Ensures only vendor-signed firmware images can be installed over-the-air with automatic fallback to the known-good slot."
+attack_primitive = "Unsigned OTA firmware substitution or bricking via tampered update payloads (MCUboot / NCC Group bootloader reviews)."
+remediation_summary = "Configure MCUboot with ECDSA-P256 or Ed25519 signature verification and atomic dual-slot swap-with-revert confirmation."
+artifact_kind = "zephyr_prj_conf"
+artifact_snippet = "CONFIG_BOOTLOADER_MCUBOOT=y\nCONFIG_MCUBOOT_SIGNATURE_KEY_FILE=\"keys/prod-ecdsa-p256.pem\"\nCONFIG_BOOT_SIGNATURE_TYPE_ECDSA_P256=y\nCONFIG_BOOT_SWAP_USING_MOVE=y"
+verify_cmd = "imgtool verify -k keys/prod-ecdsa-p256-pub.pem build/zephyr/zephyr.signed.bin"
+rollback_cmd = "Bootloader automatically reverts to primary slot if new image fails to mark itself confirmed via boot_write_img_confirmed()."
+source_refs = ["SRC-MCUBOOT-SPEC", "SRC-NIST-IR-8259", "SRC-EU-CRA"]
+
+  [[controls.regulations]]
+  id = "eu_cra"
+  clause = "Annex I Part I §2(c),(e)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "en_18031"
+  clause = "EN 18031-1 §6.2.5 (SWU)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "etsi_en_303_645"
+  clause = "Provision 5.3-7"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "uk_psti"
+  clause = "Schedule 1 §3 Security Updates"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-MCU-007"
+title = "Enable Hardware Monotonic Anti-Rollback Counters"
+domain = "mcu_rtos_firmware"
+tiers = ["t0_bare_metal_mcu"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "high"
+effort = "low"
+requires_quorum = true
+anti_lockout = false
+depends_on = ["SW-MCU-001", "SW-MCU-006"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "mcu.hw_anti_rollback"
+probe_op = "eq"
+probe_expected = "enabled"
+rationale = "Blocks attackers from reflashing older, legitimately signed firmware versions containing known exploitable CVEs."
+attack_primitive = "Firmware downgrade attack replaying previously signed vulnerable MCU binaries (MCUboot / ESP-IDF security advisories)."
+remediation_summary = "Enable CONFIG_BOOTLOADER_APP_ANTI_ROLLBACK=y or MCUBOOT_HW_ROLLBACK_PROT backed by OTP/eFuse monotonic security version counters."
+artifact_kind = "esp_sdkconfig"
+artifact_snippet = "CONFIG_BOOTLOADER_APP_ANTI_ROLLBACK=y\nCONFIG_BOOTLOADER_APP_SECURE_VERSION=1\nCONFIG_BOOTLOADER_APP_SEC_VER_SIZE_EFUSE_FIELD=16"
+verify_cmd = "espefuse.py summary | grep -E 'SECURE_VERSION'"
+rollback_cmd = "Monotonic counter increments are irreversible; bump security version only after canary soak validation."
+source_refs = ["SRC-MCUBOOT-SPEC", "SRC-ESP-IDF-SEC", "SRC-EU-CRA"]
+
+  [[controls.regulations]]
+  id = "eu_cra"
+  clause = "Annex I Part I §2(e)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "en_18031"
+  clause = "EN 18031-1 §6.2.5 (SWU-2)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "psa_certified"
+  clause = "PSA-RoT L2 Anti-Rollback"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-MCU-008"
+title = "Enable Hardware Brown-Out Reset and Active Fault-Injection Monitors"
+domain = "mcu_rtos_firmware"
+tiers = ["t0_bare_metal_mcu"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "medium"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "mcu.brownout_tamper_reset"
+probe_op = "eq"
+probe_expected = "enabled"
+rationale = "Forces immediate reset or key zeroization when power-rail voltage droops or electromagnetic tamper glitches occur."
+attack_primitive = "Power-rail voltage glitching and EMFI fault injection bypassing ROM/boot checks (LimitedResults, Raelize, ChipWhisperer)."
+remediation_summary = "Enable highest stable hardware Brown-Out Detector threshold and active voltage/clock/tamper detectors in early boot."
+artifact_kind = "esp_sdkconfig"
+artifact_snippet = "CONFIG_ESP_BROWNOUT_DET=y\nCONFIG_ESP_BROWNOUT_DET_LVL_SEL_7=y\n# STM32U5: enable BOR_LEV=4 and TAMP active tamper channels"
+verify_cmd = "grep -E 'CONFIG_ESP_BROWNOUT_DET=y' sdkconfig"
+rollback_cmd = "Lower BOR level by one step if high-current Wi-Fi TX bursts trigger false resets on battery supplies."
+source_refs = ["SRC-LIMITEDRESULTS-ESP32", "SRC-RAELIZE-FI", "SRC-NEWAE-CHIPWHISPERER"]
+
+  [[controls.regulations]]
+  id = "psa_certified"
+  clause = "PSA-RoT L3 Physical Fault Protection"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "iec_62443"
+  clause = "IEC 62443-4-2 CR 3.4"
+  level = "recommended"
+
+  [[controls.regulations]]
+  id = "iso_21434"
+  clause = "Clause 10.4.2 Hardware Tamper Defense"
+  level = "recommended"
+
+[[controls]]
+id = "SW-MCU-009"
+title = "Use Glitch-Resistant Redundant Security Checks and Random Jitter"
+domain = "mcu_rtos_firmware"
+tiers = ["t0_bare_metal_mcu"]
+profile = "l3_paranoid"
+severity = "high"
+blast_radius = "none"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-MCU-010"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "mcu.fi_redundant_checks"
+probe_op = "eq"
+probe_expected = "enabled"
+rationale = "Defeats single-instruction skip faults by verifying non-trivial Hamming-distance constants twice with randomized delay."
+attack_primitive = "Single-cycle instruction skip during signature, PIN, or privilege branch comparison (Riscure / NewAE ChipWhisperer)."
+remediation_summary = "Replace boolean auth/signature checks with high-Hamming-distance hardened constants verified twice across random HW-TRNG jitter."
+artifact_kind = "c_header"
+artifact_snippet = "#define SW_FI_TRUE  0x5A3C96A5u\n#define SW_FI_FALSE 0xA5C3695Au\nstatic inline void sw_fi_assert(volatile uint32_t v) {\n    if (v != SW_FI_TRUE) { sw_fault_trap(); }\n    sw_trng_jitter();\n    if (v != SW_FI_TRUE) { sw_fault_trap(); }\n}"
+verify_cmd = "grep -rn 'SW_FI_TRUE' firmware/security/"
+rollback_cmd = "Replace hardened check macro with standard verification only for non-security diagnostic code."
+source_refs = ["SRC-RISCURE-FI", "SRC-NEWAE-CHIPWHISPERER", "SRC-RAELIZE-FI"]
+
+  [[controls.regulations]]
+  id = "psa_certified"
+  clause = "PSA-RoT L3/L4 Fault Countermeasures"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_d3fend"
+  clause = "Harden"
+  level = "recommended"
+
+[[controls]]
+id = "SW-MCU-010"
+title = "Seed All Cryptographic Operations Exclusively from Hardware TRNG"
+domain = "mcu_rtos_firmware"
+tiers = ["t0_bare_metal_mcu"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "none"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "mcu.hw_trng_health_test"
+probe_op = "eq"
+probe_expected = "enabled"
+rationale = "Prevents predictable TLS nonces, weak ECDSA ephemeral keys, and guessable session tokens at boot."
+attack_primitive = "Low-entropy PRNG seeding (e.g. timer ticks or uninitialized ADC noise) causing ECDSA private-key recovery and predictable nonces."
+remediation_summary = "Enable on-chip hardware TRNG with continuous startup health checks (NIST SP 800-90B) and wire it as sole mbedTLS/PSA entropy source."
+artifact_kind = "zephyr_prj_conf"
+artifact_snippet = "CONFIG_ENTROPY_GENERATOR=y\nCONFIG_TEST_RANDOM_GENERATOR=n\nCONFIG_MBEDTLS_ENTROPY_HARDWARE_ALT=y\n# ESP-IDF: ensure SAR ADC / RF entropy source enabled before crypto init"
+verify_cmd = "grep -E 'CONFIG_TEST_RANDOM_GENERATOR=n|CONFIG_ENTROPY_GENERATOR=y' build/zephyr/.config"
+rollback_cmd = "Never fall back to deterministic PRNG in production; verify TRNG peripheral clock enablement."
+source_refs = ["SRC-NIST-SP-800-90B", "SRC-MCUBOOT-SPEC", "SRC-ESP-IDF-SEC"]
+
+  [[controls.regulations]]
+  id = "en_18031"
+  clause = "EN 18031-1 §6.2.7 (CRY)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "eu_cra"
+  clause = "Annex I Part I §2(f)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "SC-13"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-MCU-011"
+title = "Compile MCU Firmware with Stack Canaries and Zero Auto-Var Init"
+domain = "mcu_rtos_firmware"
+tiers = ["t0_bare_metal_mcu"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "low"
+effort = "trivial"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-MCU-010"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "mcu.compiler_stack_protector"
+probe_op = "eq"
+probe_expected = "strong_with_auto_init_zero"
+rationale = "Mitigates stack buffer overflows and uninitialized stack variable disclosures in C/C++ firmware tasks."
+attack_primitive = "Deterministic stack return-address overwrite and uninitialized stack memory leaks in embedded C drivers (OpenSSF Compiler Guide)."
+remediation_summary = "Build firmware with -fstack-protector-strong, -ftrivial-auto-var-init=zero, and TRNG-seeded __stack_chk_guard at early boot."
+artifact_kind = "compiler_flags"
+artifact_snippet = "CFLAGS += -fstack-protector-strong -ftrivial-auto-var-init=zero -fno-strict-overflow -Wformat -Wformat-security\n# ESP-IDF: CONFIG_COMPILER_STACK_CHECK_MODE_STRONG=y"
+verify_cmd = "nm build/firmware.elf | grep -q '__stack_chk_fail'"
+rollback_cmd = "Exempt only verified assembly ISR trampolines with __attribute__((no_stack_protector)) if needed."
+source_refs = ["SRC-OPENSSF-COMPILER", "SRC-ESP-IDF-SEC", "SRC-ZEPHYR-SEC"]
+
+  [[controls.regulations]]
+  id = "openssf"
+  clause = "Compiler Hardening Guide §Stack Protection"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "eu_cra"
+  clause = "Annex I Part I §2(a)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_d3fend"
+  clause = "Harden"
+  level = "recommended"
+
+[[controls]]
+id = "SW-MCU-012"
+title = "Enable Flash Write Protection (WRP/PCROP) on Bootloader Sectors"
+domain = "mcu_rtos_firmware"
+tiers = ["t0_bare_metal_mcu"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "high"
+effort = "low"
+requires_quorum = true
+anti_lockout = false
+depends_on = ["SW-MCU-001"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "mcu.bootloader_flash_wrp"
+probe_op = "eq"
+probe_expected = "enabled"
+rationale = "Prevents compromised application tasks from overwriting immutable bootloader code or trust anchor keys in internal flash."
+attack_primitive = "Runtime flash controller abuse from compromised network task overwriting bootloader sectors (Obermaier & Tatschner / Quarkslab)."
+remediation_summary = "Lock bootloader flash sectors via hardware Write Protection (WRP) option bytes and disable flash write access from non-privileged tasks."
+artifact_kind = "c_header"
+artifact_snippet = "/* STM32 option bytes: WRP1A_STRT=0x00, WRP1A_END=0x07 (lock 64 KiB bootloader) */\n/* RP2350: lock OTP boot-key pages with LOCK_BL_RO */"
+verify_cmd = "STM32_Programmer_CLI -c port=SWD -ob displ | grep -E 'WRP1A_STRT|WRP1A_END'"
+rollback_cmd = "WRP clear requires mass erase or option-byte unlock before RDP2 is fused."
+source_refs = ["SRC-OBERMAIER-STM32", "SRC-QUARKSLAB-MCU", "SRC-PSA-ROT"]
+
+  [[controls.regulations]]
+  id = "eu_cra"
+  clause = "Annex I Part I §2(e)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "iec_62443"
+  clause = "IEC 62443-4-2 CR 3.4"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "psa_certified"
+  clause = "PSA-RoT L2 Immutable Bootloader"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-MCU-013"
+title = "Encrypt Persistent Device Secrets in Hardware-Backed Keystore or NVS"
+domain = "mcu_rtos_firmware"
+tiers = ["t0_bare_metal_mcu"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-MCU-002"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "mcu.nvs_secret_encryption"
+probe_op = "eq"
+probe_expected = "enabled"
+rationale = "Protects Wi-Fi PSKs, device client private keys, and API tokens stored in non-volatile parameter partitions."
+attack_primitive = "Plaintext credential harvesting from NVS/EEPROM partitions via physical dump or arbitrary flash read."
+remediation_summary = "Enable CONFIG_NVS_ENCRYPTION=y (backed by hardware HMAC/eFuse key) or PSA Protected Storage with authenticated encryption."
+artifact_kind = "esp_sdkconfig"
+artifact_snippet = "CONFIG_NVS_ENCRYPTION=y\nCONFIG_NVS_SEC_KEY_PROTECT_USING_HMAC=y\nCONFIG_NVS_SEC_HMAC_EFUSE_KEY_ID=1"
+verify_cmd = "grep -E 'CONFIG_NVS_ENCRYPTION=y' sdkconfig"
+rollback_cmd = "Migrate credentials to encrypted NVS partition before retiring plaintext NVS migration helper."
+source_refs = ["SRC-ESP-IDF-SEC", "SRC-PSA-ROT", "SRC-ETSI-EN-303-645"]
+
+  [[controls.regulations]]
+  id = "en_18031"
+  clause = "EN 18031-1 §6.2.4 (CSC)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "etsi_en_303_645"
+  clause = "Provision 5.4-1"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "eu_cra"
+  clause = "Annex I Part I §2(f)"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-MCU-014"
+title = "Enforce Hardware Watchdog Timer and Fail-Closed Boot Recovery"
+domain = "mcu_rtos_firmware"
+tiers = ["t0_bare_metal_mcu"]
+profile = "l1_baseline"
+severity = "medium"
+blast_radius = "low"
+effort = "trivial"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "mcu.hw_watchdog"
+probe_op = "eq"
+probe_expected = "enabled_panic_reset"
+rationale = "Guarantees automatic recovery from denial-of-service hangs, livelocks, or fault-induced execution stalls."
+attack_primitive = "Resource exhaustion or fault-induced task deadlock leaving safety or security controls unresponsive."
+remediation_summary = "Enable independent hardware watchdog timer with panic-reset action and task-level health check feeding."
+artifact_kind = "esp_sdkconfig"
+artifact_snippet = "CONFIG_ESP_INT_WDT=y\nCONFIG_ESP_TASK_WDT_EN=y\nCONFIG_ESP_TASK_WDT_PANIC=y\nCONFIG_ESP_TASK_WDT_TIMEOUT_S=5"
+verify_cmd = "grep -E 'CONFIG_ESP_TASK_WDT_(EN|PANIC)=y' sdkconfig"
+rollback_cmd = "Increase CONFIG_ESP_TASK_WDT_TIMEOUT_S if slow flash erase operations trigger spurious resets."
+source_refs = ["SRC-ESP-IDF-SEC", "SRC-ZEPHYR-SEC", "SRC-IEC-62443"]
+
+  [[controls.regulations]]
+  id = "eu_cra"
+  clause = "Annex I Part I §2(h)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "iec_62443"
+  clause = "IEC 62443-4-2 CR 7.1"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_csf_2"
+  clause = "PR.IR-04"
+  level = "recommended"
+
+[[controls]]
+id = "SW-MCU-015"
+title = "Zeroize Sensitive SRAM and Cryptographic Key Buffers on Tamper or Reset"
+domain = "mcu_rtos_firmware"
+tiers = ["t0_bare_metal_mcu"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "none"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-MCU-008"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "mcu.key_zeroization"
+probe_op = "eq"
+probe_expected = "enabled"
+rationale = "Prevents residual key material in SRAM or backup registers from surviving warm resets, faults, or physical tamper triggers."
+attack_primitive = "Warm-reset SRAM remanence and unzeroized stack/heap key extraction after session teardown."
+remediation_summary = "Call mbedtls_platform_zeroize() or explicit_bzero() on all secret buffers and enable hardware backup-SRAM erase on tamper."
+artifact_kind = "c_header"
+artifact_snippet = "#include <mbedtls/platform_util.h>\n#define SW_ZEROIZE_SECRET(buf, len) mbedtls_platform_zeroize((buf), (len))"
+verify_cmd = "grep -rn 'mbedtls_platform_zeroize' firmware/"
+rollback_cmd = "Non-destructive; zeroization calls have no operational rollback need."
+source_refs = ["SRC-PSA-ROT", "SRC-HALDERMAN-COLDBOOT", "SRC-ESP-IDF-SEC"]
+
+  [[controls.regulations]]
+  id = "en_18031"
+  clause = "EN 18031-1 §6.2.4 (CSC-3)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "psa_certified"
+  clause = "PSA-RoT L3 Key Zeroization"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "SC-12"
+  level = "recommended"

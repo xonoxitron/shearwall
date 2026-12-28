@@ -1,0 +1,851 @@
+domain = "kubernetes_control_plane"
+
+[[controls]]
+id = "SW-K8S-001"
+title = "Patch and Network-Isolate Ingress Admission Webhooks Against IngressNightmare"
+domain = "kubernetes_control_plane"
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["kubernetes"]
+workloads_excluded = []
+probe_key = "k8s.ingress_webhook_isolated"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Restricting Ingress validating webhook port 8443 exclusively to kube-apiserver and disabling snippet annotations prevents unauthenticated pod-to-controller cluster takeover."
+attack_primitive = "Unauthenticated Ingress admission config injection leading to controller RCE and cluster-wide Secret theft (IngressNightmare CVE-2025-1974)."
+remediation_summary = "Upgrade Ingress-NGINX >= 1.12.1 or migrate to Gateway API, set allow-snippet-annotations=false, and apply NetworkPolicy limiting port 8443 to control-plane peers."
+artifact_kind = "cilium_policy"
+artifact_snippet = """apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: isolate-ingress-admission-webhook
+  namespace: ingress-nginx
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/component: controller
+  ingress:
+    - fromEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "8443"
+              protocol: TCP"""
+verify_cmd = "kubectl -n ingress-nginx get cm ingress-nginx-controller -o jsonpath='{.data.allow-snippet-annotations}'"
+rollback_cmd = "Verify kube-apiserver CIDR matches control-plane entities before modifying webhook NetworkPolicy."
+source_refs = ["SRC-WIZ-INGRESSNIGHTMARE", "SRC-NSA-CISA-K8S", "SRC-CIS-DOCKER-K8S"]
+
+  [[controls.regulations]]
+  id = "cisa_kev"
+  clause = "Ingress Controller Critical Patching & Isolation"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nis2"
+  clause = "Art. 21(2)(a)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "pci_dss_4"
+  clause = "1.3.1"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_attack"
+  clause = "Initial Access"
+  level = "recommended"
+
+  [[controls.regulations]]
+  id = "mitre_d3fend"
+  clause = "Isolate"
+  level = "recommended"
+
+[[controls]]
+id = "SW-K8S-002"
+title = "Disable API Server Anonymous Authentication, Profiling, and Legacy TLS"
+domain = "kubernetes_control_plane"
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "medium"
+effort = "low"
+requires_quorum = false
+anti_lockout = true
+depends_on = []
+workloads_required = ["kubernetes_control_plane"]
+workloads_excluded = []
+probe_key = "k8s.apiserver_anonymous_auth"
+probe_op = "eq"
+probe_expected = "false"
+rationale = "Disabling anonymous auth and Go pprof endpoints while enforcing TLS 1.3 eliminates unauthenticated API discovery and memory disclosure."
+attack_primitive = "Unauthenticated control-plane API reconnaissance, RBAC bypass, or proxy upgrade abuse."
+remediation_summary = "Set --anonymous-auth=false, --profiling=false, and --tls-min-version=VersionTLS13 on kube-apiserver."
+artifact_kind = "k8s_manifest"
+artifact_snippet = """# kube-apiserver static pod flags (/etc/kubernetes/manifests/kube-apiserver.yaml):
+- --anonymous-auth=false
+- --profiling=false
+- --tls-min-version=VersionTLS13
+- --authorization-mode=Node,RBAC"""
+verify_cmd = "ps -ef | grep kube-apiserver | grep -E -- '--anonymous-auth=false.*--profiling=false'"
+rollback_cmd = "Ensure load-balancer health probes use authenticated /livez endpoints or dedicated client certificates before rollout."
+source_refs = ["SRC-TOB-K8S-2019", "SRC-NCC-K8S-2022", "SRC-NSA-CISA-K8S", "SRC-CIS-DOCKER-K8S"]
+
+  [[controls.regulations]]
+  id = "cis_benchmarks"
+  clause = "CIS K8s 1.2.1 / 1.2.21"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "disa_stig"
+  clause = "CNTR-K8-000150"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "fedramp"
+  clause = "IA-2"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "soc2"
+  clause = "CC6.1"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-K8S-003"
+title = "Harden Kubelet Port 10250 Auth and Disable Unauthenticated Read-Only Port 10255"
+domain = "kubernetes_control_plane"
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "medium"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["kubernetes"]
+workloads_excluded = []
+probe_key = "k8s.kubelet_anonymous_auth"
+probe_op = "eq"
+probe_expected = "false"
+rationale = "Requiring client certificates and Webhook authorization on Kubelet 10250 while disabling port 10255 stops unauthenticated remote pod execution."
+attack_primitive = "Unauthenticated Kubelet API command execution across all node pods via exposed port 10250/10255."
+remediation_summary = "Configure Kubelet with anonymous.enabled=false, authorization.mode=Webhook, readOnlyPort=0, seccompDefault=true, and firewall 10250/TCP to control-plane CIDRs."
+artifact_kind = "k8s_manifest"
+artifact_snippet = """apiVersion: kubelet.config.k8s.io/v1beta1
+kind: KubeletConfiguration
+authentication:
+  anonymous:
+    enabled: false
+  webhook:
+    enabled: true
+  x509:
+    clientCAFile: /etc/kubernetes/pki/ca.crt
+authorization:
+  mode: Webhook
+readOnlyPort: 0
+protectKernelDefaults: true
+seccompDefault: true
+tlsMinVersion: VersionTLS13"""
+verify_cmd = "curl -sk -o /dev/null -w '%{http_code}' https://127.0.0.1:10250/runningpods/"
+rollback_cmd = "Restore prior /var/lib/kubelet/config.yaml backup and restart kubelet if control-plane clientCAFile path differs."
+source_refs = ["SRC-TOB-K8S-2019", "SRC-NCC-K8S-2022", "SRC-K8S-CVE-2024-10220", "SRC-CIS-DOCKER-K8S"]
+
+  [[controls.regulations]]
+  id = "cis_benchmarks"
+  clause = "CIS K8s 4.2.1-4.2.4"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "disa_stig"
+  clause = "CNTR-K8-000330"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "AC-3"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_attack"
+  clause = "Execution"
+  level = "recommended"
+
+[[controls]]
+id = "SW-K8S-004"
+title = "Enable etcd KMS v2 Envelope Encryption at Rest for Kubernetes Secrets"
+domain = "kubernetes_control_plane"
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "critical"
+blast_radius = "medium"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-K8S-005"]
+workloads_required = ["kubernetes_control_plane"]
+workloads_excluded = []
+probe_key = "k8s.etcd_kms_v2_enabled"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "KMS v2 envelope encryption wraps per-Secret DEKs via an external HSM/KMS over a local UDS, protecting etcd snapshots and backups from plaintext credential exposure."
+attack_primitive = "Full cluster credential harvest from plaintext base64 Secrets in stolen etcd snapshots or disk dumps."
+remediation_summary = "Configure kube-apiserver --encryption-provider-config using apiserver.config.k8s.io/v1 kms apiVersion v2 and re-encrypt existing Secrets."
+artifact_kind = "k8s_manifest"
+artifact_snippet = """apiVersion: apiserver.config.k8s.io/v1
+kind: EncryptionConfiguration
+resources:
+  - resources: ["secrets", "configmaps"]
+    providers:
+      - kms:
+          apiVersion: v2
+          name: hsm-kms-provider
+          endpoint: unix:///var/run/kmsplugin/socket.sock
+          timeout: 3s
+      - identity: {}"""
+verify_cmd = "etcdctl get /registry/secrets/default/probe-check --print-value-only | head -c 16 | grep -q 'k8s:enc:kms:v2:'"
+rollback_cmd = "Keep identity provider last during migration; never remove active KMS key until secrets are re-encrypted."
+source_refs = ["SRC-NSA-CISA-K8S", "SRC-K8S-PSS", "SRC-CIS-DOCKER-K8S"]
+
+  [[controls.regulations]]
+  id = "pci_dss_4"
+  clause = "3.5.1"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "hipaa"
+  clause = "164.312(a)(2)(iv)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "gdpr"
+  clause = "Art. 32(1)(a)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "fedramp"
+  clause = "SC-28"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_attack"
+  clause = "Credential Access"
+  level = "recommended"
+
+[[controls]]
+id = "SW-K8S-005"
+title = "Enforce Mutual TLS and Private Binding on etcd Client and Peer Endpoints"
+domain = "kubernetes_control_plane"
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "medium"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["kubernetes_control_plane"]
+workloads_excluded = []
+probe_key = "k8s.etcd_mtls_enforced"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Client and peer certificate authentication with dedicated CA isolation prevents unauthorized reads or state tampering against the cluster backing store."
+attack_primitive = "Direct cluster takeover via unauthenticated etcd client access on port 2379/TCP."
+remediation_summary = "Set --client-cert-auth=true, --peer-client-cert-auth=true, --auto-tls=false, and bind etcd strictly to private control-plane interfaces."
+artifact_kind = "k8s_manifest"
+artifact_snippet = """# etcd static pod flags:
+- --client-cert-auth=true
+- --peer-client-cert-auth=true
+- --auto-tls=false
+- --peer-auto-tls=false
+- --trusted-ca-file=/etc/kubernetes/pki/etcd/ca.crt
+- --peer-trusted-ca-file=/etc/kubernetes/pki/etcd/ca.crt"""
+verify_cmd = "ps -ef | grep etcd | grep -E -- '--client-cert-auth=true.*--peer-client-cert-auth=true'"
+rollback_cmd = "Verify kube-apiserver --etcd-certfile and --etcd-keyfile match etcd CA before restarting etcd members one at a time."
+source_refs = ["SRC-NSA-CISA-K8S", "SRC-CIS-DOCKER-K8S", "SRC-TOB-K8S-2019"]
+
+  [[controls.regulations]]
+  id = "cis_benchmarks"
+  clause = "CIS K8s 2.2 / 2.5"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "disa_stig"
+  clause = "CNTR-K8-000310"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_207"
+  clause = "Sec. 2.1 Mutual Authentication"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-K8S-006"
+title = "Enable Kubernetes API Server Audit Policy Streaming to WORM SIEM"
+domain = "kubernetes_control_plane"
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "none"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["kubernetes_control_plane"]
+workloads_excluded = []
+probe_key = "k8s.audit_policy_enabled"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Structured API audit logs capture RBAC mutations, webhook changes, pods/exec, and nodes/proxy without logging raw Secret payloads."
+attack_primitive = "Covert RBAC persistence, secret enumeration, and unauthorized pod execution without forensic visibility."
+remediation_summary = "Configure kube-apiserver --audit-policy-file logging Metadata for secrets and RequestResponse for RBAC, webhooks, and exec/proxy subresources."
+artifact_kind = "k8s_manifest"
+artifact_snippet = """apiVersion: audit.k8s.io/v1
+kind: Policy
+rules:
+  - level: Metadata
+    resources:
+      - group: ""
+        resources: ["secrets", "configmaps"]
+  - level: RequestResponse
+    resources:
+      - group: "rbac.authorization.k8s.io"
+        resources: ["clusterroles", "clusterrolebindings", "roles", "rolebindings"]
+      - group: "admissionregistration.k8s.io"
+        resources: ["mutatingwebhookconfigurations", "validatingwebhookconfigurations"]
+      - group: ""
+        resources: ["pods/exec", "pods/attach", "nodes/proxy"]"""
+verify_cmd = "ps -ef | grep kube-apiserver | grep -q -- '--audit-policy-file='"
+rollback_cmd = "Ensure log rotation flags (--audit-log-maxage=30 --audit-log-maxsize=100) are set to avoid control-plane disk exhaustion."
+source_refs = ["SRC-NSA-CISA-K8S", "SRC-CIS-DOCKER-K8S", "SRC-NIST-SP-800-53"]
+
+  [[controls.regulations]]
+  id = "dora"
+  clause = "Art. 10"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "soc2"
+  clause = "CC7.2"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "AU-2"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_d3fend"
+  clause = "Detect"
+  level = "recommended"
+
+[[controls]]
+id = "SW-K8S-007"
+title = "Eliminate High-Risk RBAC Privilege-Escalation Permissions and Wildcards"
+domain = "kubernetes_control_plane"
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "low"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-K8S-006"]
+workloads_required = ["kubernetes"]
+workloads_excluded = []
+probe_key = "k8s.rbac_escalation_paths"
+probe_op = "eq"
+probe_expected = "0"
+rationale = "Removing pods/exec, nodes/proxy, escalate, bind, impersonate, webhook write, and wildcard permissions from non-admin roles closes direct cluster-admin escalation paths."
+attack_primitive = "RBAC privilege escalation to cluster-admin via nodes/proxy Kubelet bypass, impersonation, bind/escalate verbs, or webhook injection."
+remediation_summary = "Audit all ClusterRoles and Roles to ban wildcard verbs/resources and restrict sensitive RBAC primitives to break-glass audited admin groups."
+artifact_kind = "k8s_manifest"
+artifact_snippet = """apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: workload-readonly-example
+  namespace: app-prod
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames: ["app-config"]
+    verbs: ["get"]"""
+verify_cmd = "kubectl get clusterroles -o json | jq '[.items[] | select((.metadata.name|startswith(\"system:\")|not) and (.rules[]? | ((.verbs|index(\"*\") or index(\"bind\") or index(\"escalate\") or index(\"impersonate\")) or (.resources|index(\"nodes/proxy\") or index(\"mutatingwebhookconfigurations\")))))] | length'"
+rollback_cmd = "Grant narrowly scoped namespace-bound Role rules for legitimate controllers rather than restoring ClusterRole wildcards."
+source_refs = ["SRC-HACKINGTHECLOUD", "SRC-WIZ-INGRESSNIGHTMARE", "SRC-NSA-CISA-K8S"]
+
+  [[controls.regulations]]
+  id = "cis_benchmarks"
+  clause = "CIS K8s 5.1.1-5.1.8"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "iso27001"
+  clause = "A.5.15"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "cmmc_2"
+  clause = "AC.L2-3.1.5"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_attack"
+  clause = "Privilege Escalation"
+  level = "recommended"
+
+[[controls]]
+id = "SW-K8S-008"
+title = "Enable NodeRestriction Admission and Disable Default ServiceAccount Token Automount"
+domain = "kubernetes_control_plane"
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["kubernetes"]
+workloads_excluded = []
+probe_key = "k8s.default_sa_automount_disabled"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "NodeRestriction prevents a compromised worker Kubelet from altering other nodes, while disabling default SA token mounting removes ambient API credentials from pods."
+attack_primitive = "Lateral cluster compromise via stolen pod ServiceAccount JWTs or rogue node credential modification."
+remediation_summary = "Enable NodeRestriction in kube-apiserver, set automountServiceAccountToken: false on default ServiceAccounts, and use time-bound projected tokens with explicit audience."
+artifact_kind = "k8s_manifest"
+artifact_snippet = """apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: default
+  namespace: app-prod
+automountServiceAccountToken: false"""
+verify_cmd = "kubectl get sa default -A -o jsonpath='{range .items[*]}{.metadata.namespace}:{.automountServiceAccountToken}{\"\\n\"}{end}'"
+rollback_cmd = "Create dedicated least-privilege ServiceAccounts with short-lived projected tokens for pods requiring API calls."
+source_refs = ["SRC-TOB-K8S-2019", "SRC-NSA-CISA-K8S", "SRC-CIS-DOCKER-K8S"]
+
+  [[controls.regulations]]
+  id = "cis_benchmarks"
+  clause = "CIS K8s 1.2.15 / 5.1.6"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_207"
+  clause = "Sec. 2.1 Least-Privilege Session Tokens"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_attack"
+  clause = "Credential Access"
+  level = "recommended"
+
+[[controls]]
+id = "SW-K8S-009"
+title = "Enforce Kubernetes Pod Security Standards Restricted Profile Across Tenant Namespaces"
+domain = "kubernetes_control_plane"
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "medium"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-OCI-004", "SW-OCI-005", "SW-OCI-007", "SW-OCI-008"]
+workloads_required = ["kubernetes"]
+workloads_excluded = []
+probe_key = "k8s.pss_restricted_enforced"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Built-in Pod Security Admission enforces non-root, capability drop, RuntimeDefault seccomp, and disallowed host namespaces directly in the API server."
+attack_primitive = "Deployment of insecure pods bypassing external admission webhooks."
+remediation_summary = "Label all non-system namespaces with pod-security.kubernetes.io/enforce=restricted, audit=restricted, and warn=restricted."
+artifact_kind = "k8s_manifest"
+artifact_snippet = """apiVersion: v1
+kind: Namespace
+metadata:
+  name: app-prod
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted"""
+verify_cmd = "kubectl get ns -l '!kubernetes.io/metadata.name=kube-system' -o jsonpath='{range .items[*]}{.metadata.name}: {.metadata.labels.pod-security\\.kubernetes\\.io/enforce}{\"\\n\"}{end}'"
+rollback_cmd = "Keep warn and audit at restricted while remediating non-compliant pod manifests before enforcing."
+source_refs = ["SRC-K8S-PSS", "SRC-NSA-CISA-K8S", "SRC-BISHOPFOX-BADPODS"]
+
+  [[controls.regulations]]
+  id = "nsa_cisa"
+  clause = "K8s Hardening Guide v1.2 Pod Security Admission"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "disa_stig"
+  clause = "CNTR-K8-001160"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_190"
+  clause = "Sec. 4.3 Pod Security"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-K8S-010"
+title = "Enforce Default-Deny Ingress and Egress Cilium eBPF L3/L4/L7 NetworkPolicies"
+domain = "kubernetes_control_plane"
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "medium"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["kubernetes"]
+workloads_excluded = []
+probe_key = "k8s.default_deny_netpol"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Default-deny identity-aware Cilium eBPF policies eliminate flat east-west pod reachability and restrict outbound DNS/FQDN and L7 HTTP/gRPC endpoints."
+attack_primitive = "East-west lateral movement and unrestricted data exfiltration across flat cluster pod networks."
+remediation_summary = "Deploy Cilium in kubeProxyReplacement=true mode and apply default-deny ingress/egress CiliumNetworkPolicy rules with explicit allowlists per namespace."
+artifact_kind = "cilium_policy"
+artifact_snippet = """apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: default-deny-ingress-egress
+  namespace: app-prod
+spec:
+  endpointSelector: {}
+  ingress:
+    - {}
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+          rules:
+            dns:
+              - matchPattern: "*.internal.example" """
+verify_cmd = "kubectl get cnp,networkpolicy -A"
+rollback_cmd = "Enable Cilium policy audit mode (policyAuditMode=true) to observe legitimate flows before switching back to enforce."
+source_refs = ["SRC-CILIUM-TETRAGON", "SRC-NSA-CISA-K8S", "SRC-NIST-800-207"]
+
+  [[controls.conflicts]]
+  when_workload = "cilium_ebpf"
+  action = "adapt"
+  adapted_value = "cilium_cnp_l7_with_dns_visibility"
+  rationale = "Standard Kubernetes NetworkPolicy lacks DNS-FQDN and L7 HTTP/gRPC enforcement; emit native CiliumNetworkPolicy when Cilium eBPF CNI is active."
+  compensating_controls = ["SW-K8S-011", "SW-K8S-013"]
+
+  [[controls.regulations]]
+  id = "pci_dss_4"
+  clause = "1.2.1"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_207"
+  clause = "Sec. 3.1 Micro-Segmentation"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nis2"
+  clause = "Art. 21(2)(a)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_attack"
+  clause = "Lateral Movement"
+  level = "recommended"
+
+  [[controls.regulations]]
+  id = "mitre_d3fend"
+  clause = "Isolate"
+  level = "recommended"
+
+[[controls]]
+id = "SW-K8S-011"
+title = "Enforce In-Kernel Tetragon BPF-LSM TracingPolicy with Synchronous Sigkill"
+domain = "kubernetes_control_plane"
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l3_paranoid"
+severity = "high"
+blast_radius = "medium"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-K8S-010"]
+workloads_required = ["kubernetes"]
+workloads_excluded = []
+probe_key = "k8s.tetragon_enforcing"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "BPF-LSM TracingPolicies terminate unauthorized credential reads or memfd execution synchronously inside the kernel before TOCTOU race windows close."
+attack_primitive = "Runtime container breakout, ServiceAccount token theft, or fileless memfd execution evading async user-space EDR."
+remediation_summary = "Boot kernels with bpf in /sys/kernel/security/lsm and deploy Tetragon TracingPolicy CRDs enforcing Sigkill on unauthorized secret reads and /tmp or memfd exec."
+artifact_kind = "cilium_policy"
+artifact_snippet = """apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: block-sa-token-and-shadow-reads
+spec:
+  kprobes:
+    - call: "security_file_open"
+      syscall: false
+      args:
+        - index: 0
+          type: "file"
+      selectors:
+        - matchArgs:
+            - index: 0
+              operator: "Prefix"
+              values: ["/etc/shadow", "/var/run/secrets/kubernetes.io/serviceaccount"]
+          matchActions:
+            - action: Sigkill"""
+verify_cmd = "grep -q bpf /sys/kernel/security/lsm && kubectl get tracingpolicies"
+rollback_cmd = "Replace action: Sigkill with Post audit event while tuning allowlisted system binary paths."
+source_refs = ["SRC-CILIUM-TETRAGON", "SRC-BULKHEAD-ARCH", "SRC-NSA-CISA-K8S"]
+
+  [[controls.conflicts]]
+  when_workload = "bulkhead_ebpf_agent"
+  action = "adapt"
+  adapted_value = "delegate_lsm_enforcement_to_bulkhead_bpfence"
+  rationale = "Running duplicate blocking BPF-LSM hooks alongside BULKHEAD BPFence can double-signal processes; coordinate hook ownership or delegate to BULKHEAD."
+  compensating_controls = ["SW-AIH-017", "SW-K8S-012"]
+
+  [[controls.regulations]]
+  id = "nist_csf_2"
+  clause = "DE.CM-09"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "dora"
+  clause = "Art. 10(1)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_d3fend"
+  clause = "Evict"
+  level = "recommended"
+
+[[controls]]
+id = "SW-K8S-012"
+title = "Deploy Modern CO-RE eBPF Runtime Threat Detection Across Worker Nodes"
+domain = "kubernetes_control_plane"
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "medium"
+blast_radius = "none"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["kubernetes"]
+workloads_excluded = []
+probe_key = "k8s.ebpf_runtime_detection"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "CO-RE eBPF runtime monitors (Falco or BULKHEAD) detect unexpected shell spawns, binary modifications, and namespace escapes without kernel module risk."
+attack_primitive = "Stealth post-compromise execution inside containers going undetected by control-plane logs alone."
+remediation_summary = "Deploy Falco with --modern-ebpf or BULKHEAD CO-RE flight recorder as a read-only privileged DaemonSet forwarding alerts to SIEM."
+artifact_kind = "k8s_manifest"
+artifact_snippet = """# Falco Helm values snippet:
+driver:
+  kind: modern_ebpf
+falco:
+  json_output: true
+  priority: warning"""
+verify_cmd = "kubectl -n falco get ds falco -o jsonpath='{.status.numberReady}'"
+rollback_cmd = "Disable failing custom rules individually rather than removing the runtime eBPF DaemonSet."
+source_refs = ["SRC-FALCO-EBPF", "SRC-BULKHEAD-ARCH", "SRC-NIST-800-190"]
+
+  [[controls.regulations]]
+  id = "soc2"
+  clause = "CC7.2"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "SI-4"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_d3fend"
+  clause = "Detect"
+  level = "recommended"
+
+[[controls]]
+id = "SW-K8S-013"
+title = "Enforce SPIFFE/SPIRE Short-Lived X.509-SVID Workload Identity and Mutual Auth"
+domain = "kubernetes_control_plane"
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "medium"
+effort = "high"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-K8S-010"]
+workloads_required = ["kubernetes"]
+workloads_excluded = []
+probe_key = "k8s.spiffe_spire_mtls"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Attested, in-memory rotated X.509-SVIDs with TTL <= 1h eliminate static bearer tokens and IP-spoofing trust assumptions."
+attack_primitive = "Service impersonation and east-west traffic interception via stolen static API tokens or spoofed pod IPs."
+remediation_summary = "Deploy SPIRE Server and Node Agents with K8s PSAT/TPM2 attestation and require Cilium Mutual Authentication on service-to-service policies."
+artifact_kind = "cilium_policy"
+artifact_snippet = """apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: require-spire-mutual-auth
+  namespace: app-prod
+spec:
+  endpointSelector:
+    matchLabels:
+      app: payment-api
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app: api-gateway
+      authentication:
+        mode: "required" """
+verify_cmd = "kubectl -n spire exec ds/spire-agent -- spire-agent healthcheck"
+rollback_cmd = "Temporarily transition authentication.mode during SPIRE trust-bundle rotation rather than disabling TLS."
+source_refs = ["SRC-SPIFFE-SPIRE", "SRC-CILIUM-TETRAGON", "SRC-NIST-800-207"]
+
+  [[controls.regulations]]
+  id = "nist_800_207"
+  clause = "Sec. 2.1 Cryptographic Workload Identity"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "dora"
+  clause = "Art. 9(2)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "fedramp"
+  clause = "SC-8(1)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_d3fend"
+  clause = "Harden"
+  level = "recommended"
+
+[[controls]]
+id = "SW-K8S-014"
+title = "Restrict Control-Plane API Endpoint Exposure and Block Deprecated gitRepo Volumes"
+domain = "kubernetes_control_plane"
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = true
+depends_on = ["SW-K8S-002"]
+workloads_required = ["kubernetes_control_plane"]
+workloads_excluded = []
+probe_key = "k8s.apiserver_private_endpoint"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Keeping the Kubernetes API endpoint off the public internet and blocking deprecated gitRepo volumes prevents external control-plane attacks and node command injection."
+attack_primitive = "Internet-exposed API server exploitation and Kubelet host command execution via gitRepo volumes (CVE-2024-10220)."
+remediation_summary = "Bind kube-apiserver to private management CIDRs behind VPN/bastion, upgrade K8s >= 1.31, and block gitRepo volumes via admission policy."
+artifact_kind = "terraform"
+artifact_snippet = """resource "aws_eks_cluster" "hardened" {
+  name     = "prod-cluster"
+  role_arn = aws_iam_role.cluster.arn
+  vpc_config {
+    endpoint_private_access = true
+    endpoint_public_access  = false
+    subnet_ids              = var.private_subnet_ids
+  }
+}"""
+verify_cmd = "kubectl get pods -A -o json | jq '[.items[].spec.volumes[]? | select(.gitRepo != null)] | length'"
+rollback_cmd = "If temporary public API access is required during break-glass recovery, restrict public_access_cidrs to a single bastion /32."
+source_refs = ["SRC-K8S-CVE-2024-10220", "SRC-NSA-CISA-K8S", "SRC-CIS-DOCKER-K8S"]
+
+  [[controls.regulations]]
+  id = "cis_benchmarks"
+  clause = "CIS EKS/K8s Private API Endpoint"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "SC-7"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "iso27001"
+  clause = "A.8.20"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-K8S-015"
+title = "Reconcile Host IP Forwarding and eBPF Sysctls Safely for Kubernetes and Cilium Nodes"
+domain = "kubernetes_control_plane"
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "high"
+effort = "low"
+requires_quorum = false
+anti_lockout = true
+depends_on = ["SW-K8S-010"]
+workloads_required = ["kubernetes"]
+workloads_excluded = []
+probe_key = "sysctl.kernel.unprivileged_bpf_disabled"
+probe_op = "in_set"
+probe_expected = "1,2"
+rationale = "Blindly setting ip_forward=0 breaks pod routing; Kubernetes nodes must retain ip_forward=1 with strict nftables/Cilium policies while locking unprivileged BPF."
+attack_primitive = "Unprivileged eBPF verifier kernel compromise or unintended packet forwarding across multi-homed cluster nodes."
+remediation_summary = "Set kernel.unprivileged_bpf_disabled=1 and net.core.bpf_jit_harden=2 while keeping net.ipv4.ip_forward=1 strictly guarded by Cilium and host nftables."
+artifact_kind = "sysctl"
+artifact_snippet = """# /etc/sysctl.d/99-shearwall-k8s-cilium.conf
+kernel.unprivileged_bpf_disabled = 1
+net.core.bpf_jit_harden = 2
+net.ipv4.ip_forward = 1
+net.ipv4.conf.all.rp_filter = 2"""
+verify_cmd = "sysctl kernel.unprivileged_bpf_disabled net.core.bpf_jit_harden net.ipv4.ip_forward"
+rollback_cmd = "Reload prior /etc/sysctl.d/ settings; never set ip_forward=0 on live Kubernetes or Cilium nodes."
+source_refs = ["SRC-CILIUM-TETRAGON", "SRC-PAUL-EBPF", "SRC-KSPP-SETTINGS"]
+
+  [[controls.conflicts]]
+  when_workload = "cilium_ebpf"
+  action = "adapt"
+  adapted_value = "ip_forward=1_rp_filter=2_unpriv_bpf_disabled=1_cap_bpf_scoped"
+  rationale = "Cilium eBPF datapath requires ip_forward=1, loose rp_filter=2 for DSR/asymmetric routing, and scoped CAP_BPF for its privileged DaemonSet."
+  compensating_controls = ["SW-K8S-010", "SW-K8S-011"]
+
+  [[controls.conflicts]]
+  when_workload = "kubernetes"
+  action = "adapt"
+  adapted_value = "preserve_ip_forward_1_with_cni_default_deny"
+  rationale = "Kubernetes pod CIDR forwarding requires net.ipv4.ip_forward=1; compensate with default-deny NetworkPolicies."
+  compensating_controls = ["SW-K8S-010"]
+
+  [[controls.regulations]]
+  id = "kspp"
+  clause = "KSPP eBPF Hardening"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "SC-7"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "cis_benchmarks"
+  clause = "CIS Linux/K8s Kernel Network Tuning"
+  level = "mandatory"

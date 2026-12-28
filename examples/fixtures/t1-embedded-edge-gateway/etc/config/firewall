@@ -1,0 +1,6 @@
+# OpenWrt UCI firewall policy
+config defaults
+	option input 'REJECT'
+	option output 'ACCEPT'
+	option forward 'REJECT'
+	option synflood_protect '1'

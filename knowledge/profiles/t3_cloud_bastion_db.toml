@@ -1,0 +1,60 @@
+id = "t3_cloud_bastion_db"
+title = "Tier 3: Multi-Cloud Bastion, Reverse Proxy, PostgreSQL & Redis Tier"
+tier = "t3_container_k8s_cloud"
+profile = "l2_hardened"
+description = "Cloud-hosted data and ingress tier running NGINX/Envoy reverse proxies, PostgreSQL, Redis, and AWS/GCP/Azure IAM and private VPC controls."
+os = "linux"
+arch = "x86_64"
+workloads = [
+  "ssh_server",
+  "nginx",
+  "envoy_proxy",
+  "postgre_sql",
+  "redis",
+  "caisson_lang_sec",
+  "cloud_aws",
+  "cloud_gcp",
+  "cloud_azure",
+]
+regulations = [
+  "cis_benchmarks",
+  "csa_ccm_4",
+  "pci_dss_4",
+  "hipaa",
+  "gdpr",
+  "sox_itgc",
+  "soc2",
+  "iso27001",
+  "nist_800_53",
+  "dora",
+  "owasp_asvs",
+  "eu_cra",
+  "mas_trm",
+]
+
+[sample_facts]
+"cloud.aws_imdsv2_hop_limit_1" = "false"
+"cloud.gcp_gke_metadata_concealed" = "false"
+"cloud.azure_imds_blocked_for_pods" = "false"
+"cloud.static_iam_keys_count" = "4"
+"cloud.iam_privesc_paths" = "2"
+"cloud.org_scp_enforced" = "false"
+"cloud.entra_paas_hardened" = "false"
+"cloud.kms_cmk_enforced" = "true"
+"cloud.privatelink_enforced" = "false"
+"cloud.gcp_vpc_sc_enforced" = "false"
+"cloud.egress_proxy_enforced" = "false"
+"cloud.public_buckets_blocked" = "true"
+"cloud.immutable_audit_trail" = "true"
+"app.postgres_password_encryption" = "md5"
+"app.postgres_ssl_min_protocol" = "TLSv1.2"
+"app.postgres_rls_pgaudit" = "false"
+"app.redis_bind_loopback" = "false"
+"app.redis_acl_hardened" = "false"
+"app.redis_tls_enabled" = "false"
+"app.proxy_tls13_only" = "false"
+"app.http2_rapid_reset_mitigated" = "false"
+"app.http_smuggling_hardened" = "true"
+"app.security_headers_present" = "false"
+"app.proxy_body_limit_bounded" = "true"
+"app.caisson_guard_active" = "false"

@@ -1,0 +1,55 @@
+# cargo-deny configuration for SHEARWALL (v2 schema)
+# Enforces strict dependency licensing, advisory hygiene, and offline zero-bloat TCB rules.
+
+[graph]
+all-features = false
+no-default-features = false
+
+[advisories]
+version = 2
+yanked = "deny"
+ignore = [
+    # curve25519-dalek 4.1.3 AVX-512 issue only affects nightly builds on AVX-512 CPUs;
+    # SHEARWALL compiles strictly on stable Rust where the AVX-512 backend is disabled.
+    { id = "RUSTSEC-2026-0620", reason = "curve25519-dalek 4.1.3 AVX-512 bug only affects nightly builds; SHEARWALL builds strictly on stable Rust" },
+]
+
+[licenses]
+version = 2
+confidence-threshold = 0.8
+allow = [
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "MIT",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "Unicode-3.0",
+    "BSL-1.0",
+    "CC0-1.0",
+    "Unlicense",
+]
+exceptions = []
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+highlight = "all"
+workspace-default-features = "allow"
+external-default-features = "allow"
+deny = [
+    { name = "chrono", reason = "Forbidden across the suite; use deterministic UNIX epochs and civil-date math" },
+    { name = "serde_yaml", reason = "Unmaintained (RUSTSEC-2024-0320); emit canonical YAML natively" },
+    { name = "openssl-sys", reason = "Forbidden C OpenSSL dependency; SHEARWALL is 100% pure Rust" },
+    { name = "reqwest", reason = "SHEARWALL is strictly offline with zero HTTP client attack surface" },
+    { name = "hyper", reason = "SHEARWALL is strictly offline with zero HTTP runtime attack surface" },
+    { name = "tokio", reason = "SHEARWALL uses synchronous deterministic execution with zero async runtime bloat" },
+]
+skip = []
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

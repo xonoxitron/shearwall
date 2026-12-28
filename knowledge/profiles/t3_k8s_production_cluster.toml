@@ -1,0 +1,62 @@
+id = "t3_k8s_production_cluster"
+title = "Tier 3: Production Kubernetes + Cilium eBPF + Containerd Cluster"
+tier = "t3_container_k8s_cloud"
+profile = "l2_hardened"
+description = "Production multi-tenant Kubernetes cluster running containerd, Cilium eBPF CNI, Tetragon, SPIRE, and AWS EKS cloud controls with realistic pre-hardening gaps."
+os = "linux"
+arch = "x86_64"
+workloads = [
+  "containerd",
+  "kubernetes",
+  "kubernetes_control_plane",
+  "cilium_ebpf",
+  "spiffe_spire",
+  "cloud_aws",
+]
+regulations = [
+  "cis_benchmarks",
+  "nsa_cisa",
+  "nist_800_190",
+  "nist_800_207",
+  "nist_800_53",
+  "nis2",
+  "dora",
+  "pci_dss_4",
+  "soc2",
+  "iso27001",
+  "fedramp",
+  "disa_stig",
+  "slsa",
+]
+
+[sample_facts]
+"oci.runc_version" = "1.1.11"
+"oci.cgroup_version" = "cgroup2fs"
+"oci.userns_enabled" = "false"
+"oci.run_as_non_root" = "true"
+"oci.cap_drop_all" = "false"
+"oci.readonly_rootfs" = "false"
+"oci.bad_pods_blocked" = "false"
+"oci.seccomp_profile" = "Unconfined"
+"oci.mac_enforcing" = "true"
+"oci.minimal_base_image" = "false"
+"oci.image_signature_enforced" = "false"
+"oci.digest_pinning_enforced" = "false"
+"k8s.ingress_webhook_isolated" = "false"
+"k8s.apiserver_anonymous_auth" = "false"
+"k8s.kubelet_anonymous_auth" = "true"
+"k8s.etcd_kms_v2_enabled" = "false"
+"k8s.etcd_mtls_enforced" = "true"
+"k8s.audit_policy_enabled" = "false"
+"k8s.rbac_escalation_paths" = "3"
+"k8s.default_sa_automount_disabled" = "false"
+"k8s.pss_restricted_enforced" = "false"
+"k8s.default_deny_netpol" = "false"
+"k8s.ebpf_runtime_detection" = "true"
+"k8s.spiffe_spire_mtls" = "false"
+"k8s.apiserver_private_endpoint" = "true"
+"sysctl.kernel.unprivileged_bpf_disabled" = "0"
+"cloud.aws_imdsv2_hop_limit_1" = "false"
+"cloud.static_iam_keys_count" = "2"
+"cloud.iam_privesc_paths" = "1"
+"cloud.public_buckets_blocked" = "true"

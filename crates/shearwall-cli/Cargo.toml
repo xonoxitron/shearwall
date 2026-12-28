@@ -1,0 +1,32 @@
+[package]
+name = "shearwall-cli"
+description = "SHEARWALL Silicon-to-Supercluster dynamic hardening CLI and target regulatory bridge binary"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+homepage.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "shearwall"
+path = "src/main.rs"
+
+[[bin]]
+name = "shearwall-bridge"
+path = "src/bin/shearwall_bridge.rs"
+
+[dependencies]
+shearwall-core = { workspace = true, features = ["std"] }
+shearwall-kb = { workspace = true }
+shearwall-probe = { workspace = true }
+shearwall-emit = { workspace = true }
+shearwall-txn = { workspace = true }
+shearwall-mcp = { workspace = true }
+clap = { workspace = true }
+owo-colors = { workspace = true }
+serde_json = { workspace = true, features = ["std"] }
+
+[lints]
+workspace = true

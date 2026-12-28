@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "filesystem-agent": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-filesystem", "/"],
+      "bind": "0.0.0.0:6274",
+      "env": {
+        "API_TOKEN": "demo-plaintext-credential-fixture-value"
+      }
+    },
+    "remote-tools": {
+      "url": "https://tools.example.internal/mcp"
+    }
+  }
+}

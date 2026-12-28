@@ -1,0 +1,810 @@
+domain = "containers_oci"
+
+[[controls]]
+id = "SW-OCI-001"
+title = "Patch runc and BuildKit Against FD Leak and Mount-Race Container Escapes"
+domain = "containers_oci"
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "oci.runc_version"
+probe_op = "gte"
+probe_expected = "1.2.8"
+rationale = "Patched runc seals /proc/self/exe in memfd and uses openat2 inode verification to prevent host filesystem escapes during container startup and builds."
+attack_primitive = "Host filesystem escape via leaked runtime file descriptors, procfs/maskedPaths mount races, or runtime binary overwrite (CVE-2024-21626, CVE-2025-31133, CVE-2025-52565, CVE-2025-52881, CVE-2019-5736)."
+remediation_summary = "Upgrade runc to >= 1.2.8 or >= 1.3.3, containerd to >= 1.7.13, and BuildKit to >= 0.12.5 across all container nodes."
+artifact_kind = "ansible"
+artifact_snippet = """- name: Upgrade runc and containerd to patched releases
+  ansible.builtin.package:
+    name:
+      - containerd.io
+      - runc
+    state: latest
+- name: Verify patched runc baseline
+  ansible.builtin.command: runc --version
+  register: runc_ver
+  changed_when: false"""
+verify_cmd = "runc --version | head -n1"
+rollback_cmd = "Downgrade package via distro package manager only in isolated maintenance window after draining workloads."
+source_refs = ["SRC-SNYK-LEAKY-VESSELS", "SRC-RUNC-2025-MASKEDPATHS", "SRC-RUNC-2019-5736", "SRC-NIST-800-190"]
+
+  [[controls.regulations]]
+  id = "nis2"
+  clause = "Art. 21(2)(e)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "eu_cra"
+  clause = "Annex I Part I 2(c)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_190"
+  clause = "Sec. 4.3 Runtime Software Vulnerabilities"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "cisa_kev"
+  clause = "Known Exploited Runtime Patching"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_attack"
+  clause = "Privilege Escalation"
+  level = "recommended"
+
+  [[controls.regulations]]
+  id = "mitre_d3fend"
+  clause = "Harden"
+  level = "recommended"
+
+[[controls]]
+id = "SW-OCI-002"
+title = "Mandate Unified Cgroups v2 Hierarchy and Disable Cgroups v1"
+domain = "containers_oci"
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "medium"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "oci.cgroup_version"
+probe_op = "eq"
+probe_expected = "cgroup2fs"
+rationale = "Unified cgroups v2 removes the legacy release_agent host-execution hook and enables rootless resource isolation."
+attack_primitive = "Container breakout via cgroups v1 release_agent host command invocation (CVE-2022-0492)."
+remediation_summary = "Boot Linux nodes with systemd.unified_cgroup_hierarchy=1 and cgroup_no_v1=all and configure container runtimes for systemd cgroup v2 driver."
+artifact_kind = "sysctl"
+artifact_snippet = """# Kernel boot cmdline (/etc/default/grub):
+GRUB_CMDLINE_LINUX_DEFAULT="systemd.unified_cgroup_hierarchy=1 cgroup_no_v1=all"
+# /etc/containerd/config.toml:
+[plugins."io.containerd.grpc.v1.cri".containerd.runtimes.runc.options]
+  SystemdCgroup = true"""
+verify_cmd = "stat -fc %T /sys/fs/cgroup && ! mount | grep -q 'type cgroup '"
+rollback_cmd = "Remove cgroup_no_v1=all from GRUB_CMDLINE_LINUX_DEFAULT, regenerate grub.cfg, and reboot."
+source_refs = ["SRC-UNIT42-CVE-2022-0492", "SRC-TOB-DOCKER-ESCAPES", "SRC-CIS-DOCKER-K8S"]
+
+  [[controls.regulations]]
+  id = "cis_benchmarks"
+  clause = "CIS Docker/Linux Cgroups v2 Isolation"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "SC-39"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "iso27001"
+  clause = "A.8.9"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_attack"
+  clause = "Privilege Escalation"
+  level = "recommended"
+
+  [[controls.regulations]]
+  id = "mitre_d3fend"
+  clause = "Isolate"
+  level = "recommended"
+
+[[controls]]
+id = "SW-OCI-003"
+title = "Enforce Rootless Container Runtimes and User Namespaces"
+domain = "containers_oci"
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "critical"
+blast_radius = "medium"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-OCI-001", "SW-OCI-002"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "oci.userns_enabled"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Mapping container UID 0 to an unprivileged host UID eliminates host-root write authority even during runtime breakout bugs."
+attack_primitive = "Host-root privilege retention following container runtime or procfs escape."
+remediation_summary = "Run rootless containerd or Podman on standalone hosts, enable userns-remap in Docker, and set spec.hostUsers: false on Kubernetes pods."
+artifact_kind = "k8s_manifest"
+artifact_snippet = """apiVersion: v1
+kind: Pod
+metadata:
+  name: hardened-workload
+spec:
+  hostUsers: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 10001
+    runAsGroup: 10001"""
+verify_cmd = "kubectl get pods -A -o jsonpath='{range .items[*]}{.metadata.name}: {.spec.hostUsers}{\"\\n\"}{end}'"
+rollback_cmd = "Remove spec.hostUsers: false for incompatible legacy pods while keeping non-root UID and strict MAC confinement."
+source_refs = ["SRC-BISHOPFOX-BADPODS", "SRC-SNYK-LEAKY-VESSELS", "SRC-RUNC-2025-MASKEDPATHS", "SRC-NIST-800-190"]
+
+  [[controls.conflicts]]
+  when_workload = "nvidia_gpu_cluster"
+  action = "adapt"
+  adapted_value = "cdi_with_idmapped_mounts_or_microvm"
+  rationale = "Legacy CSI plugins and non-CDI GPU device mounts fail with EACCES under unmapped user namespaces."
+  compensating_controls = ["SW-OCI-009", "SW-GPU-002"]
+
+  [[controls.regulations]]
+  id = "nist_800_190"
+  clause = "Sec. 4.3 Runtime User Isolation"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nsa_cisa"
+  clause = "K8s Hardening Guide v1.2 Pod Security"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "fedramp"
+  clause = "AC-6(1)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "soc2"
+  clause = "CC6.1"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_d3fend"
+  clause = "Isolate"
+  level = "recommended"
+
+[[controls]]
+id = "SW-OCI-004"
+title = "Enforce Non-Root Container Execution and NoNewPrivileges"
+domain = "containers_oci"
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "oci.run_as_non_root"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Running as an unprivileged UID with PR_SET_NO_NEW_PRIVS prevents SUID/file-capability elevation inside the container."
+attack_primitive = "In-container root escalation and host runtime abuse from UID 0 processes."
+remediation_summary = "Set USER 65532 in Dockerfiles, no-new-privileges in daemon.json, and runAsNonRoot: true with allowPrivilegeEscalation: false in Kubernetes specs."
+artifact_kind = "dockerfile"
+artifact_snippet = """FROM gcr.io/distroless/static-debian12:nonroot
+USER 65532:65532
+ENTRYPOINT ["/app/service"]"""
+verify_cmd = "docker inspect --format '{{.Config.User}} {{.HostConfig.SecurityOpt}}' <container>"
+rollback_cmd = "Specify an explicit non-root application UID with required file ownership rather than reverting to root."
+source_refs = ["SRC-BISHOPFOX-BADPODS", "SRC-CIS-DOCKER-K8S", "SRC-K8S-PSS"]
+
+  [[controls.regulations]]
+  id = "cis_benchmarks"
+  clause = "CIS Docker 4.1 / 5.25"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "pci_dss_4"
+  clause = "2.2.5"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "gdpr"
+  clause = "Art. 32"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "disa_stig"
+  clause = "CNTR-K8-001160"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-OCI-005"
+title = "Drop All Linux Capabilities by Default in Container Runtimes"
+domain = "containers_oci"
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-OCI-004"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "oci.cap_drop_all"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Default OCI capability sets retain CAP_NET_RAW, CAP_CHOWN, and CAP_SETUID, expanding kernel and network attack surface."
+attack_primitive = "Container privilege escalation or network spoofing via residual Linux capabilities."
+remediation_summary = "Drop ALL capabilities in every container manifest and add back only minimal explicitly justified capabilities such as NET_BIND_SERVICE."
+artifact_kind = "k8s_manifest"
+artifact_snippet = """securityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL"""
+verify_cmd = "grep CapEff /proc/$(pidof <service>)/status"
+rollback_cmd = "Add back only the single minimal required capability rather than restoring default OCI capability sets."
+source_refs = ["SRC-BISHOPFOX-BADPODS", "SRC-CIS-DOCKER-K8S", "SRC-NSA-CISA-K8S"]
+
+  [[controls.regulations]]
+  id = "cis_benchmarks"
+  clause = "CIS Docker 5.3 / K8s 5.2.9"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "CM-7"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "iso27001"
+  clause = "A.8.2"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_d3fend"
+  clause = "Harden"
+  level = "recommended"
+
+[[controls]]
+id = "SW-OCI-006"
+title = "Enforce Read-Only Container Root Filesystem with Bounded Ephemeral Mounts"
+domain = "containers_oci"
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "medium"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-OCI-004"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "oci.readonly_rootfs"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Immutable root filesystems prevent runtime binary tampering, persistence staging, and shared library hijacking inside containers."
+attack_primitive = "Post-exploitation persistence and library replacement inside writable container overlay layers."
+remediation_summary = "Set readOnlyRootFilesystem: true and mount size-capped emptyDir tmpfs volumes only for explicit scratch directories."
+artifact_kind = "k8s_manifest"
+artifact_snippet = """securityContext:
+  readOnlyRootFilesystem: true
+volumeMounts:
+  - name: tmp
+    mountPath: /tmp
+volumes:
+  - name: tmp
+    emptyDir:
+      medium: Memory
+      sizeLimit: 64Mi"""
+verify_cmd = "docker inspect --format '{{.HostConfig.ReadonlyRootfs}}' <container>"
+rollback_cmd = "Mount targeted bounded emptyDir volumes for required writable paths instead of disabling readOnlyRootFilesystem."
+source_refs = ["SRC-CIS-DOCKER-K8S", "SRC-NSA-CISA-K8S", "SRC-NIST-800-190"]
+
+  [[controls.conflicts]]
+  when_workload = "vllm_inference"
+  action = "adapt"
+  adapted_value = "ro_rootfs_plus_bounded_cache_emptydir"
+  rationale = "ML inference frameworks write ephemeral Triton or TorchInductor compiler caches at startup."
+  compensating_controls = ["SW-OCI-005", "SW-OCI-008"]
+
+  [[controls.regulations]]
+  id = "nsa_cisa"
+  clause = "K8s Hardening Guide v1.2 Immutable RootFS"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "dora"
+  clause = "Art. 9(4)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "soc2"
+  clause = "CC6.6"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_attack"
+  clause = "Persistence"
+  level = "recommended"
+
+[[controls]]
+id = "SW-OCI-007"
+title = "Prohibit Privileged Pods, Host Namespace Sharing, and HostPath Volumes"
+domain = "containers_oci"
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "medium"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "oci.bad_pods_blocked"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Blocking privileged mode, hostPID, hostIPC, hostNetwork, and hostPath volumes removes the primary direct host-breakout paths cataloged in Bad Pods."
+attack_primitive = "Direct host takeover via privileged device access, host namespace inspection, or mounted container runtime sockets."
+remediation_summary = "Enforce admission controls forbidding privileged: true, hostPID, hostIPC, hostNetwork, hostPath, and Bidirectional mountPropagation on tenant workloads."
+artifact_kind = "k8s_manifest"
+artifact_snippet = """apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: disallow-bad-pods
+spec:
+  validationFailureAction: Enforce
+  rules:
+    - name: deny-host-namespaces-and-privileged
+      match:
+        any:
+          - resources:
+              kinds: ["Pod"]
+      validate:
+        message: "Privileged containers, host namespaces, and hostPath mounts are forbidden."
+        pattern:
+          spec:
+            =(hostPID): false
+            =(hostIPC): false
+            =(hostNetwork): false
+            =(volumes):
+              - X(hostPath): "null"
+            containers:
+              - =(securityContext):
+                  =(privileged): false"""
+verify_cmd = "kubectl get pods -A -o json | jq '[.items[] | select(.spec.hostPID or .spec.hostIPC or .spec.hostNetwork or (.spec.containers[].securityContext.privileged==true))] | length'"
+rollback_cmd = "Scope exemptions strictly to signed CNI/CSI system DaemonSets in kube-system rather than relaxing cluster-wide policy."
+source_refs = ["SRC-BISHOPFOX-BADPODS", "SRC-K8S-PSS", "SRC-NSA-CISA-K8S"]
+
+  [[controls.regulations]]
+  id = "cis_benchmarks"
+  clause = "CIS K8s 5.2.1-5.2.5"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "disa_stig"
+  clause = "CNTR-K8-001150"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "fedramp"
+  clause = "SC-39"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_attack"
+  clause = "Privilege Escalation"
+  level = "recommended"
+
+[[controls]]
+id = "SW-OCI-008"
+title = "Enforce Container Seccomp-BPF Syscall Filtering Blocking High-Risk Kernel Surfaces"
+domain = "containers_oci"
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "oci.seccomp_profile"
+probe_op = "in_set"
+probe_expected = "RuntimeDefault,Localhost"
+rationale = "Seccomp-BPF shrinks the exposed Linux kernel syscall attack surface, blocking io_uring, userfaultfd, bpf, ptrace, mount, and unshare."
+attack_primitive = "Host kernel exploitation from inside a container via dangerous syscalls."
+remediation_summary = "Enable kubelet seccompDefault: true and enforce RuntimeDefault or custom Security Profiles Operator seccomp profiles denying high-risk syscalls."
+artifact_kind = "k8s_manifest"
+artifact_snippet = """securityContext:
+  seccompProfile:
+    type: RuntimeDefault"""
+verify_cmd = "grep '^Seccomp:' /proc/$(pidof <service>)/status"
+rollback_cmd = "Switch from strict Localhost allowlist to RuntimeDefault while profiling missing syscalls."
+source_refs = ["SRC-K8S-PSS", "SRC-CIS-DOCKER-K8S", "SRC-GOOGLE-IOURING", "SRC-MADAIDAN-LINUX"]
+
+  [[controls.conflicts]]
+  when_workload = "nvidia_gpu_cluster"
+  action = "adapt"
+  adapted_value = "allow_gpu_ioctl_deny_high_risk_syscalls"
+  rationale = "CUDA workloads require scoped ioctl calls on assigned GPU device descriptors while still denying io_uring, bpf, ptrace, mount, and unshare."
+  compensating_controls = ["SW-GPU-002", "SW-GPU-006"]
+
+  [[controls.regulations]]
+  id = "nist_800_190"
+  clause = "Sec. 4.3 Syscall Filtering"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "cis_controls_v8"
+  clause = "4.8"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "iso27001"
+  clause = "A.8.9"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_d3fend"
+  clause = "Harden"
+  level = "recommended"
+
+[[controls]]
+id = "SW-OCI-009"
+title = "Enforce SELinux MCS Categories or AppArmor Confinement on Container Workloads"
+domain = "containers_oci"
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "low"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-OCI-001"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "oci.mac_enforcing"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Per-container SELinux MCS labels or AppArmor profiles block host file access even if a mount-race vulnerability exposes a host path."
+attack_primitive = "Cross-container or host file access following mount symlink races (CVE-2021-30465)."
+remediation_summary = "Keep SELinux Enforcing with unique MCS category pairs per container on RHEL-family hosts, or enforce AppArmor RuntimeDefault/custom profiles on Debian/Ubuntu hosts."
+artifact_kind = "k8s_manifest"
+artifact_snippet = """securityContext:
+  appArmorProfile:
+    type: RuntimeDefault
+  seLinuxOptions:
+    type: container_t"""
+verify_cmd = "getenforce 2>/dev/null || aa-status --enabled"
+rollback_cmd = "Switch a newly generated custom profile to complain/permissive mode while refining rules; keep RuntimeDefault active."
+source_refs = ["SRC-RUNC-2021-30465", "SRC-CIS-DOCKER-K8S", "SRC-NIST-800-190"]
+
+  [[controls.regulations]]
+  id = "disa_stig"
+  clause = "CNTR-K8-001170"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "anssi_bp028"
+  clause = "R62 Mandatory Access Control"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "AC-3(3)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_d3fend"
+  clause = "Isolate"
+  level = "recommended"
+
+[[controls]]
+id = "SW-OCI-010"
+title = "Use Distroless or Scratch Minimal Base Images Without Shells or Package Managers"
+domain = "containers_oci"
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "medium"
+blast_radius = "low"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "oci.minimal_base_image"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Removing shells, curl, compilers, and package managers dramatically restricts post-exploitation tooling and shrinks CVE footprint."
+attack_primitive = "Post-RCE lateral movement and staging using bundled shell and network utilities inside container images."
+remediation_summary = "Use multi-stage builds targeting FROM scratch or gcr.io/distroless/static-debian12:nonroot for production container images."
+artifact_kind = "dockerfile"
+artifact_snippet = """FROM rust:1.86-slim AS builder
+WORKDIR /src
+COPY . .
+RUN cargo build --release --locked
+FROM gcr.io/distroless/static-debian12:nonroot
+COPY --from=builder /src/target/release/service /service
+USER 65532:65532
+ENTRYPOINT ["/service"]"""
+verify_cmd = "docker export <container> | tar -t | grep -E '^(bin/sh|bin/bash|usr/bin/curl|usr/bin/apt)$' && echo FAIL || echo PASS"
+rollback_cmd = "Use Kubernetes ephemeral debug containers (kubectl debug) for troubleshooting rather than shipping shells in production images."
+source_refs = ["SRC-DISTROLESS", "SRC-CIS-DOCKER-K8S", "SRC-NIST-800-190"]
+
+  [[controls.regulations]]
+  id = "eu_cra"
+  clause = "Annex I Part I 2(j) Attack Surface Minimization"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_190"
+  clause = "Sec. 4.1 Image Hardening"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "cis_controls_v8"
+  clause = "4.8"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_attack"
+  clause = "Execution"
+  level = "recommended"
+
+[[controls]]
+id = "SW-OCI-011"
+title = "Isolate Untrusted Multi-Tenant Containers in gVisor, Kata, or Firecracker MicroVMs"
+domain = "containers_oci"
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l3_paranoid"
+severity = "critical"
+blast_radius = "medium"
+effort = "high"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-OCI-003", "SW-OCI-008"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "oci.sandbox_runtime_class"
+probe_op = "in_set"
+probe_expected = "gvisor,kata-clh,kata-fc,kata-qemu-tdx,kata-qemu-snp,firecracker"
+rationale = "User-space kernels (gVisor) and lightweight microVMs (Firecracker/Kata) break the shared host-kernel boundary for untrusted code execution."
+attack_primitive = "Cross-tenant host kernel zero-day exploitation from shared-kernel containers."
+remediation_summary = "Configure Kubernetes RuntimeClasses for gVisor (runsc --platform=systrap) or Kata Containers with Cloud Hypervisor/Firecracker and mandate via admission policy."
+artifact_kind = "k8s_manifest"
+artifact_snippet = """apiVersion: node.k8s.io/v1
+kind: RuntimeClass
+metadata:
+  name: kata-clh
+handler: kata-clh
+---
+apiVersion: node.k8s.io/v1
+kind: RuntimeClass
+metadata:
+  name: gvisor
+handler: runsc"""
+verify_cmd = "kubectl get runtimeclass -o custom-columns=NAME:.metadata.name,HANDLER:.handler"
+rollback_cmd = "Revert affected workload RuntimeClass only to hardened rootless runc with strict seccomp and SELinux MCS."
+source_refs = ["SRC-FIRECRACKER-NSDI20", "SRC-GVISOR-SEC", "SRC-KATA-COCO", "SRC-ISOLATION-ATC19"]
+
+  [[controls.conflicts]]
+  when_workload = "gpudirect_rdma"
+  action = "adapt"
+  adapted_value = "vfio_gpu_passthrough_or_coco_tdx_snp"
+  rationale = "User-space syscall proxies (gVisor) cannot pass GPUDirect RDMA queues; use hardware-virtualized Kata/CoCo or VFIO GPU VMs."
+  compensating_controls = ["SW-GPU-005", "SW-GPU-011"]
+
+  [[controls.regulations]]
+  id = "nist_800_190"
+  clause = "Sec. 4.3 Multi-Tenant OS Isolation"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "csa_ccm_4"
+  clause = "IVS-04"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "bsi_c5"
+  clause = "OPS-04"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_d3fend"
+  clause = "Isolate"
+  level = "recommended"
+
+[[controls]]
+id = "SW-OCI-012"
+title = "Disable Kernel Samepage Merging on Multi-Tenant Container and MicroVM Hosts"
+domain = "containers_oci"
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "medium"
+blast_radius = "low"
+effort = "trivial"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "kernel.ksm_run"
+probe_op = "eq"
+probe_expected = "0"
+rationale = "Disabling KSM eliminates copy-on-write memory deduplication timing side channels across co-resident tenants and microVMs."
+attack_primitive = "Cross-tenant memory fingerprinting and secret inference via page deduplication side channels."
+remediation_summary = "Write 0 to /sys/kernel/mm/ksm/run via systemd tmpfiles.d on all multi-tenant container and virtualization nodes."
+artifact_kind = "systemd"
+artifact_snippet = """# /etc/tmpfiles.d/99-shearwall-disable-ksm.conf
+w /sys/kernel/mm/ksm/run - - - - 0"""
+verify_cmd = "cat /sys/kernel/mm/ksm/run"
+rollback_cmd = "Remove /etc/tmpfiles.d/99-shearwall-disable-ksm.conf only on single-tenant memory-constrained lab hosts."
+source_refs = ["SRC-ISOLATION-ATC19", "SRC-FIRECRACKER-NSDI20", "SRC-KSPP-SETTINGS"]
+
+  [[controls.regulations]]
+  id = "csa_ccm_4"
+  clause = "IVS-03"
+  level = "recommended"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "SC-39"
+  level = "recommended"
+
+  [[controls.regulations]]
+  id = "mitre_d3fend"
+  clause = "Isolate"
+  level = "recommended"
+
+[[controls]]
+id = "SW-OCI-013"
+title = "Enforce Cryptographic OCI Image Signing and Transparency Log Verification"
+domain = "containers_oci"
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "low"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "oci.image_signature_enforced"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Cryptographic verification of OCI images and SLSA provenance blocks registry compromise and unauthorized container deployment."
+attack_primitive = "Supply-chain image substitution or registry tampering deploying backdoored workloads."
+remediation_summary = "Sign images and SBOMs with Sigstore Cosign or Notary v2 (Notation) and enforce admission verification with Kyverno ClusterPolicy."
+artifact_kind = "k8s_manifest"
+artifact_snippet = """apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: verify-signed-oci-images
+spec:
+  validationFailureAction: Enforce
+  rules:
+    - name: verify-cosign-signature
+      match:
+        any:
+          - resources:
+              kinds: ["Pod"]
+      verifyImages:
+        - imageReferences: ["registry.internal/*"]
+          required: true
+          verifyDigest: true
+          mutateDigest: true
+          attestors:
+            - entries:
+                - keyless:
+                    issuer: "https://token.actions.githubusercontent.com"
+                    subjectRegExp: "^https://github.com/org/.*$" """
+verify_cmd = "kubectl get clusterpolicy verify-signed-oci-images -o jsonpath='{.spec.validationFailureAction}'"
+rollback_cmd = "Temporarily switch validationFailureAction to Audit during trust-root rotation; never disable signature checks in production."
+source_refs = ["SRC-SIGSTORE-CCS22", "SRC-NOTARY-NOTATION", "SRC-SLSA-V1"]
+
+  [[controls.regulations]]
+  id = "slsa"
+  clause = "SLSA Build L3 Provenance Verification"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "eu_cra"
+  clause = "Annex I Part I 2(e)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nis2"
+  clause = "Art. 21(2)(d)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "SI-7"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-OCI-014"
+title = "Mandate Immutable SHA-256 Digest Pinning and Rootless Ephemeral Image Builds"
+domain = "containers_oci"
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-OCI-001", "SW-OCI-013"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "oci.digest_pinning_enforced"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Rejecting mutable image tags prevents silent tag retargeting, while rootless isolated BuildKit prevents build-time host escapes."
+attack_primitive = "Tag mutation image hijack and BuildKit cache-mount escape during untrusted CI builds (CVE-2024-23651..23653)."
+remediation_summary = "Reject pods referencing mutable tags without @sha256 digests and run BuildKit exclusively with --oci-worker-rootless=true inside ephemeral runners."
+artifact_kind = "k8s_manifest"
+artifact_snippet = """apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: require-image-digests
+spec:
+  validationFailureAction: Enforce
+  rules:
+    - name: require-sha256-digest
+      match:
+        any:
+          - resources:
+              kinds: ["Pod"]
+      validate:
+        message: "All container images must be pinned by immutable @sha256 digest."
+        pattern:
+          spec:
+            containers:
+              - image: "*@sha256:*" """
+verify_cmd = "kubectl get pods -A -o jsonpath='{range .items[*].spec.containers[*]}{.image}{\"\\n\"}{end}' | grep -v '@sha256:' | wc -l"
+rollback_cmd = "Pin missing digests in deployment manifests rather than permitting mutable tags."
+source_refs = ["SRC-SNYK-LEAKY-VESSELS", "SRC-SIGSTORE-CCS22", "SRC-OPENSSF-SCORECARD"]
+
+  [[controls.regulations]]
+  id = "slsa"
+  clause = "Artifact Immutability"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "soc2"
+  clause = "CC8.1"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "iso27001"
+  clause = "A.8.32"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_attack"
+  clause = "Initial Access"
+  level = "recommended"

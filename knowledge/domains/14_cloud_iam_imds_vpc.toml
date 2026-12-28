@@ -1,0 +1,726 @@
+domain = "cloud_iam_imds_vpc"
+
+[[controls]]
+id = "SW-CLD-001"
+title = "Enforce AWS EC2 IMDSv2 with HttpTokens Required and HopLimit 1"
+domain = "cloud_iam_imds_vpc"
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["cloud_aws"]
+workloads_excluded = []
+probe_key = "cloud.aws_imdsv2_hop_limit_1"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Requiring PUT session tokens blocks single-request SSRF against 169.254.169.254, and HopLimit=1 prevents containers behind a bridge from stealing host IAM tokens."
+attack_primitive = "Cloud instance-profile STS token theft via web SSRF, open reverse proxy, or container bridge traversal to IMDSv1."
+remediation_summary = "Set http_tokens = required and http_put_response_hop_limit = 1 in EC2 launch templates, account defaults, and Organizations SCPs."
+artifact_kind = "terraform"
+artifact_snippet = """resource "aws_ec2_instance_metadata_defaults" "enforce_imdsv2" {
+  http_tokens                 = "required"
+  http_put_response_hop_limit = 1
+  http_endpoint               = "enabled"
+}"""
+verify_cmd = "aws ec2 describe-instances --query 'Reservations[].Instances[].[InstanceId,MetadataOptions.HttpTokens,MetadataOptions.HttpPutResponseHopLimit]' --output table"
+rollback_cmd = "Migrate container workloads to EKS Pod Identity before lowering hop limit on legacy nodes."
+source_refs = ["SRC-AWS-IMDSV2", "SRC-STRATUS-RED-TEAM", "SRC-HACKINGTHECLOUD"]
+
+  [[controls.regulations]]
+  id = "cis_benchmarks"
+  clause = "CIS AWS 5.6 IMDSv2"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "csa_ccm_4"
+  clause = "IAM-09"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "fedramp"
+  clause = "SC-7"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "soc2"
+  clause = "CC6.1"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_attack"
+  clause = "Credential Access"
+  level = "recommended"
+
+  [[controls.regulations]]
+  id = "mitre_d3fend"
+  clause = "Harden"
+  level = "recommended"
+
+[[controls]]
+id = "SW-CLD-002"
+title = "Disable Legacy GCP Metadata Endpoints and Enable GKE Metadata Server"
+domain = "cloud_iam_imds_vpc"
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["cloud_gcp"]
+workloads_excluded = []
+probe_key = "cloud.gcp_gke_metadata_concealed"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Disabling v0.1/v1beta1 metadata endpoints and intercepting pod metadata traffic via GKE_METADATA blocks pods from harvesting GCE node service-account tokens."
+attack_primitive = "SSRF or pod escape to GCE VM metadata server yielding high-privilege node compute service-account credentials."
+remediation_summary = "Set disable-legacy-endpoints=true on GCE instances/projects and enable workload_metadata_config mode = GKE_METADATA on all GKE node pools."
+artifact_kind = "terraform"
+artifact_snippet = """resource "google_container_node_pool" "hardened" {
+  name    = "hardened-pool"
+  cluster = google_container_cluster.primary.name
+  node_config {
+    metadata = {
+      disable-legacy-endpoints = "true"
+    }
+    workload_metadata_config {
+      mode = "GKE_METADATA"
+    }
+  }
+}"""
+verify_cmd = "gcloud container node-pools list --cluster=<cluster> --format='table(name,config.workloadMetadataConfig.mode)'"
+rollback_cmd = "Bind Kubernetes ServiceAccounts to GCP Workload Identity Federation before enabling GKE_METADATA on legacy pools."
+source_refs = ["SRC-RHINO-GCP-PRIVESC", "SRC-HACKINGTHECLOUD", "SRC-CIS-DOCKER-K8S"]
+
+  [[controls.regulations]]
+  id = "cis_benchmarks"
+  clause = "CIS GCP 4.4 / GKE 6.2.2"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "csa_ccm_4"
+  clause = "IAM-09"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "iso27001"
+  clause = "A.5.15"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-CLD-003"
+title = "Block Pod Egress to Azure IMDS and Enforce Azure Workload Identity"
+domain = "cloud_iam_imds_vpc"
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["cloud_azure"]
+workloads_excluded = []
+probe_key = "cloud.azure_imds_blocked_for_pods"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Blocking workload egress to 169.254.169.254/32 stops compromised containers from requesting host Managed Identity tokens."
+attack_primitive = "Harvesting AKS node Managed Identity bearer tokens via direct HTTP calls to Azure IMDS."
+remediation_summary = "Apply a Cilium/Kubernetes egress deny policy for 169.254.169.254/32 and migrate workloads to OIDC-based Azure Workload Identity."
+artifact_kind = "cilium_policy"
+artifact_snippet = """apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+  name: block-cloud-imds-egress
+spec:
+  endpointSelector: {}
+  egressDeny:
+    - toCIDR:
+        - 169.254.169.254/32"""
+verify_cmd = "kubectl get ccnp block-cloud-imds-egress -o yaml"
+rollback_cmd = "Confirm pods use Azure Workload Identity federated tokens before enforcing clusterwide IMDS egress deny."
+source_refs = ["SRC-DIRKJAN-ENTRA", "SRC-HACKINGTHECLOUD", "SRC-NSA-CISA-K8S"]
+
+  [[controls.regulations]]
+  id = "csa_ccm_4"
+  clause = "IAM-09"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_207"
+  clause = "Sec. 2.1 Workload Identity"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_attack"
+  clause = "Credential Access"
+  level = "recommended"
+
+[[controls]]
+id = "SW-CLD-004"
+title = "Eliminate Static Cloud Credentials Using OIDC Workload Identity Federation"
+domain = "cloud_iam_imds_vpc"
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "low"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "cloud.static_iam_keys_count"
+probe_op = "eq"
+probe_expected = "0"
+rationale = "Short-lived federated OIDC credentials (EKS Pod Identity, GCP WIF, Azure WI) eliminate long-lived leaked IAM access keys and service-account JSON files."
+attack_primitive = "Long-lived cloud access key exfiltration from source repos, CI logs, or container environment variables."
+remediation_summary = "Disable IAM static key creation (e.g., constraints/iam.disableServiceAccountKeyCreation) and migrate workloads and CI pipelines to OIDC federation."
+artifact_kind = "terraform"
+artifact_snippet = """resource "google_org_policy_policy" "disable_sa_key_creation" {
+  name   = "organizations/${var.org_id}/policies/iam.disableServiceAccountKeyCreation"
+  parent = "organizations/${var.org_id}"
+  spec {
+    rules {
+      enforce = "TRUE"
+    }
+  }
+}"""
+verify_cmd = "aws iam list-users --query 'Users[].UserName' --output text | xargs -r -n1 aws iam list-access-keys --user-name"
+rollback_cmd = "Grant time-boxed exception only for legacy appliances lacking OIDC support while rotating keys automatically."
+source_refs = ["SRC-RHINO-AWS-PRIVESC", "SRC-RHINO-GCP-PRIVESC", "SRC-NIST-800-207"]
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "IA-5"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "pci_dss_4"
+  clause = "8.6.1"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "soc2"
+  clause = "CC6.1"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "dora"
+  clause = "Art. 9(4)(c)"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-CLD-005"
+title = "Block Cloud IAM Privilege-Escalation Paths via Permission Boundaries and Scoped PassRole"
+domain = "cloud_iam_imds_vpc"
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "medium"
+effort = "medium"
+requires_quorum = false
+anti_lockout = true
+depends_on = ["SW-CLD-004"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "cloud.iam_privesc_paths"
+probe_op = "eq"
+probe_expected = "0"
+rationale = "Restricting iam:CreatePolicyVersion, iam:PassRole, iam:UpdateAssumeRolePolicy, and iam.serviceAccounts.actAs closes well-known cloud self-escalation chains."
+attack_primitive = "IAM self-escalation to cloud administrator via policy mutation, unscoped PassRole, or service-account impersonation (Rhino Security Labs)."
+remediation_summary = "Attach IAM Permission Boundaries to all delegated roles, scope iam:PassRole to explicit role ARNs and aws:PrincipalOrgID, and remove wildcard IAM write verbs."
+artifact_kind = "terraform"
+artifact_snippet = """data "aws_iam_policy_document" "permission_boundary" {
+  statement {
+    sid    = "DenyIAMEscalation"
+    effect = "Deny"
+    actions = [
+      "iam:CreatePolicyVersion",
+      "iam:SetDefaultPolicyVersion",
+      "iam:AttachRolePolicy",
+      "iam:PutRolePolicy",
+      "iam:UpdateAssumeRolePolicy",
+      "iam:DeleteRolePermissionsBoundary"
+    ]
+    resources = ["*"]
+  }
+}"""
+verify_cmd = "aws accessanalyzer list-analyzers --query 'analyzers[?status==`ACTIVE`].name'"
+rollback_cmd = "Test boundary policies in IAM Policy Simulator before attaching to production deployment roles."
+source_refs = ["SRC-RHINO-AWS-PRIVESC", "SRC-RHINO-GCP-PRIVESC", "SRC-HACKINGTHECLOUD", "SRC-STRATUS-RED-TEAM"]
+
+  [[controls.regulations]]
+  id = "csa_ccm_4"
+  clause = "IAM-05"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "fedramp"
+  clause = "AC-6"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "iso27001"
+  clause = "A.5.15"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_attack"
+  clause = "Privilege Escalation"
+  level = "recommended"
+
+[[controls]]
+id = "SW-CLD-006"
+title = "Enforce Organization-Wide Service Control Policies and Guardrails"
+domain = "cloud_iam_imds_vpc"
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "high"
+effort = "medium"
+requires_quorum = true
+anti_lockout = true
+depends_on = ["SW-CLD-001", "SW-CLD-005"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "cloud.org_scp_enforced"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Organization-level SCPs establish non-bypassable ceilings blocking root-user API activity, IMDSv1 launches, audit log tampering, and unapproved regions."
+attack_primitive = "Account-level admin compromise disabling logging, launching IMDSv1 workloads, or exfiltrating via shadow regions."
+remediation_summary = "Attach AWS Organizations SCPs denying IMDSv1 ec2:RunInstances, CloudTrail/GuardDuty disablement, and root account usage."
+artifact_kind = "terraform"
+artifact_snippet = """resource "aws_organizations_policy" "security_guardrails" {
+  name    = "shearwall-org-guardrails"
+  type    = "SERVICE_CONTROL_POLICY"
+  content = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid       = "RequireIMDSv2OnLaunch"
+        Effect    = "Deny"
+        Action    = "ec2:RunInstances"
+        Resource  = "arn:aws:ec2:*:*:instance/*"
+        Condition = { StringNotEquals = { "ec2:MetadataHttpTokens" = "required" } }
+      },
+      {
+        Sid      = "ProtectAuditTrails"
+        Effect   = "Deny"
+        Action   = ["cloudtrail:StopLogging", "cloudtrail:DeleteTrail"]
+        Resource = "*"
+      }
+    ]
+  })
+}"""
+verify_cmd = "aws organizations list-policies --filter SERVICE_CONTROL_POLICY"
+rollback_cmd = "Detach SCP from affected OU via management-account break-glass quorum if a legitimate provisioning pipeline is blocked."
+source_refs = ["SRC-AWS-IMDSV2", "SRC-STRATUS-RED-TEAM", "SRC-CIS-DOCKER-K8S"]
+
+  [[controls.regulations]]
+  id = "fedramp"
+  clause = "CM-2"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "bsi_c5"
+  clause = "IDM-04"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "sox_itgc"
+  clause = "Access Governance Guardrails"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-CLD-007"
+title = "Harden Entra ID App Credentials and Disable Unused Cloud PaaS Notebook Extensions"
+domain = "cloud_iam_imds_vpc"
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "critical"
+blast_radius = "low"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["cloud_azure"]
+workloads_excluded = []
+probe_key = "cloud.entra_paas_hardened"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Restricting Entra ID Application/Service Principal credential modification and disabling unnecessary PaaS notebook runtimes prevents cross-tenant key leaks like ChaosDB."
+attack_primitive = "Entra ID privilege escalation via Service Principal credential injection or multi-tenant PaaS notebook container compromise (ChaosDB)."
+remediation_summary = "Require Privileged Identity Management JIT + FIDO2 for Entra App Admins, restrict Application.ReadWrite.All, and disable managed Jupyter/notebook extensions on PaaS databases."
+artifact_kind = "terraform"
+artifact_snippet = """resource "azurerm_cosmosdb_account" "hardened" {
+  name                          = "prod-cosmos-hardened"
+  location                      = var.location
+  resource_group_name           = var.rg_name
+  offer_type                    = "Standard"
+  public_network_access_enabled = false
+  local_authentication_disabled = true
+  consistency_policy {
+    consistency_level = "Session"
+  }
+  geo_location {
+    location          = var.location
+    failover_priority = 0
+  }
+}"""
+verify_cmd = "az cosmosdb list --query '[].{name:name,localAuthDisabled:disableLocalAuth,publicAccess:publicNetworkAccess}'"
+rollback_cmd = "Use Azure RBAC data-plane roles instead of re-enabling local key authentication."
+source_refs = ["SRC-WIZ-CHAOSDB", "SRC-DIRKJAN-ENTRA", "SRC-CSA-CCM-4"]
+
+  [[controls.regulations]]
+  id = "csa_ccm_4"
+  clause = "IAM-02"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nis2"
+  clause = "Art. 21(2)(i)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nydfs_500"
+  clause = "500.7 Access Privileges"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_attack"
+  clause = "Privilege Escalation"
+  level = "recommended"
+
+[[controls]]
+id = "SW-CLD-008"
+title = "Enforce Customer-Managed HSM/KMS Envelope Encryption with Strict Key Separation"
+domain = "cloud_iam_imds_vpc"
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "low"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-CLD-005"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "cloud.kms_cmk_enforced"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "HSM-backed Customer-Managed Keys separating key administrators from key users and scoping kms:Decrypt to VPC endpoints and EncryptionContext limit blast radius."
+attack_primitive = "Bulk snapshot decryption or cross-account storage exfiltration using overly broad cloud default encryption keys."
+remediation_summary = "Provision FIPS 140-3 Level 3 HSM-backed CMKs with automatic rotation, separate KeyAdmin vs KeyUser policies, and require kms:ViaService and aws:SourceVpce conditions."
+artifact_kind = "terraform"
+artifact_snippet = """resource "aws_kms_key" "data_cmk" {
+  description             = "Shearwall CMK with strict VPCe and rotation"
+  enable_key_rotation     = true
+  deletion_window_in_days = 30
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Sid       = "AllowDecryptOnlyViaVPCe"
+      Effect    = "Allow"
+      Principal = { AWS = var.workload_role_arn }
+      Action    = ["kms:Decrypt", "kms:GenerateDataKey"]
+      Resource  = "*"
+      Condition = { StringEquals = { "aws:SourceVpce" = var.kms_vpce_id } }
+    }]
+  })
+}"""
+verify_cmd = "aws kms get-key-rotation-status --key-id <key-id>"
+rollback_cmd = "Never schedule immediate key deletion; keep 30-day deletion window and preserve read-only access for existing ciphertext."
+source_refs = ["SRC-NIST-SP-800-53", "SRC-CSA-CCM-4", "SRC-RAND-RRA4704"]
+
+  [[controls.regulations]]
+  id = "pci_dss_4"
+  clause = "3.6.1"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "hipaa"
+  clause = "164.312(a)(2)(iv)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "gdpr"
+  clause = "Art. 32(1)(a)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mas_trm"
+  clause = "Sec. 11.2 Cryptographic Key Management"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-CLD-009"
+title = "Route Cloud Storage and Control APIs Exclusively Over Private VPC Endpoints"
+domain = "cloud_iam_imds_vpc"
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "medium"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "cloud.privatelink_enforced"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "PrivateLink/Private Endpoints keep cloud API traffic off public networks and allow endpoint policies that block writes to attacker-owned external accounts."
+attack_primitive = "Data exfiltration from private workloads to external attacker cloud storage buckets over shared public API endpoints."
+remediation_summary = "Deploy VPC Gateway/Interface Endpoints (AWS PrivateLink, Azure Private Link) with endpoint policies restricting aws:PrincipalOrgID and aws:ResourceOrgID."
+artifact_kind = "terraform"
+artifact_snippet = """resource "aws_vpc_endpoint" "s3_private" {
+  vpc_id            = var.vpc_id
+  service_name      = "com.amazonaws.${var.region}.s3"
+  vpc_endpoint_type = "Gateway"
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Principal = "*"
+      Action    = "s3:*"
+      Resource  = "*"
+      Condition = { StringEquals = { "aws:ResourceOrgID" = var.org_id } }
+    }]
+  })
+}"""
+verify_cmd = "aws ec2 describe-vpc-endpoints --query 'VpcEndpoints[].[VpcEndpointId,ServiceName,State]'"
+rollback_cmd = "Add approved partner bucket ARNs explicitly to endpoint policy rather than removing aws:ResourceOrgID."
+source_refs = ["SRC-HACKINGTHECLOUD", "SRC-CSA-CCM-4", "SRC-NIST-800-207"]
+
+  [[controls.regulations]]
+  id = "csa_ccm_4"
+  clause = "IVS-06"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "fedramp"
+  clause = "SC-7(5)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_attack"
+  clause = "Exfiltration"
+  level = "recommended"
+
+  [[controls.regulations]]
+  id = "mitre_d3fend"
+  clause = "Isolate"
+  level = "recommended"
+
+[[controls]]
+id = "SW-CLD-010"
+title = "Enforce GCP VPC Service Controls Perimeters Against Stolen-Token Exfiltration"
+domain = "cloud_iam_imds_vpc"
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "medium"
+effort = "high"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-CLD-002"]
+workloads_required = ["cloud_gcp"]
+workloads_excluded = []
+probe_key = "cloud.gcp_vpc_sc_enforced"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "VPC Service Controls enforce a data-exfiltration perimeter around GCS, BigQuery, and Vertex AI that blocks unauthorized cross-project copies even with valid stolen IAM tokens."
+attack_primitive = "Cloud data exfiltration using compromised service-account tokens from outside the corporate perimeter."
+remediation_summary = "Create and enforce GCP Access Context Manager VPC Service Controls perimeters covering sensitive storage, KMS, and AI APIs."
+artifact_kind = "terraform"
+artifact_snippet = """resource "google_access_context_manager_service_perimeter" "enforced_vault" {
+  parent = "accessPolicies/${var.access_policy_id}"
+  name   = "accessPolicies/${var.access_policy_id}/servicePerimeters/prod_vault"
+  title  = "Production Data Perimeter"
+  status {
+    restricted_services = ["storage.googleapis.com", "bigquery.googleapis.com", "cloudkms.googleapis.com"]
+    resources           = ["projects/${var.project_number}"]
+  }
+}"""
+verify_cmd = "gcloud access-context-manager perimeters list --policy=<policy-id>"
+rollback_cmd = "Validate ingress/egress rules in VPC-SC dry-run mode before switching perimeter enforcement."
+source_refs = ["SRC-RHINO-GCP-PRIVESC", "SRC-CSA-CCM-4", "SRC-NIST-800-207"]
+
+  [[controls.regulations]]
+  id = "gdpr"
+  clause = "Art. 32"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "bsi_c5"
+  clause = "COM-02"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_attack"
+  clause = "Exfiltration"
+  level = "recommended"
+
+[[controls]]
+id = "SW-CLD-011"
+title = "Force All Cloud Workload Internet Egress Through an L7 Inspecting Egress Proxy"
+domain = "cloud_iam_imds_vpc"
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "medium"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-CLD-009"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "cloud.egress_proxy_enforced"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Removing direct 0.0.0.0/0 IGW/NAT routes and enforcing FQDN/SNI egress allowlists stops C2 callbacks and bulk exfiltration."
+attack_primitive = "Unrestricted outbound command-and-control or data exfiltration from compromised cloud instances."
+remediation_summary = "Place workloads in private subnets without public IPs and route required outbound traffic through AWS Network Firewall or Envoy L7 egress proxy with explicit FQDN allowlists."
+artifact_kind = "terraform"
+artifact_snippet = """resource "aws_networkfirewall_rule_group" "egress_fqdn_allowlist" {
+  capacity = 100
+  name     = "shearwall-egress-allowlist"
+  type     = "STATEFUL"
+  rule_group {
+    rules_source {
+      rules_source_list {
+        generated_rules_type = "ALLOWLIST"
+        target_types         = ["TLS_SNI", "HTTP_HOST"]
+        targets              = [".internal.example", "deb.debian.org"]
+      }
+    }
+  }
+}"""
+verify_cmd = "aws ec2 describe-route-tables --query 'RouteTables[].Routes[?DestinationCidrBlock==`0.0.0.0/0`]'"
+rollback_cmd = "Append required verified FQDNs to the egress proxy allowlist rather than opening direct NAT egress."
+source_refs = ["SRC-STRATUS-RED-TEAM", "SRC-HACKINGTHECLOUD", "SRC-NIST-SP-800-53"]
+
+  [[controls.regulations]]
+  id = "pci_dss_4"
+  clause = "1.3.2"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "SC-7(5)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "dora"
+  clause = "Art. 9(2)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_attack"
+  clause = "Exfiltration"
+  level = "recommended"
+
+[[controls]]
+id = "SW-CLD-012"
+title = "Block Public Cloud Object Storage Access and Enforce TLS-Only Bucket Policies"
+domain = "cloud_iam_imds_vpc"
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "low"
+effort = "trivial"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "cloud.public_buckets_blocked"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Account-wide Public Access Block and SecureTransport bucket policies eliminate accidental public data exposure and plaintext transport."
+attack_primitive = "Direct unauthenticated download of sensitive backups, logs, or model artifacts from misconfigured object storage."
+remediation_summary = "Enable S3 Account Public Access Block, GCS Uniform Bucket-Level Access + public access prevention, and deny non-TLS requests."
+artifact_kind = "terraform"
+artifact_snippet = """resource "aws_s3_account_public_access_block" "block_all" {
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
+}"""
+verify_cmd = "aws s3control get-public-access-block --account-id $(aws sts get-caller-identity --query Account --output text)"
+rollback_cmd = "Serve legitimate public static assets via a dedicated CDN origin access control rather than opening account-level bucket access."
+source_refs = ["SRC-CIS-DOCKER-K8S", "SRC-CSA-CCM-4", "SRC-HACKINGTHECLOUD"]
+
+  [[controls.regulations]]
+  id = "gdpr"
+  clause = "Art. 25"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "soc2"
+  clause = "CC6.6"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "iso27001"
+  clause = "A.8.12"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-CLD-013"
+title = "Enforce Immutable Multi-Region Cloud Audit Logs and Continuous IAM Graph Audits"
+domain = "cloud_iam_imds_vpc"
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "none"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-CLD-008"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "cloud.immutable_audit_trail"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Log-file validation and Object Lock WORM buckets preserve forensic evidence even if an attacker compromises a workload account."
+attack_primitive = "Post-compromise log deletion or tampering masking cloud IAM escalation and data access."
+remediation_summary = "Enable multi-region CloudTrail/Cloud Audit Logs with log-file validation, KMS encryption, and S3 Object Lock Compliance mode in a dedicated log-archive account."
+artifact_kind = "terraform"
+artifact_snippet = """resource "aws_cloudtrail" "org_trail" {
+  name                       = "shearwall-org-trail"
+  s3_bucket_name             = var.worm_log_bucket
+  is_multi_region_trail      = true
+  is_organization_trail      = true
+  enable_log_file_validation = true
+  kms_key_id                 = aws_kms_key.data_cmk.arn
+}"""
+verify_cmd = "aws cloudtrail describe-trails --query 'trailList[].[Name,IsMultiRegionTrail,LogFileValidationEnabled]'"
+rollback_cmd = "Audit trails should remain enabled continuously; adjust event selectors only for noise reduction."
+source_refs = ["SRC-STRATUS-RED-TEAM", "SRC-NIST-SP-800-53", "SRC-CSA-CCM-4"]
+
+  [[controls.regulations]]
+  id = "sox_itgc"
+  clause = "Audit Trail Integrity"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "dora"
+  clause = "Art. 10"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "india_cert_in"
+  clause = "Sec. 4 Log Retention"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_d3fend"
+  clause = "Detect"
+  level = "recommended"

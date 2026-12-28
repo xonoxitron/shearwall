@@ -1,0 +1,16 @@
+# Tier 4 AI Host - Unhardened Ollama Inference Service (exposed wildcard bind)
+[Unit]
+Description=Ollama Local LLM Inference Daemon
+After=network-online.target
+
+[Service]
+Type=simple
+Environment="OLLAMA_HOST=0.0.0.0:11434"
+Environment="OLLAMA_ORIGINS=*"
+ExecStart=/usr/local/bin/ollama serve
+Restart=always
+NoNewPrivileges=no
+ProtectSystem=no
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,512 @@
+domain = "boot_uefi_silicon_rot"
+
+[[controls]]
+id = "SW-BOOT-001"
+title = "Enforce UEFI Secure Boot with Verified Non-Test Platform Key (PK)"
+domain = "boot_uefi_silicon_rot"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "high"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "boot.uefi_secure_boot_pk"
+probe_op = "eq"
+probe_expected = "enabled_verified_pk"
+rationale = "Authenticates pre-OS UEFI bootloaders and rejects firmware signed with leaked OEM test keys."
+attack_primitive = "Leaked OEM reference Platform Keys ('DO NOT TRUST') letting attackers sign arbitrary UEFI bootkits (Binarly PKfail, CVE-2024-8105)."
+remediation_summary = "Enable UEFI Secure Boot, audit the active PK subject with efi-readvar, and replace any test/PKfail Platform Key via BIOS update or custom PK enrollment."
+artifact_kind = "grub"
+artifact_snippet = "# Verify Secure Boot enabled and PK is not a leaked test key:\nmokutil --sb-state\nefi-readvar -v PK | grep -iE 'DO NOT TRUST|DO NOT SHIP|AMI Test' && echo 'PKFAIL DETECTED'"
+verify_cmd = "mokutil --sb-state | grep -q 'SecureBoot enabled' && ! efi-readvar -v PK 2>/dev/null | grep -qiE 'DO NOT TRUST|DO NOT SHIP'"
+rollback_cmd = "Re-enroll vendor production PK or backup custom PK from UEFI firmware menu."
+source_refs = ["SRC-BINARLY-PKFAIL", "SRC-ESET-BLACKLOTUS", "SRC-CIS-LINUX"]
+
+  [[controls.regulations]]
+  id = "cis_benchmarks"
+  clause = "CIS Linux §1.4 Bootloader Security"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "disa_stig"
+  clause = "RHEL-09-212010"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "SI-7(6)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_attack"
+  clause = "Persistence"
+  level = "recommended"
+
+[[controls]]
+id = "SW-BOOT-002"
+title = "Maintain Current UEFI KEK and DBX Revocation Lists"
+domain = "boot_uefi_silicon_rot"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "medium"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-BOOT-001"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "boot.uefi_dbx_current"
+probe_op = "eq"
+probe_expected = "up_to_date"
+rationale = "Revokes previously signed but vulnerable EFI bootloaders so attackers cannot downgrade bootmgr or shim to bypass Secure Boot."
+attack_primitive = "Bring-your-own-vulnerable-bootloader downgrade bypassing Secure Boot and BitLocker (ESET BlackLotus CVE-2022-21894; bitpixie CVE-2023-21563)."
+remediation_summary = "Apply latest UEFI DBX and KEK revocation updates via fwupdmgr update (Linux) or Windows Secure Boot DBX servicing."
+artifact_kind = "ansible"
+artifact_snippet = "fwupdmgr refresh --force && fwupdmgr get-updates && fwupdmgr update -y"
+verify_cmd = "fwupdmgr security --json | grep -q 'org.freedesktop.fwupd.hsi.Uefi.Dbx'"
+rollback_cmd = "DBX revocations are monotonic; ensure current OS bootloader and recovery media are updated before applying DBX."
+source_refs = ["SRC-ESET-BLACKLOTUS", "SRC-BITPIXIE-38C3"]
+
+  [[controls.regulations]]
+  id = "cisa_kev"
+  clause = "CVE-2022-21894 / CVE-2023-21563 Remediation"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "SI-2 / SI-7"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nis2"
+  clause = "Art. 21(2)(e)"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-BOOT-003"
+title = "Patch UEFI Firmware Against LogoFAIL and Disable Untrusted Option ROMs"
+domain = "boot_uefi_silicon_rot"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "medium"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-BOOT-001"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "boot.uefi_option_roms_disabled"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Eliminates pre-OS DXE memory corruption via custom boot logo parsers and untrusted PCIe Option ROM execution."
+attack_primitive = "UEFI DXE BMP/JPEG/PNG boot logo parser vulnerabilities achieving persistent pre-OS code execution (Binarly LogoFAIL)."
+remediation_summary = "Apply vendor UEFI firmware updates patching DXE image parsers, disable custom splash logos, and disable third-party PCIe/PXE Option ROM loading."
+artifact_kind = "ansible"
+artifact_snippet = "# BIOS/UEFI policy: Disable Custom Boot Logo, Disable Legacy/Third-Party PCIe Option ROMs, apply LVFS BIOS update\nfwupdmgr get-devices && fwupdmgr update"
+verify_cmd = "fwupdmgr security | grep -E 'HSI:'"
+rollback_cmd = "Re-enable only signed storage HBA Option ROMs required for root disk boot."
+source_refs = ["SRC-BINARLY-LOGOFAIL", "SRC-ESET-BLACKLOTUS"]
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "SI-7(1)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "iso27001"
+  clause = "Annex A.8.8"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "fedramp"
+  clause = "SI-7"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-BOOT-004"
+title = "Enforce Silicon Hardware Root of Trust Boot Verification"
+domain = "boot_uefi_silicon_rot"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "critical"
+blast_radius = "none"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "boot.silicon_rot_verified"
+probe_op = "eq"
+probe_expected = "enabled"
+rationale = "Anchors UEFI/BMC firmware integrity directly in immutable silicon fuses (Intel Boot Guard, AMD HVB, OpenTitan, Caliptra)."
+attack_primitive = "SPI flash implant rewriting UEFI firmware volumes below OS and Secure Boot visibility."
+remediation_summary = "Verify Intel Boot Guard Verified+Measured mode, AMD Hardware Validated Boot (HVB), or OpenTitan/Caliptra RoT enforcement via fwupd HSI."
+artifact_kind = "ansible"
+artifact_snippet = "# Verify Silicon Hardware Root of Trust status via fwupd Host Security ID\nfwupdmgr security --force"
+verify_cmd = "fwupdmgr security | grep -E 'Intel BootGuard|AMD.*Boot|SPI lock'"
+rollback_cmd = "Hardware silicon RoT configuration is read-only verified at procurement/provisioning."
+source_refs = ["SRC-OPENTITAN-CALIPTRA", "SRC-BINARLY-PKFAIL"]
+
+  [[controls.regulations]]
+  id = "spdm_ccc"
+  clause = "Hardware RoT Boot Attestation"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "rand_sl"
+  clause = "SL4 Hardware Root of Trust"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "SR-11 / SI-7"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-BOOT-005"
+title = "Require TPM 2.0 PCR Measured Boot with Pre-Boot PIN Authentication"
+domain = "boot_uefi_silicon_rot"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "critical"
+blast_radius = "medium"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-BOOT-001", "SW-BOOT-002"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "boot.tpm2_pcr_pin"
+probe_op = "eq"
+probe_expected = "pcr_and_pin"
+rationale = "Prevents passive physical SPI/LPC bus sniffing from recovering unsealed disk encryption keys on boot."
+attack_primitive = "Physical SPI/LPC bus sniffing against discrete TPMs extracting unencrypted VMK/LUKS keys (stacksmashing pico-tpmsniffer)."
+remediation_summary = "Bind LUKS2/BitLocker keys to TPM 2.0 PCRs 0,2,4,7 plus a user pre-boot PIN (--tpm2-with-pin=yes or TPMAndPin), preferring on-die fTPM."
+artifact_kind = "ansible"
+artifact_snippet = "systemd-cryptenroll --tpm2-device=auto --tpm2-pcrs=0+2+4+7 --tpm2-with-pin=yes /dev/nvme0n1p2"
+verify_cmd = "cryptsetup luksDump /dev/nvme0n1p2 | grep -q '\"tpm2-pin\":true'"
+rollback_cmd = "Retain offline recovery keyslot in hardware vault before modifying TPM2 PCR bindings."
+source_refs = ["SRC-STACKSMASHING-TPM", "SRC-BITPIXIE-38C3"]
+
+  [[controls.conflicts]]
+  when_workload = "kubernetes"
+  action = "adapt"
+  adapted_value = "ftpm_or_tang_nbde_with_tpm2_hmac"
+  rationale = "Unattended datacenter worker nodes require automated reboot without interactive console PIN entry."
+  compensating_controls = ["SW-BOOT-006", "SW-BOOT-010"]
+
+  [[controls.regulations]]
+  id = "gdpr"
+  clause = "Art. 32(1)(a)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "hipaa"
+  clause = "45 CFR §164.312(a)(2)(iv)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "anssi_bp028"
+  clause = "R30 Disk Encryption"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-BOOT-006"
+title = "Enable Linux Kernel TPM 2.0 Bus Session HMAC Encryption"
+domain = "boot_uefi_silicon_rot"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "none"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "kernel.config.tcg_tpm2_hmac"
+probe_op = "eq"
+probe_expected = "y"
+rationale = "Cryptographically encrypts and authenticates Linux-to-TPM SPI/LPC bus transactions against physical bus interposers."
+attack_primitive = "Active/passive discrete TPM SPI bus interposer intercepting unencrypted TPM2_Unseal responses (stacksmashing pico-tpmsniffer)."
+remediation_summary = "Run Linux >= 6.10 with CONFIG_TCG_TPM2_HMAC=y enabled so all TPM2 unseal/PCR transactions use salted HMAC/AES bus sessions."
+artifact_kind = "kernel_cmdline"
+artifact_snippet = "# Kernel Kconfig: CONFIG_TCG_TPM2_HMAC=y (enabled by default in Linux >= 6.10)"
+verify_cmd = "zgrep -q 'CONFIG_TCG_TPM2_HMAC=y' /proc/config.gz || grep -q 'CONFIG_TCG_TPM2_HMAC=y' /boot/config-$(uname -r)"
+rollback_cmd = "Boot previous kernel if broken discrete TPM firmware rejects salted HMAC sessions."
+source_refs = ["SRC-LINUX-TPM2-HMAC", "SRC-STACKSMASHING-TPM"]
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "SC-28 / PE-3"
+  level = "recommended"
+
+  [[controls.regulations]]
+  id = "spdm_ccc"
+  clause = "TPM Bus Confidentiality"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_d3fend"
+  clause = "Harden"
+  level = "recommended"
+
+[[controls]]
+id = "SW-BOOT-007"
+title = "Enforce IOMMU Strict Invalidation and PCIe ACS DMA Isolation"
+domain = "boot_uefi_silicon_rot"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "medium"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "boot.iommu_strict"
+probe_op = "eq"
+probe_expected = "enabled"
+rationale = "Confines every PCIe and Thunderbolt peripheral to explicitly mapped DMA pages and prevents peer-to-peer bus bypass."
+attack_primitive = "Malicious PCIe/M.2/Thunderbolt peripherals reading or patching host kernel memory via raw DMA (Frisk PCILeech; Markettos Thunderclap NDSS 2019)."
+remediation_summary = "Enable Intel VT-d or AMD-Vi and PCIe ACS in BIOS, and boot Linux with intel_iommu=on iommu.strict=1 iommu.passthrough=0."
+artifact_kind = "kernel_cmdline"
+artifact_snippet = "intel_iommu=on amd_iommu=on iommu.strict=1 iommu.passthrough=0"
+verify_cmd = "grep -q 'iommu.strict=1' /proc/cmdline && ls /sys/kernel/iommu_groups/ | grep -q '^[0-9]'"
+rollback_cmd = "Remove iommu.strict=1 only on vetted single-tenant GPUDirect RDMA fabrics with hardware isolation."
+source_refs = ["SRC-FRISK-PCILEECH", "SRC-MARKETTOS-THUNDERCLAP", "SRC-KSPP-SETTINGS"]
+
+  [[controls.conflicts]]
+  when_workload = "gpudirect_rdma"
+  action = "adapt"
+  adapted_value = "iommu_pt_inside_single_tenant_pkey_mig"
+  rationale = "Strict IOMMU TLB invalidation can penalize GPUDirect RDMA collective training throughput."
+  compensating_controls = ["SW-BOOT-008", "SW-NET-013"]
+
+  [[controls.regulations]]
+  id = "kspp"
+  clause = "KSPP IOMMU DMA Hardening"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "SC-39 / PE-18"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "rand_sl"
+  clause = "SL4 DMA Isolation"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-BOOT-008"
+title = "Enforce Pre-Boot DMA Protection and Thunderbolt Security Level SL2/SL3"
+domain = "boot_uefi_silicon_rot"
+tiers = ["t2_workstation_server", "t4_ai_agent_mcp_host"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-BOOT-007"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "boot.thunderbolt_security_level"
+probe_op = "in_set"
+probe_expected = "secure,dponly,none_disabled"
+rationale = "Requires cryptographic authorization before external Thunderbolt/USB4 peripherals can establish PCIe tunnels."
+attack_primitive = "Evil-maid Thunderbolt/USB4 dock attaching raw PCIe DMA adapter before or after OS login (PCILeech / Thunderclap)."
+remediation_summary = "Enable UEFI Pre-Boot DMA Protection and set Thunderbolt security level to SL2 (Secure Connect) or SL3 (DisplayPort/USB only), verified via boltctl."
+artifact_kind = "ansible"
+artifact_snippet = "# Enable UEFI Pre-Boot DMA Protection & Thunderbolt SL2/SL3; enforce boltctl authorization\nboltctl list"
+verify_cmd = "cat /sys/bus/thunderbolt/devices/domain0/security 2>/dev/null | grep -qE 'secure|dponly|usbonly'"
+rollback_cmd = "Explicitly enroll authorized docking stations with boltctl enroll <uuid>."
+source_refs = ["SRC-FRISK-PCILEECH", "SRC-MARKETTOS-THUNDERCLAP"]
+
+  [[controls.regulations]]
+  id = "cis_benchmarks"
+  clause = "CIS Endpoint DMA Protection"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "disa_stig"
+  clause = "WN11-CC-000070"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "iso27001"
+  clause = "Annex A.8.1"
+  level = "recommended"
+
+[[controls]]
+id = "SW-BOOT-009"
+title = "Deploy ECC DRAM with DDR5 RFM/DRFM and Restrict /proc/self/pagemap"
+domain = "boot_uefi_silicon_rot"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "none"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "hw.ecc_dram_rfm"
+probe_op = "eq"
+probe_expected = "enabled"
+rationale = "Mitigates and detects Rowhammer bit-flip attacks crossing page-table and multi-tenant memory boundaries."
+attack_primitive = "Non-uniform DRAM activation patterns bypassing TRR to flip page-table or RSA key bits (TRRespass S&P 2020; Blacksmith S&P 2022; ZenHammer USENIX 2024)."
+remediation_summary = "Provision ECC DRAM with DDR5 RFM/DRFM enabled in BIOS, monitor EDAC corrected/uncorrected counts, and restrict pagemap to CAP_SYS_ADMIN."
+artifact_kind = "ansible"
+artifact_snippet = "# BIOS: Enable ECC Scrubbing, DDR5 RFM & Directed Refresh Management (DRFM)\n# OS: Enable edac-utils alerting on uncorrected/high-rate corrected memory errors"
+verify_cmd = "dmidecode -t memory | grep -qiE 'Error Correction Type:.*ECC' && edac-util -s"
+rollback_cmd = "Hardware DRAM capability audited at host provisioning; BIOS RFM settings reversible on reboot."
+source_refs = ["SRC-FRIGO-TRRESPASS", "SRC-JATTKE-BLACKSMITH", "SRC-ZENHAMMER-SEC24"]
+
+  [[controls.regulations]]
+  id = "rand_sl"
+  clause = "SL4/SL5 Physical Memory Integrity"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "iso27001"
+  clause = "Annex A.8.13"
+  level = "recommended"
+
+  [[controls.regulations]]
+  id = "mitre_d3fend"
+  clause = "Harden"
+  level = "recommended"
+
+[[controls]]
+id = "SW-BOOT-010"
+title = "Enable Hardware Memory Encryption (SME/TME-MK) and UEFI MOR Lock"
+domain = "boot_uefi_silicon_rot"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "hw.memory_encryption"
+probe_op = "eq"
+probe_expected = "enabled"
+rationale = "Encrypts DRAM contents inline with ephemeral silicon keys and clears memory on unclean reboot to stop cold-boot key recovery."
+attack_primitive = "Physical DIMM freeze and extraction recovering disk or TLS keys from residual DRAM charge (Halderman et al. USENIX Sec 2008)."
+remediation_summary = "Enable AMD TSME/SME or Intel TME/TME-MK in BIOS, enforce UEFI Memory Overwrite Request (MOR), and disable S3 suspend on high-assurance hosts."
+artifact_kind = "ansible"
+artifact_snippet = "# BIOS: Enable AMD TSME / Intel TME-MK\n# Disable S3 sleep on servers: systemctl mask sleep.target suspend.target hibernate.target"
+verify_cmd = "dmesg | grep -qiE 'AMD Memory Encryption|x86/tme: enabled'"
+rollback_cmd = "Unmask sleep.target on laptops while retaining hardware memory encryption and pre-boot TPM+PIN."
+source_refs = ["SRC-HALDERMAN-COLDBOOT", "SRC-OPENTITAN-CALIPTRA"]
+
+  [[controls.regulations]]
+  id = "gdpr"
+  clause = "Art. 32(1)(a)"
+  level = "recommended"
+
+  [[controls.regulations]]
+  id = "rand_sl"
+  clause = "SL4 Memory Confidentiality"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "spdm_ccc"
+  clause = "DRAM Inline Encryption"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-BOOT-011"
+title = "Protect GRUB2 Bootloader with PBKDF2 Password and Disable USB/PXE Boot"
+domain = "boot_uefi_silicon_rot"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "medium"
+effort = "trivial"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "boot.grub_password_set"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Stops local console users from editing kernel parameters to drop into single-user root shells or disable LSMs."
+attack_primitive = "Console GRUB edit appending init=/bin/sh or selinux=0/apparmor=0 to gain unauthenticated root access (CIS / DISA STIG)."
+remediation_summary = "Set GRUB2 superuser and grub-mkpasswd-pbkdf2 hash in /etc/grub.d/40_custom, chmod 0600 /boot/grub/grub.cfg, and lock UEFI boot order."
+artifact_kind = "grub"
+artifact_snippet = "# /etc/grub.d/40_custom\nset superusers=\"bootadmin\"\npassword_pbkdf2 bootadmin grub.pbkdf2.sha512.10000.<HASH>"
+verify_cmd = "grep -q '^password_pbkdf2' /boot/grub/grub.cfg || grep -q '^password_pbkdf2' /boot/grub2/user.cfg"
+rollback_cmd = "Remove superuser stanza in /etc/grub.d/40_custom and re-run update-grub if recovering via rescue media."
+source_refs = ["SRC-CIS-LINUX", "SRC-DISA-STIG", "SRC-ANSSI-BP028"]
+
+  [[controls.regulations]]
+  id = "cis_benchmarks"
+  clause = "CIS Linux §1.4.1 / §1.4.2"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "disa_stig"
+  clause = "RHEL-09-212020"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "anssi_bp028"
+  clause = "R26 Bootloader Authentication"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-BOOT-012"
+title = "Patch Intel CSME / AMD AGESA SMM Firmware and Enforce SMI Lock"
+domain = "boot_uefi_silicon_rot"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "medium"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "boot.smm_csme_patched"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Closes Ring -2 SMM and Ring -3 management-engine privilege escalations that survive OS reinstalls."
+attack_primitive = "AMD SMM TClose exploitation (IOActive Sinkclose CVE-2023-31315) and Intel ME remote/local privilege bugs (Positive Technologies CVE-2017-5705)."
+remediation_summary = "Deploy latest vendor AMD AGESA/PI or Intel CSME firmware updates, enforce BIOS SMI Lock and SPI Flash Write Lock, and disable unused AMT."
+artifact_kind = "ansible"
+artifact_snippet = "# Apply LVFS/OEM BIOS + CSME/AGESA updates and disable Intel AMT provisioning if unused\nfwupdmgr refresh && fwupdmgr update -y"
+verify_cmd = "fwupdmgr security | grep -E 'SPI lock|Intel CSME|AMD'"
+rollback_cmd = "Firmware security patches are typically anti-rollback protected; validate on staging host first."
+source_refs = ["SRC-IOACTIVE-SINKCLOSE", "SRC-PT-INTEL-ME"]
+
+  [[controls.regulations]]
+  id = "nis2"
+  clause = "Art. 21(2)(e)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "SI-2 / SI-7"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "cisa_kev"
+  clause = "Platform Firmware Patch Baseline"
+  level = "recommended"

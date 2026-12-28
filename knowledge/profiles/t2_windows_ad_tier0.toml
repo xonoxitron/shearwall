@@ -1,0 +1,25 @@
+id = "t2_windows_ad_tier0"
+title = "Tier 2: Windows Server Active Directory Domain Controller & Tier-0 PAW"
+tier = "t2_workstation_server"
+profile = "l2_hardened"
+description = "Enterprise Windows Server Domain Controller and Tier-0 administrative host hardened against AD CS ESC1-ESC15, Kerberos delegation, NTLM relay, BYOVD, and credential theft."
+os = "windows"
+arch = "x86_64"
+workloads = []
+regulations = ["cis_benchmarks", "disa_stig", "asd_essential_8", "nist_800_53", "iso27001", "soc2", "nis2", "dora", "pci_dss_4", "hipaa", "cmmc_2", "uk_ncsc_caf", "cisa_kev"]
+
+[sample_facts]
+"boot.uefi_secure_boot_pk" = "enabled_verified_pk"
+"boot.uefi_dbx_current" = "outdated"
+"boot.tpm2_pcr_pin" = "tpm_only"
+"boot.iommu_strict" = "enabled"
+"boot.thunderbolt_security_level" = "user"
+"windows.adcs.hardened" = "esc1_and_http_exposed"
+"windows.ad.kerberos_hardened" = "rc4_and_unconstrained_present"
+"windows.smb_ldap_epa_ntlm" = "unsigned_ntlm_enabled"
+"windows.vbs_hvci_credguard_ppl" = "disabled"
+"windows.wdac_and_driver_blocklist" = "audit_only"
+"windows.powershell_clm_sbl" = "full_language_unlogged"
+"windows.ad.tier0_paw_silos" = "unisolated"
+"windows.bitlocker_no_smbv1" = "tpm_only_smbv1_off"
+"tls.min_version_and_ciphers" = "tls12_legacy"

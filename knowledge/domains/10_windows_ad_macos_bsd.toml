@@ -1,0 +1,588 @@
+domain = "windows_ad_macos_bsd"
+
+[[controls]]
+id = "SW-OS-001"
+title = "Eliminate AD CS ESC1-ESC15 Risks and Enforce StrongCertificateBindingEnforcement=2"
+domain = "windows_ad_macos_bsd"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "medium"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "windows.adcs.hardened"
+probe_op = "eq"
+probe_expected = "strong_binding_no_esc"
+rationale = "Stops unprivileged domain users from forging Domain Admin PKINIT Kerberos certificates through misconfigured AD CS templates or HTTP web enrollment."
+attack_primitive = "AD CS template SAN spoofing, ACL abuse, and Schema v1 policy injection (SpecterOps Certified Pre-Owned ESC1-ESC8; TrustedSec ESC15 CVE-2024-49019)."
+remediation_summary = "Strip CT_FLAG_ENROLLEE_SUPPLIES_SUBJECT and unsafe WriteDACL/WriteOwner ACLs, disable HTTP Web Enrollment (enforce HTTPS+EPA), lock Schema v1 templates, patch CVE-2024-49019, and set StrongCertificateBindingEnforcement=2 on all DCs."
+artifact_kind = "powershell"
+artifact_snippet = "Set-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Services\\Kdc' -Name 'StrongCertificateBindingEnforcement' -Value 2 -Type DWord\n# Audit templates for CT_FLAG_ENROLLEE_SUPPLIES_SUBJECT and remove HTTP certsrv"
+verify_cmd = "Get-ItemPropertyValue -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Services\\Kdc' -Name 'StrongCertificateBindingEnforcement'"
+rollback_cmd = "Set StrongCertificateBindingEnforcement=1 (Compatibility mode) temporarily only while migrating legacy non-SID certificates."
+source_refs = ["SRC-SPECTEROPS-ADCS", "SRC-TRUSTEDSEC-ESC15"]
+
+  [[controls.regulations]]
+  id = "cisa_kev"
+  clause = "CVE-2024-49019 / ADCS Hardening"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "cis_benchmarks"
+  clause = "CIS Windows Server ADCS Security"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "IA-5(2)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_attack"
+  clause = "Privilege Escalation"
+  level = "recommended"
+
+[[controls]]
+id = "SW-OS-002"
+title = "Eliminate Unconstrained Kerberos Delegation, Enforce AES-256/FAST and Protected Users"
+domain = "windows_ad_macos_bsd"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "medium"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "windows.ad.kerberos_hardened"
+probe_op = "eq"
+probe_expected = "aes256_no_unconstrained"
+rationale = "Prevents TGT harvesting, S4U2Proxy delegation abuse, and RC4 Kerberoasting across Active Directory domains."
+attack_primitive = "Unconstrained/RBCD Kerberos delegation impersonation and S4U forwardable flag bypass (SpecterOps; Shamir Bronze Bit CVE-2020-17049)."
+remediation_summary = "Remove TRUSTED_FOR_DELEGATION from all non-DC hosts, enroll privileged admins in Protected Users, restrict msDS-AllowedToActOnBehalfOfOtherIdentity writes, and enforce AES-256 + Kerberos Armoring (FAST)."
+artifact_kind = "powershell"
+artifact_snippet = "Get-ADComputer -Filter {TrustedForDelegation -eq $true -and PrimaryGroupID -ne 516} | Set-ADAccountControl -TrustedForDelegation $false\n# Add all Tier-0/1 admins to 'Protected Users' and disable RC4-HMAC"
+verify_cmd = "(Get-ADComputer -Filter {TrustedForDelegation -eq $true -and PrimaryGroupID -ne 516}).Count -eq 0"
+rollback_cmd = "Migrate legacy service to Resource-Based Constrained Delegation (RBCD) scoped strictly to target SPNs."
+source_refs = ["SRC-SHAMIR-BRONZEBIT", "SRC-SPECTEROPS-BLOODHOUND"]
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "IA-2 / SC-13"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "asd_essential_8"
+  clause = "Restrict Administrative Privileges"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nis2"
+  clause = "Art. 21(2)(i)"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-OS-003"
+title = "Enforce SMB Signing, LDAP Signing/Channel Binding, EPA and NTLM Restrictions"
+domain = "windows_ad_macos_bsd"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "medium"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "windows.smb_ldap_epa_ntlm"
+probe_op = "eq"
+probe_expected = "signed_epa_ntlm_restricted"
+rationale = "Neutralizes NTLM relay escalation from RPC coercion attacks against SMB, LDAP, IIS, and AD CS endpoints."
+attack_primitive = "Unauthenticated MS-EFSRPC/MS-RPRN authentication coercion relayed to unsigned SMB/LDAP/ADCS (topotam PetitPotam CVE-2021-36942)."
+remediation_summary = "Require SMB Signing, LDAP Signing, LdapEnforceChannelBinding=2, IIS/ADCS Extended Protection for Authentication (EPA), restrict NTLM via GPO, and filter MS-EFSRPC on DCs."
+artifact_kind = "powershell"
+artifact_snippet = "Set-SmbServerConfiguration -RequireSecuritySignature $true -Force\nSet-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Services\\NTDS\\Parameters' -Name 'LdapEnforceChannelBinding' -Value 2 -Type DWord\nSet-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Services\\NTDS\\Parameters' -Name 'LDAPServerIntegrity' -Value 2 -Type DWord"
+verify_cmd = "(Get-SmbServerConfiguration).RequireSecuritySignature -and ((Get-ItemPropertyValue 'HKLM:\\SYSTEM\\CurrentControlSet\\Services\\NTDS\\Parameters' 'LdapEnforceChannelBinding') -eq 2)"
+rollback_cmd = "Audit NTLM/LDAP event logs in Audit mode before enforcing RestrictNTLMInDomain=DenyAll."
+source_refs = ["SRC-PETITPOTAM-RELAY", "SRC-SPECTEROPS-ADCS", "SRC-DISA-STIG"]
+
+  [[controls.regulations]]
+  id = "cisa_kev"
+  clause = "CVE-2021-36942 Relay Mitigation"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "disa_stig"
+  clause = "WN22-DC-000180 / WN22-SO-000120"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "pci_dss_4"
+  clause = "Req 2.2.7"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-OS-004"
+title = "Enable Windows VBS, HVCI, Credential Guard and LSA Protection (RunAsPPL=1)"
+domain = "windows_ad_macos_bsd"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-BOOT-001"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "windows.vbs_hvci_credguard_ppl"
+probe_op = "eq"
+probe_expected = "running"
+rationale = "Hardware-isolates LSASS NTLM/Kerberos secrets in Virtual Trust Level 1 and stops unsigned kernel code execution."
+attack_primitive = "LSASS credential dumping and kernel driver code injection bypassing OS user-mode EDR hooks (LOLDrivers / VBS)."
+remediation_summary = "Enable Virtualization-Based Security (VBS), HVCI (Memory Integrity), Credential Guard (UEFI lock), and RunAsPPL=1 via GPO/MDM."
+artifact_kind = "powershell"
+artifact_snippet = "Set-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Lsa' -Name 'RunAsPPL' -Value 1 -Type DWord\nSet-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\DeviceGuard' -Name 'EnableVirtualizationBasedSecurity' -Value 1 -Type DWord"
+verify_cmd = "Get-CimInstance -Namespace root\\Microsoft\\Windows\\DeviceGuard -ClassName Win32_DeviceGuard | Select-Object SecurityServicesRunning"
+rollback_cmd = "Use without UEFI lock during staged pilot validation before enabling permanent UEFI lock."
+source_refs = ["SRC-LOLDRIVERS", "SRC-DISA-STIG"]
+
+  [[controls.regulations]]
+  id = "disa_stig"
+  clause = "WN11-CC-000068 / WN11-SO-000145"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "asd_essential_8"
+  clause = "User Application & OS Hardening"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "cis_benchmarks"
+  clause = "CIS Windows §18.9.4 Credential Guard"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-OS-005"
+title = "Enforce WDAC (App Control for Business) and Microsoft Vulnerable Driver Blocklist"
+domain = "windows_ad_macos_bsd"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud"]
+profile = "l2_hardened"
+severity = "critical"
+blast_radius = "medium"
+effort = "high"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-OS-004"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "windows.wdac_and_driver_blocklist"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Blocks untrusted executables, living-off-the-land bypasses, and signed-but-vulnerable BYOVD kernel drivers."
+attack_primitive = "Bring-Your-Own-Vulnerable-Driver (BYOVD) EDR killing and LOLBAS signed-binary execution (LOLDrivers; LOLBAS)."
+remediation_summary = "Deploy Windows Defender Application Control (WDAC) in Enforce mode incorporating Microsoft Recommended Block Rules and Vulnerable Driver Blocklist."
+artifact_kind = "powershell"
+artifact_snippet = "Set-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\CI\\Config' -Name 'VulnerableDriverBlocklistEnable' -Value 1 -Type DWord\n# Deploy signed WDAC base + supplemental policy via MDM/GPO"
+verify_cmd = "(Get-CimInstance -Namespace root\\Microsoft\\Windows\\DeviceGuard -ClassName Win32_DeviceGuard).CodeIntegrityPolicyEnforcementStatus -eq 2"
+rollback_cmd = "Run WDAC policy in Audit mode first to capture legitimate line-of-business signers before switching to Enforce."
+source_refs = ["SRC-LOLDRIVERS", "SRC-LOLBAS"]
+
+  [[controls.regulations]]
+  id = "asd_essential_8"
+  clause = "Application Control ML2/ML3"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "cmmc_2"
+  clause = "CM.L2-3.4.8"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_d3fend"
+  clause = "Harden"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-OS-006"
+title = "Enforce PowerShell Constrained Language Mode, Script Block Logging and AMSI"
+domain = "windows_ad_macos_bsd"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "windows.powershell_clm_sbl"
+probe_op = "eq"
+probe_expected = "constrained_logged"
+rationale = "Strips arbitrary .NET/Win32 API invocation from untrusted PowerShell scripts and records full deobfuscated script execution."
+attack_primitive = "Fileless PowerShell reflective loading and encoded-command post-exploitation bypassing path-only filters (LOLBAS / SpecterOps)."
+remediation_summary = "Enforce PowerShell Constrained Language Mode (via WDAC or __PSLockdownPolicy=4), enable Script Block Logging (Event 4104), disable PowerShell v2, and keep AMSI active."
+artifact_kind = "powershell"
+artifact_snippet = "Disable-WindowsOptionalFeature -Online -FeatureName MicrosoftWindowsPowerShellV2Root -NoRestart\nNew-Item -Path 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\PowerShell\\ScriptBlockLogging' -Force | Out-Null\nSet-ItemProperty -Path 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\PowerShell\\ScriptBlockLogging' -Name 'EnableScriptBlockLogging' -Value 1 -Type DWord"
+verify_cmd = "$ExecutionContext.SessionState.LanguageMode -eq 'ConstrainedLanguage'"
+rollback_cmd = "Sign authorized internal admin scripts with an enterprise code-signing certificate trusted by WDAC."
+source_refs = ["SRC-LOLBAS", "SRC-DISA-STIG"]
+
+  [[controls.regulations]]
+  id = "asd_essential_8"
+  clause = "Configure Microsoft Office & PowerShell Hardening"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "disa_stig"
+  clause = "WN11-CC-000326"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "soc2"
+  clause = "CC7.2"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-OS-007"
+title = "Isolate Tier-0 Active Directory Administration to PAWs and Authentication Silos"
+domain = "windows_ad_macos_bsd"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud"]
+profile = "l2_hardened"
+severity = "critical"
+blast_radius = "medium"
+effort = "high"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-OS-002", "SW-OS-004"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "windows.ad.tier0_paw_silos"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Prevents Domain Admin credentials from ever touching Tier-1 servers or Tier-2 user workstations exposed to phishing and browsing."
+attack_primitive = "Credential theft on lower-tier endpoints traversing attack paths to Domain/Forest Admin (Microsoft EAM / SpecterOps BloodHound)."
+remediation_summary = "Bind Tier-0 identities to AD Authentication Policies/Silos restricted to dedicated hardened PAWs, and deny Tier-0 logon on Tier-1/Tier-2 assets via GPO."
+artifact_kind = "powershell"
+artifact_snippet = "New-ADAuthenticationPolicySilo -Name 'Tier0-PAW-Silo' -Enforce $true -UserAuthenticationPolicy 'Tier0-User-Policy'\n# GPO DenyLogonLocally / DenyNetworkLogon / DenyRemoteInteractiveLogon for Tier-0 admins on Tier-1/2 OUs"
+verify_cmd = "Get-ADAuthenticationPolicySilo -Identity 'Tier0-PAW-Silo' | Select-Object Enforce"
+rollback_cmd = "Maintain an offline hardware-vaulted break-glass Domain Admin account tested quarterly."
+source_refs = ["SRC-SPECTEROPS-BLOODHOUND", "SRC-SHAMIR-BRONZEBIT"]
+
+  [[controls.regulations]]
+  id = "nis2"
+  clause = "Art. 21(2)(i)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "AC-6(2) / SC-32"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "uk_ncsc_caf"
+  clause = "CAF B2.c Privileged Access"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-OS-008"
+title = "Enable BitLocker XTS-AES-256 with TPM+PIN and Disable SMBv1 and WinRM HTTP"
+domain = "windows_ad_macos_bsd"
+tiers = ["t2_workstation_server"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-BOOT-005"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "windows.bitlocker_no_smbv1"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Protects Windows disks against physical theft and SPI sniffing while removing legacy SMBv1 worm and plaintext WinRM surfaces."
+attack_primitive = "Physical BitLocker TPM-only bus sniffing (bitpixie/pico-tpmsniffer) and legacy SMBv1 unauthenticated RCE."
+remediation_summary = "Enable BitLocker XtsAes256 with TPMAndPin protector, disable SMBv1 protocol, and require WinRM HTTPS with AllowUnencrypted=false."
+artifact_kind = "powershell"
+artifact_snippet = "Set-SmbServerConfiguration -EnableSMB1Protocol $false -Force\nEnable-BitLocker -MountPoint 'C:' -EncryptionMethod XtsAes256 -TpmAndPinProtector"
+verify_cmd = "(Get-SmbServerConfiguration).EnableSMB1Protocol -eq $false -and (manage-bde -protectors -get C: | Select-String 'TPMAndPin')"
+rollback_cmd = "Escrow BitLocker recovery key to encrypted vault prior to enforcing TPMAndPin."
+source_refs = ["SRC-STACKSMASHING-TPM", "SRC-BITPIXIE-38C3", "SRC-DISA-STIG"]
+
+  [[controls.regulations]]
+  id = "hipaa"
+  clause = "45 CFR §164.312(a)(2)(iv)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "cis_benchmarks"
+  clause = "CIS Windows §18.10.9 BitLocker"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-OS-009"
+title = "Enforce macOS SIP, Signed System Volume (SSV), AMFI and Gatekeeper Notarization"
+domain = "windows_ad_macos_bsd"
+tiers = ["t2_workstation_server"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "none"
+effort = "trivial"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "macos.sip_ssv_amfi_gatekeeper"
+probe_op = "eq"
+probe_expected = "enabled"
+rationale = "Protects macOS kernel/system integrity via hardware-sealed APFS snapshots and blocks unsigned or unnotarized downloaded binaries."
+attack_primitive = "Unsigned malware execution, system volume tampering, and Gatekeeper quarantine bypasses (Objective-See)."
+remediation_summary = "Verify System Integrity Protection (SIP), Signed System Volume (SSV), AMFI, and Gatekeeper assessments remain enabled and MDM-locked."
+artifact_kind = "macos_defaults"
+artifact_snippet = "spctl --global-enable\n# Verify SIP and SSV enabled (must be enabled in RecoveryOS if disabled)"
+verify_cmd = "csrutil status | grep -q 'enabled' && csrutil authenticated-root status | grep -q 'enabled' && spctl --status | grep -q 'assessments enabled'"
+rollback_cmd = "Never disable SIP/AMFI on production endpoints; use isolated VM for kernel debugging."
+source_refs = ["SRC-OBJECTIVE-SEE-MACOS", "SRC-CIS-LINUX"]
+
+  [[controls.regulations]]
+  id = "cis_benchmarks"
+  clause = "CIS macOS §5.1.1 / §2.6.5"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "soc2"
+  clause = "CC6.8"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-OS-010"
+title = "Enable macOS FileVault 2 Full-Disk Encryption and ALF Firewall Stealth Mode"
+domain = "windows_ad_macos_bsd"
+tiers = ["t2_workstation_server"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "low"
+effort = "trivial"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "macos.filevault_and_alf"
+probe_op = "eq"
+probe_expected = "enabled_stealth"
+rationale = "Encrypts laptop storage with Apple Secure Enclave hardware keys and drops unsolicited inbound probes on untrusted Wi-Fi."
+attack_primitive = "Physical theft of developer laptops exposing SSH keys/source code and local LAN service exploitation."
+remediation_summary = "Enable FileVault 2 with institutional recovery key escrow, enable Application Layer Firewall (ALF) with stealth mode, and disable Remote Login (SSH) unless required."
+artifact_kind = "macos_defaults"
+artifact_snippet = "/usr/libexec/ApplicationFirewall/socketfilterfw --setglobalstate on\n/usr/libexec/ApplicationFirewall/socketfilterfw --setstealthmode on\nsystemsetup -setremotelogin off"
+verify_cmd = "fdesetup status | grep -q 'FileVault is On' && /usr/libexec/ApplicationFirewall/socketfilterfw --getglobalstate | grep -q 'enabled'"
+rollback_cmd = "Allow specific signed developer services through ALF without disabling global firewall."
+source_refs = ["SRC-OBJECTIVE-SEE-MACOS", "SRC-NIST-SP-800-53"]
+
+  [[controls.regulations]]
+  id = "gdpr"
+  clause = "Art. 32(1)(a)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "cis_benchmarks"
+  clause = "CIS macOS §2.2.1 / §2.6.1"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-OS-011"
+title = "Deploy macOS EndpointSecurity Binary Allowlisting (Santa) and MDM TCC Governance"
+domain = "windows_ad_macos_bsd"
+tiers = ["t2_workstation_server"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "medium"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-OS-009"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "macos.santa_and_tcc_mdm"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Stops unauthorized binaries, stealth LaunchAgents, and TCC privacy-database hijacks on macOS engineering endpoints."
+attack_primitive = "macOS TCC bypasses, unsigned infostealers, and unauthorized outbound exfiltration (Objective-See; North Pole Security Santa)."
+remediation_summary = "Deploy Santa in Lockdown (or Monitor-to-Lockdown) mode backed by EndpointSecurity, pair with egress filtering (LuLu), and manage TCC grants strictly via MDM PPPC profiles."
+artifact_kind = "macos_defaults"
+artifact_snippet = "# MDM com.northpolesec.santa profile: ClientMode=2 (LOCKDOWN), EnableBadSignatureProtection=true"
+verify_cmd = "santactl status | grep -qE 'Mode.*(Lockdown|Monitor)'"
+rollback_cmd = "Switch Santa temporarily to Monitor mode when onboarding a new toolchain signing team ID."
+source_refs = ["SRC-SANTA-MACOS", "SRC-OBJECTIVE-SEE-MACOS"]
+
+  [[controls.conflicts]]
+  when_workload = "dev_workstation"
+  action = "adapt"
+  adapted_value = "santa_lockdown_with_scoped_local_dev_signer"
+  rationale = "Developers compile ad-hoc local binaries inside ~/Development and require an explicit scoped signing/path rule."
+  compensating_controls = ["SW-OS-009", "SW-OS-010"]
+
+  [[controls.regulations]]
+  id = "asd_essential_8"
+  clause = "Application Control"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "iso27001"
+  clause = "Annex A.8.19"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-OS-012"
+title = "Enforce macOS Speculation-Hardened Browser Isolation and Lockdown Mode (SLAP/FLOP)"
+domain = "windows_ad_macos_bsd"
+tiers = ["t2_workstation_server"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "low"
+effort = "trivial"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "macos.slap_flop_mitigated"
+probe_op = "eq"
+probe_expected = "patched_isolated"
+rationale = "Mitigates Apple Silicon load-address and load-value data-speculation leaks targeting cross-origin browser credentials."
+attack_primitive = "Apple M2/M3/M4 Load Address Predictor (SLAP) and Load Value Predictor (FLOP) cross-origin browser memory leaks (Georgia Tech & RUB 2025)."
+remediation_summary = "Keep macOS and browser engines updated with site isolation and JIT speculation hardening; enable Apple Lockdown Mode on high-risk endpoints."
+artifact_kind = "macos_defaults"
+artifact_snippet = "# Enforce automatic Rapid Security Responses and browser strict site-isolation policy via MDM\ndefaults write /Library/Preferences/com.apple.SoftwareUpdate CriticalUpdateInstall -bool true"
+verify_cmd = "sw_vers -productVersion && defaults read /Library/Preferences/com.apple.SoftwareUpdate CriticalUpdateInstall"
+rollback_cmd = "Exclude individual internal web apps from Lockdown Mode rather than disabling globally."
+source_refs = ["SRC-SLAP-FLOP", "SRC-OBJECTIVE-SEE-MACOS"]
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "SI-2 / SC-39"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "eu_cra"
+  clause = "Annex I Part I §2(a)"
+  level = "recommended"
+
+[[controls]]
+id = "SW-OS-013"
+title = "Isolate FreeBSD Services in Hardened VNET Jails and Capsicum Sandboxes"
+domain = "windows_ad_macos_bsd"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "low"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "freebsd.vnet_jails_capsicum"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Confines network daemons inside isolated VNET network stacks, per-jail ZFS datasets, and Capsicum capability mode."
+attack_primitive = "Monolithic UNIX daemon compromise pivoting across shared host filesystem and network stacks (Watson et al. USENIX Sec 2010 Capsicum)."
+remediation_summary = "Run exposed FreeBSD services in VNET Jails with enforce_statfs=2, allow.raw_sockets=0, securelevel=2, and prefer Capsicum-enabled daemons."
+artifact_kind = "ansible"
+artifact_snippet = "# /etc/jail.conf.d/app.conf\napp { vnet; enforce_statfs = 2; allow.raw_sockets = 0; allow.mount = 0; securelevel = 2; }"
+verify_cmd = "jls -v && sysctl -n security.jail.param.enforce_statfs"
+rollback_cmd = "Adjust per-jail dataset mount permissions rather than granting allow.mount or raw sockets."
+source_refs = ["SRC-WATSON-CAPSICUM"]
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "SC-39 / AC-6"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_d3fend"
+  clause = "Isolate"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-OS-014"
+title = "Enforce FreeBSD Process Isolation and Kernel Securelevel (see_other_uids=0)"
+domain = "windows_ad_macos_bsd"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "low"
+effort = "trivial"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "freebsd.sysctl_hardened"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Prevents cross-UID process/socket snooping and makes system immutable flags and kernel memory tamper-resistant after boot."
+attack_primitive = "Local reconnaissance across other users' processes and post-compromise modification of immutable binaries or kernel memory."
+remediation_summary = "Set security.bsd.see_other_uids=0, security.bsd.see_other_gids=0, security.bsd.unprivileged_read_msgbuf=0, and kern_securelevel>=1 in /etc/rc.conf and /etc/sysctl.conf."
+artifact_kind = "sysctl"
+artifact_snippet = "security.bsd.see_other_uids=0\nsecurity.bsd.see_other_gids=0\nsecurity.bsd.unprivileged_read_msgbuf=0\nsecurity.bsd.unprivileged_proc_debug=0"
+verify_cmd = "sysctl security.bsd.see_other_uids security.bsd.unprivileged_proc_debug kern.securelevel"
+rollback_cmd = "Lowering kern.securelevel requires a reboot into single-user mode."
+source_refs = ["SRC-WATSON-CAPSICUM"]
+
+  [[controls.regulations]]
+  id = "cis_benchmarks"
+  clause = "CIS FreeBSD Kernel Hardening"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "SI-7 / AC-3"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-OS-015"
+title = "Enforce Native Wayland, Portal Mediation and Unprivileged Bubblewrap Over X11/SUID Firejail"
+domain = "windows_ad_macos_bsd"
+tiers = ["t2_workstation_server"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["dev_workstation"]
+workloads_excluded = []
+probe_key = "linux_desktop.wayland_and_portals"
+probe_op = "eq"
+probe_expected = "wayland_strict_portals"
+rationale = "Eliminates cross-window keylogging, screen sniffing, and SUID sandbox wrapper privilege escalations on Linux workstations."
+attack_primitive = "Legacy X11 global keystroke/screen capture, over-broad Flatpak --filesystem=host grants, and SUID-root Firejail LPEs (Madaidan; Flatkill)."
+remediation_summary = "Run native Wayland with xdg-desktop-portal mediation, revoke Flatpak host filesystem/X11 overrides, and replace SUID-root Firejail with unprivileged Bubblewrap."
+artifact_kind = "ansible"
+artifact_snippet = "flatpak override --user --nofilesystem=host --nosocket=x11 --nosocket=session-bus\n# Verify XDG_SESSION_TYPE=wayland and zero SUID firejail binary"
+verify_cmd = "test \"$XDG_SESSION_TYPE\" = 'wayland' && test ! -u /usr/bin/firejail"
+rollback_cmd = "Grant per-app portal access via xdg-desktop-portal rather than re-enabling X11 or --filesystem=host."
+source_refs = ["SRC-FLATKILL", "SRC-MADAIDAN-LINUX"]
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "SC-39 / AC-6"
+  level = "recommended"
+
+  [[controls.regulations]]
+  id = "mitre_d3fend"
+  clause = "Isolate"
+  level = "recommended"

@@ -1,0 +1,57 @@
+# SHEARWALL
+
+> Silicon-to-Supercluster dynamic hardening engine, read-only live/offline probe, target regulatory coverage bridge (`shearwall-bridge`, `2.9 MiB`), `250`-control / `202`-source / `55`-regulation compile-time validated Knowledge Base, `#![no_std]` Conflict-DAG solver (`54` conflict rules, `0` cycles), `33`-target configuration & assurance compiler, atomic anti-lockout rollback engine, and zero-dep stdio MCP `2025-06-18` server (`16` tools, `32` resources + `4` templates, `5` prompts). Pure Safe Rust (`#![forbid(unsafe_code)]`, MSRV 1.86, Apache-2.0, `90/90` tests PASS, `0` runtime LLMs, `100%` offline).
+
+- Version: `v0.1.0`
+- Repository: `https://github.com/xonoxitron/shearwall`
+- Suite Position: Pillar 5 (9th Flagship Repository) of `@xonoxitron`'s Unified 9-Pillar Cybersecurity Suite (`⚡` ASMIE, `🎯` BORESIGHT, `💀` METAMORPH, `🛡️` BOUNTY-REPORT-STUDIO, `🔥` IRONFORGE, `🏗️` CAISSON, `🔐` CAPLOCK, `⚓` BULKHEAD, `🧱` SHEARWALL)
+- `KB_CORPUS_BLAKE3`: `9da19aeb37dcdde12e477ce48189ec08a17f282b4b8ac2fcb23e29e023a9f436`
+- `KB_CORPUS_SHA256`: `5cc65983bfccc805638db70f8eec1f7bad844acf7a356abf1667684a6cc4bb32`
+- Release Binaries (`--release --locked`, stripped LTO): `shearwall` (`5.6 MiB`), `shearwall-bridge` (`2.9 MiB`)
+
+## Key Documentation
+
+- [README.md](README.md): Overview, live `shearwall demo` & `shearwall-bridge` transcripts, 6-tier `T0..T5` continuum, `18`-domain KB, `55`-regulation crosswalk, MCP setup, measured `--release` benchmarks, and 9-pillar suite map
+- [ARCHITECTURE.md](ARCHITECTURE.md): 7-crate dependency DAG, `#![no_std]` 6-phase Conflict-DAG solver, `RegulatoryCoverageMatrix`, `33` `EmitTarget`s, atomic transactions, and locked cross-suite wire contracts
+- [THREAT_MODEL.md](THREAT_MODEL.md): 6-vector adversarial & operational failure hardening matrix, trust boundaries, and residual risk backstops
+- [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md): End-to-end walkthroughs for `T0..T5`, `shearwall-bridge`, `probe -> diff` loops, and offline `verify-evidence`
+- [docs/DREAM_TEAM_PLAYBOOKS.md](docs/DREAM_TEAM_PLAYBOOKS.md): 6 executable cross-repo playbooks combining all 9 `xonoxitron` pillars and high-ROI subsets over shared wire contracts
+- [docs/SOURCES.md](docs/SOURCES.md): Complete `202`-source bibliography (`41` papers, `51` writeups, `24` advisories, `79` standards, `4` RFCs, `3` kernel docs) generated directly from `knowledge/sources.toml`
+- [docs/BRAND_AND_SEO.md](docs/BRAND_AND_SEO.md): Official WCAG 2.1 AA/AAA Dark/Light palette, 8-SVG inventory, GitHub metadata, SEO topics, and verified headline proof points
+- [skills/shearwall/SKILL.md](skills/shearwall/SKILL.md): Installable AI Agent Skill for Claude Code, Cursor, Codex, and Antigravity
+- [AGENTS.md](AGENTS.md): Autonomous coding & continuous-hardening operational invariants and verification gates
+- [SECURITY.md](SECURITY.md): TCB scope, private vulnerability reporting, and EU CRA Article 14 disclosure SLAs
+
+## Workspace Crates & Verified Metrics (`90 / 90` Tests PASS)
+
+- `crates/shearwall-core` (`20/20` `#![no_std]` + `wasm32`): Schema (`ComputeTier` `T0..T5`, `55` `RegulationId`s, `SystemSnapshot`, `RegulatoryCoverageMatrix`, `SnapshotDiff`, `EvidenceBundleV1`, `JustificationEntry`, `RtmRow`), 6-phase Conflict-DAG solver, and offline Merkle verifier
+- `crates/shearwall-kb` (`14/14` incl. 1 doctest): `build.rs` compile-time validated `18`-domain / `250`-control KB + `202` primary sources + `10` reference profiles + `770` clause links + `54` conflict rules + baked `KB_CORPUS_BLAKE3`
+- `crates/shearwall-probe` (`20/20`): Live (Linux/macOS/Windows) & offline (MCU `sdkconfig`/`prj.conf`/`lwipopts.h`/`mbedtls_config.h`/ELF, K8s/Docker/Terraform, Redfish/Slurm) read-only probe emitting privacy-redacted BLAKE3+SHA-256 `shearwall.snapshot/v1`
+- `crates/shearwall-emit` (`13/13`): `33` deterministic `EmitTarget` compilers (MCU firmware/C headers, OS/K8s/Cloud/Redfish/Slurm, 9-pillar suite policies, zero-JS HTML+SVG dashboard, print-ready `dossier-html`, `rtm-csv`/`rtm-json`, `agent-report.json`, `SARIF 2.1.0`, `OSCAL 1.1.2`, `evidence-bundle`)
+- `crates/shearwall-txn` (`13/13`): `--dry-run` default, SSH anti-lockout canary (`21` anti-lockout controls), irreversible hardware fuse gate (`14` quorum-gated / `4` irreversible via `IntentSeal/v1`), atomic apply/rollback, Ed25519 `verify_strict` receipts, offline `verify-evidence`
+- `crates/shearwall-mcp` (`5/5`): Zero-dep stdio JSON-RPC 2.0 MCP `2025-06-18` server (`16` tools, `32` resources + `4` templates, `5` prompts, dual NDJSON + LSP `Content-Length` `<= 16 MiB`, nesting depth `<= 64`, `\u0000` ban, canonical `--workspace-dir`)
+- `crates/shearwall-cli` (`5/5` E2E): Static binaries `shearwall` (`5.6 MiB`, `18` subcommands, global `--json`) and `shearwall-bridge` (`2.9 MiB`, drop-in target regulatory oracle + `sh`/`ps1`/`mcu-c` zero-install collectors)
+
+## Measured `--release` Benchmarks (`x86_64` Linux)
+
+- `solve_playbook_t0_esp32s3`: `380 us` p50 (`2,551 ops/s`)
+- `solve_playbook_t3_k8s_cilium`: `756 us` p50 (`1,155 ops/s`)
+- `kb_search_250_controls`: `875 us` p50 (`1,085 ops/s`)
+- `solve_playbook_t5_frontier_gpu`: `955 us` p50 (`918 ops/s`)
+- `assess_and_55_reg_matrix_t0`: `1.6 ms` p50 (`551 ops/s`)
+- `assess_and_55_reg_matrix_t5`: `3.1 ms` p50 (`308 ops/s`)
+- `emit_dashboard_html_and_sarif`: `12.5 ms` p50 (`72 ops/s`)
+- `evidence_merkle_reverify_offline`: `23.8 ms` p50 (`37 ops/s`)
+
+## Essential Commands
+
+```bash
+cargo build --release --locked --bin shearwall --bin shearwall-bridge
+shearwall-bridge --json
+shearwall probe --out baseline.snap.json
+shearwall audit --snapshot baseline.snap.json --regulation all --html report.html --sarif audit.sarif --oscal oscal.json
+shearwall diff baseline.snap.json current.snap.json --fail-on-regression
+shearwall verify-evidence evidence-bundle.json --json
+shearwall mcp --workspace-dir .
+python3 -B scripts/check_repo.py --strict-security
+```

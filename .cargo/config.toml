@@ -1,0 +1,6 @@
+# Cargo workspace configuration for SHEARWALL
+
+[alias]
+check-nostd = "check -p shearwall-core --no-default-features"
+test-nostd = "test -p shearwall-core --no-default-features"
+lint-all = "clippy --workspace --all-targets -- -D warnings"

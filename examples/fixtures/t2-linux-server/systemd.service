@@ -1,0 +1,16 @@
+# Tier 2 Linux application systemd service (unhardened baseline)
+[Unit]
+Description=Example Web API Service
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/api-server --listen 0.0.0.0:8080
+Restart=on-failure
+NoNewPrivileges=no
+DynamicUser=no
+ProtectSystem=no
+PrivateTmp=no
+
+[Install]
+WantedBy=multi-user.target

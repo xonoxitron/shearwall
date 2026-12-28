@@ -1,0 +1,89 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/shearwall-core",
+    "crates/shearwall-kb",
+    "crates/shearwall-probe",
+    "crates/shearwall-txn",
+    "crates/shearwall-emit",
+    "crates/shearwall-mcp",
+    "crates/shearwall-cli",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.86"
+license = "Apache-2.0"
+authors = ["Matteo Pisani (@xonoxitron)"]
+homepage = "https://github.com/xonoxitron/shearwall"
+repository = "https://github.com/xonoxitron/shearwall"
+keywords = ["security", "hardening", "compliance", "oscal", "mcp"]
+categories = ["command-line-utilities", "development-tools", "cryptography"]
+
+[workspace.dependencies]
+# Internal workspace crates
+shearwall-core = { path = "crates/shearwall-core", version = "0.1.0", default-features = false }
+shearwall-kb = { path = "crates/shearwall-kb", version = "0.1.0" }
+shearwall-probe = { path = "crates/shearwall-probe", version = "0.1.0" }
+shearwall-txn = { path = "crates/shearwall-txn", version = "0.1.0" }
+shearwall-emit = { path = "crates/shearwall-emit", version = "0.1.0" }
+shearwall-mcp = { path = "crates/shearwall-mcp", version = "0.1.0" }
+
+# Core Serialization & RFC 8785 JCS (no_std + alloc compatible by default)
+serde = { version = "1.0", default-features = false, features = ["derive", "alloc"] }
+serde_json = { version = "1.0", default-features = false, features = ["alloc", "float_roundtrip"] }
+ryu-js = "1.0"
+toml = "0.8"
+
+# Cryptography & Hashing (aligned on rand_core 0.6 / digest 0.10 across the suite)
+blake3 = { version = "1.8", default-features = false }
+sha2 = { version = "0.10", default-features = false }
+ed25519-dalek = { version = "2.2", default-features = false, features = ["alloc", "fast", "zeroize"] }
+rand = "0.8"
+rand_core = "0.6"
+subtle = "2.6"
+zeroize = { version = "1.8", features = ["derive"] }
+
+# Encoding (100% pure Rust, no_std + alloc compatible)
+hex = { version = "0.4", default-features = false, features = ["alloc"] }
+base64 = { version = "0.22", default-features = false, features = ["alloc"] }
+
+# Error Handling, CLI & Terminal UX
+thiserror = { version = "2.0", default-features = false }
+anyhow = "1.0"
+clap = { version = "4.5", features = ["derive", "env", "wrap_help"] }
+owo-colors = "4.4"
+
+# Testing & Property Verification
+tempfile = "3"
+proptest = { version = ">=1.5, <1.7", default-features = false, features = ["std", "bit-set"] }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+rust_2018_idioms = { level = "warn", priority = -1 }
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+dbg_macro = "warn"
+todo = "warn"
+
+[profile.dev.package.curve25519-dalek]
+opt-level = 3
+
+[profile.dev.package.ed25519-dalek]
+opt-level = 3
+
+[profile.dev.package.blake3]
+opt-level = 3
+
+[profile.dev.package.sha2]
+opt-level = 3
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+panic = "abort"

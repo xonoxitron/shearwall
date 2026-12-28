@@ -1,0 +1,883 @@
+domain = "linux_kernel_kspp"
+
+[[controls]]
+id = "SW-KRN-001"
+title = "Disable Linux io_uring Subsystem for Unprivileged Workloads"
+domain = "linux_kernel_kspp"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "low"
+effort = "trivial"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "sysctl.kernel.io_uring_disabled"
+probe_op = "eq"
+probe_expected = "2"
+rationale = "Removes a high-churn asynchronous kernel I/O state machine responsible for a majority of modern Linux local privilege escalation submissions."
+attack_primitive = "Use-after-free and async state-machine bugs in io_uring bypassing seccomp syscall filtering (Google Security Blog kCTF VRP 2023)."
+remediation_summary = "Set kernel.io_uring_disabled = 2 in /etc/sysctl.d/99-shearwall.conf (or 1 with explicit privileged group allowlist)."
+artifact_kind = "sysctl"
+artifact_snippet = "kernel.io_uring_disabled = 2"
+verify_cmd = "sysctl -n kernel.io_uring_disabled | grep -q '^2$'"
+rollback_cmd = "sysctl -w kernel.io_uring_disabled=1 and grant kernel.io_uring_group=<gid> if a vetted database requires io_uring."
+source_refs = ["SRC-GOOGLE-IOURING", "SRC-KSPP-SETTINGS"]
+
+  [[controls.conflicts]]
+  when_workload = "postgre_sql"
+  action = "adapt"
+  adapted_value = "1"
+  rationale = "High-throughput storage engines may opt into io_uring via a restricted system group."
+  compensating_controls = ["SW-MAC-003", "SW-MAC-006"]
+
+  [[controls.regulations]]
+  id = "kspp"
+  clause = "KSPP Runtime Attack Surface Reduction"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "CM-7"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "cis_controls_v8"
+  clause = "CIS 4.8"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_attack"
+  clause = "Privilege Escalation"
+  level = "recommended"
+
+[[controls]]
+id = "SW-KRN-002"
+title = "Restrict Unprivileged User Namespaces via AppArmor or Kernel Limit"
+domain = "linux_kernel_kspp"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "medium"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "sysctl.kernel.userns_restricted"
+probe_op = "eq"
+probe_expected = "restricted"
+rationale = "Prevents unprivileged local processes from gaining namespace-scoped CAP_NET_ADMIN and exposing netfilter/nf_tables kernel bugs."
+attack_primitive = "Unprivileged userns creation unlocking nf_tables lifecycle UAFs for root escalation (Google Project Zero; CVE-2023-32233; CVE-2024-1086)."
+remediation_summary = "Set kernel.apparmor_restrict_unprivileged_userns = 1 on AppArmor systems, or user.max_user_namespaces = 0 on non-container hosts."
+artifact_kind = "sysctl"
+artifact_snippet = "kernel.apparmor_restrict_unprivileged_userns = 1\n# On hosts with zero container or browser sandbox workloads:\n# user.max_user_namespaces = 0"
+verify_cmd = "sysctl kernel.apparmor_restrict_unprivileged_userns user.max_user_namespaces 2>/dev/null"
+rollback_cmd = "Allow specific vetted sandbox profiles in AppArmor instead of globally disabling restriction."
+source_refs = ["SRC-PZERO-USERNS", "SRC-MADAIDAN-LINUX", "SRC-KSPP-SETTINGS"]
+
+  [[controls.conflicts]]
+  when_workload = "docker_rootless"
+  action = "adapt"
+  adapted_value = "apparmor_gated_userns"
+  rationale = "Rootless Docker, Podman, and agent sandboxes require user namespaces gated by AppArmor profiles."
+  compensating_controls = ["SW-MAC-001", "SW-MAC-003"]
+
+  [[controls.conflicts]]
+  when_workload = "kubernetes"
+  action = "adapt"
+  adapted_value = "apparmor_gated_userns"
+  rationale = "Kubernetes pod user namespaces require controlled userns creation with seccomp enforcement."
+  compensating_controls = ["SW-MAC-001", "SW-MAC-003"]
+
+  [[controls.regulations]]
+  id = "kspp"
+  clause = "KSPP Namespace Surface Reduction"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "cisa_kev"
+  clause = "CVE-2024-1086 Mitigation"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "anssi_bp028"
+  clause = "R14 Kernel Surface Hardening"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-KRN-003"
+title = "Disable Unprivileged userfaultfd Syscall"
+domain = "linux_kernel_kspp"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "none"
+effort = "trivial"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "sysctl.vm.unprivileged_userfaultfd"
+probe_op = "eq"
+probe_expected = "0"
+rationale = "Blocks local unprivileged processes from deterministically pausing kernel threads to win race conditions and shape SLUB heap layouts."
+attack_primitive = "Unprivileged userfaultfd() page-fault stalls extending kernel TOCTOU and UAF race windows (Madaidan / KSPP)."
+remediation_summary = "Set vm.unprivileged_userfaultfd = 0 in /etc/sysctl.d/99-shearwall.conf."
+artifact_kind = "sysctl"
+artifact_snippet = "vm.unprivileged_userfaultfd = 0"
+verify_cmd = "sysctl -n vm.unprivileged_userfaultfd | grep -q '^0$'"
+rollback_cmd = "sysctl -w vm.unprivileged_userfaultfd=1 (or grant CAP_SYS_PTRACE strictly to live-migration hypervisor)."
+source_refs = ["SRC-MADAIDAN-LINUX", "SRC-KSPP-SETTINGS"]
+
+  [[controls.regulations]]
+  id = "kspp"
+  clause = "KSPP sysctl vm.unprivileged_userfaultfd=0"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "anssi_bp028"
+  clause = "R14 Kernel Hardening"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_d3fend"
+  clause = "Harden"
+  level = "recommended"
+
+[[controls]]
+id = "SW-KRN-004"
+title = "Enable Kernel Allocator Zero-on-Alloc and Zero-on-Free"
+domain = "linux_kernel_kspp"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "low"
+effort = "trivial"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "cmdline.init_on_alloc_free"
+probe_op = "eq"
+probe_expected = "1"
+rationale = "Eliminates entire classes of uninitialized kernel heap/page-cache reads and dampens use-after-free data retention."
+attack_primitive = "Uninitialized pipe buffer flags and stale slab object reuse enabling kernel privilege escalation (DirtyPipe CVE-2022-0847; DirtyCred CCS 2022)."
+remediation_summary = "Add init_on_alloc=1 init_on_free=1 to GRUB_CMDLINE_LINUX and regenerate bootloader configuration."
+artifact_kind = "kernel_cmdline"
+artifact_snippet = "init_on_alloc=1 init_on_free=1"
+verify_cmd = "grep -qE 'init_on_alloc=1.*init_on_free=1|init_on_free=1.*init_on_alloc=1' /proc/cmdline"
+rollback_cmd = "Remove init_on_free=1 while keeping init_on_alloc=1 if extreme allocation-heavy benchmarks exceed latency SLA."
+source_refs = ["SRC-KELLERMANN-DIRTYPIPE", "SRC-LIN-DIRTYCRED", "SRC-KSPP-SETTINGS"]
+
+  [[controls.regulations]]
+  id = "kspp"
+  clause = "KSPP Memory Initialization"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "anssi_bp028"
+  clause = "R9 Kernel Boot Parameters"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "SI-16"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-KRN-005"
+title = "Disable SLUB Cache Merging and Enable Page Shuffle, Random Kmalloc and KFENCE"
+domain = "linux_kernel_kspp"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-KRN-004"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "cmdline.slab_nomerge_shuffle"
+probe_op = "eq"
+probe_expected = "enabled"
+rationale = "Breaks deterministic cross-cache SLUB heap feng shui and detects out-of-bounds/UAF bugs in production with near-zero overhead."
+attack_primitive = "Cross-cache SLUB object swapping replacing unprivileged cred structs with root credentials (Lin et al. DirtyCred ACM CCS 2022)."
+remediation_summary = "Boot with slab_nomerge page_alloc.shuffle=1 and run kernels compiled with CONFIG_RANDOM_KMALLOC_CACHES=y, CONFIG_SLAB_BUCKETS=y, and CONFIG_KFENCE=y."
+artifact_kind = "kernel_cmdline"
+artifact_snippet = "slab_nomerge page_alloc.shuffle=1 slub_debug=FZ"
+verify_cmd = "grep -q 'slab_nomerge' /proc/cmdline && grep -q 'page_alloc.shuffle=1' /proc/cmdline"
+rollback_cmd = "Remove slub_debug=FZ on throughput-critical nodes while retaining slab_nomerge and page_alloc.shuffle=1."
+source_refs = ["SRC-LIN-DIRTYCRED", "SRC-KSPP-SETTINGS", "SRC-MADAIDAN-LINUX"]
+
+  [[controls.regulations]]
+  id = "kspp"
+  clause = "KSPP Slab Allocator Isolation"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "SI-16"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_d3fend"
+  clause = "Harden"
+  level = "recommended"
+
+[[controls]]
+id = "SW-KRN-006"
+title = "Disable Unprivileged eBPF Syscall Access"
+domain = "linux_kernel_kspp"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "low"
+effort = "trivial"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "sysctl.kernel.unprivileged_bpf_disabled"
+probe_op = "in_set"
+probe_expected = "1,2"
+rationale = "Confines eBPF verifier and JIT compiler exposure strictly to privileged CAP_BPF/CAP_SYS_ADMIN processes."
+attack_primitive = "Unprivileged eBPF ALU32 verifier bounds-tracking bug achieving arbitrary kernel R/W (Manfred Paul ZDI, CVE-2021-3490)."
+remediation_summary = "Set kernel.unprivileged_bpf_disabled = 1 (or 2 for boot-permanent lock) while keeping privileged Cilium/Bulkhead agents working via CAP_BPF."
+artifact_kind = "sysctl"
+artifact_snippet = "kernel.unprivileged_bpf_disabled = 1"
+verify_cmd = "sysctl -n kernel.unprivileged_bpf_disabled | grep -qE '^[12]$'"
+rollback_cmd = "Value 1 reverts via sysctl -w kernel.unprivileged_bpf_disabled=0; value 2 requires reboot."
+source_refs = ["SRC-PAUL-EBPF", "SRC-KSPP-SETTINGS", "SRC-ANSSI-BP028"]
+
+  [[controls.conflicts]]
+  when_workload = "unprivileged_ebpf_profiler"
+  action = "adapt"
+  adapted_value = "1_with_scoped_cap_bpf_unit"
+  rationale = "Keep host unprivileged_bpf_disabled=1 and grant CAP_BPF exclusively to the vetted monitoring service."
+  compensating_controls = ["SW-MAC-006", "SW-MAC-012"]
+
+  [[controls.regulations]]
+  id = "kspp"
+  clause = "KSPP sysctl kernel.unprivileged_bpf_disabled"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "anssi_bp028"
+  clause = "R14"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "cis_benchmarks"
+  clause = "CIS Linux §3.x Kernel Hardening"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nis2"
+  clause = "Art. 21(2)(a)"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-KRN-007"
+title = "Harden eBPF JIT Compiler and Hide JIT Kernel Symbols"
+domain = "linux_kernel_kspp"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "none"
+effort = "trivial"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-KRN-006"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "sysctl.net.core.bpf_jit_harden"
+probe_op = "eq"
+probe_expected = "2"
+rationale = "Blinds immediate constants inside JIT-compiled eBPF instructions to neutralize JIT-spray gadget synthesis."
+attack_primitive = "eBPF JIT constant blinding omission enabling predictable kernel executable gadget spraying (ZDI CVE-2021-3490)."
+remediation_summary = "Set net.core.bpf_jit_harden = 2 and net.core.bpf_jit_kallsyms = 0 in /etc/sysctl.d/99-shearwall.conf."
+artifact_kind = "sysctl"
+artifact_snippet = "net.core.bpf_jit_harden = 2\nnet.core.bpf_jit_kallsyms = 0"
+verify_cmd = "sysctl -n net.core.bpf_jit_harden | grep -q '^2$'"
+rollback_cmd = "sysctl -w net.core.bpf_jit_harden=1 if extreme packet-per-second XDP workloads observe blinding overhead."
+source_refs = ["SRC-PAUL-EBPF", "SRC-KSPP-SETTINGS"]
+
+  [[controls.regulations]]
+  id = "kspp"
+  clause = "KSPP eBPF JIT Hardening"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "anssi_bp028"
+  clause = "R14"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-KRN-008"
+title = "Hide Kernel Pointer Addresses via kptr_restrict=2"
+domain = "linux_kernel_kspp"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "none"
+effort = "trivial"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "sysctl.kernel.kptr_restrict"
+probe_op = "eq"
+probe_expected = "2"
+rationale = "Prevents local processes from reading raw kernel text and heap addresses through /proc/kallsyms or diagnostic interfaces to defeat KASLR."
+attack_primitive = "KASLR bypass via exposed /proc/kallsyms or %pK kernel pointer leaks (KSPP / ANSSI BP-028)."
+remediation_summary = "Set kernel.kptr_restrict = 2 in /etc/sysctl.d/99-shearwall.conf."
+artifact_kind = "sysctl"
+artifact_snippet = "kernel.kptr_restrict = 2"
+verify_cmd = "sysctl -n kernel.kptr_restrict | grep -q '^2$'"
+rollback_cmd = "sysctl -w kernel.kptr_restrict=1 if privileged kernel profiling requires symbol addresses."
+source_refs = ["SRC-KSPP-SETTINGS", "SRC-ANSSI-BP028", "SRC-MADAIDAN-LINUX"]
+
+  [[controls.regulations]]
+  id = "kspp"
+  clause = "KSPP KASLR Protection"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "anssi_bp028"
+  clause = "R14"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "disa_stig"
+  clause = "RHEL-09-213030"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-KRN-009"
+title = "Restrict Unprivileged Access to Kernel Ring Buffer (dmesg_restrict=1)"
+domain = "linux_kernel_kspp"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "medium"
+blast_radius = "none"
+effort = "trivial"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "sysctl.kernel.dmesg_restrict"
+probe_op = "eq"
+probe_expected = "1"
+rationale = "Blocks unprivileged users from reading kernel boot memory maps, oops stack traces, and hardware pointers via dmesg."
+attack_primitive = "Kernel address and crash-register leakage via unprivileged dmesg inspection aiding KASLR defeat."
+remediation_summary = "Set kernel.dmesg_restrict = 1 in /etc/sysctl.d/99-shearwall.conf."
+artifact_kind = "sysctl"
+artifact_snippet = "kernel.dmesg_restrict = 1"
+verify_cmd = "sysctl -n kernel.dmesg_restrict | grep -q '^1$'"
+rollback_cmd = "sysctl -w kernel.dmesg_restrict=0 (not recommended; use sudo dmesg instead)."
+source_refs = ["SRC-KSPP-SETTINGS", "SRC-ANSSI-BP028", "SRC-CIS-LINUX"]
+
+  [[controls.regulations]]
+  id = "kspp"
+  clause = "KSPP sysctl kernel.dmesg_restrict=1"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "disa_stig"
+  clause = "RHEL-09-213015"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "anssi_bp028"
+  clause = "R14"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-KRN-010"
+title = "Restrict Unprivileged Performance Monitoring Events (perf_event_paranoid=3)"
+domain = "linux_kernel_kspp"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "low"
+effort = "trivial"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "sysctl.kernel.perf_event_paranoid"
+probe_op = "gte"
+probe_expected = "3"
+rationale = "Blocks unprivileged perf_event_open() access that fuels microarchitectural side channels and kernel PMU bugs."
+attack_primitive = "High-resolution hardware counter timing for Spectre/KASLR side channels and perf subsystem kernel bugs (Madaidan / KSPP)."
+remediation_summary = "Set kernel.perf_event_paranoid = 3 (or 2 on upstream kernels without level-3 patch) in /etc/sysctl.d/99-shearwall.conf."
+artifact_kind = "sysctl"
+artifact_snippet = "kernel.perf_event_paranoid = 3"
+verify_cmd = "sysctl -n kernel.perf_event_paranoid | grep -qE '^[23]$'"
+rollback_cmd = "sysctl -w kernel.perf_event_paranoid=2 on dev workstations running unprivileged perf profiles."
+source_refs = ["SRC-KSPP-SETTINGS", "SRC-MADAIDAN-LINUX", "SRC-ANSSI-BP028"]
+
+  [[controls.conflicts]]
+  when_workload = "dev_workstation"
+  action = "adapt"
+  adapted_value = "2"
+  rationale = "Developers profiling userspace code may require level-2 userspace perf counters."
+  compensating_controls = ["SW-KRN-008", "SW-KRN-011"]
+
+  [[controls.regulations]]
+  id = "kspp"
+  clause = "KSPP sysctl kernel.perf_event_paranoid"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "disa_stig"
+  clause = "RHEL-09-213035"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-KRN-011"
+title = "Enforce Yama ptrace Scope Restriction (yama.ptrace_scope=2)"
+domain = "linux_kernel_kspp"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "low"
+effort = "trivial"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "sysctl.kernel.yama.ptrace_scope"
+probe_op = "gte"
+probe_expected = "2"
+rationale = "Prevents a compromised same-UID process from attaching to ssh-agent, browsers, or credential holders via ptrace."
+attack_primitive = "Same-UID process memory injection and credential scraping via ptrace attach (Madaidan / KSPP)."
+remediation_summary = "Set kernel.yama.ptrace_scope = 2 on production servers (3 on sealed Tier 4/5 nodes; 1 on dev workstations)."
+artifact_kind = "sysctl"
+artifact_snippet = "kernel.yama.ptrace_scope = 2"
+verify_cmd = "sysctl -n kernel.yama.ptrace_scope | grep -qE '^[23]$'"
+rollback_cmd = "sysctl -w kernel.yama.ptrace_scope=1 on interactive developer workstations needing gdb/lldb."
+source_refs = ["SRC-KSPP-SETTINGS", "SRC-MADAIDAN-LINUX", "SRC-ANSSI-BP028"]
+
+  [[controls.conflicts]]
+  when_workload = "dev_workstation"
+  action = "adapt"
+  adapted_value = "1"
+  rationale = "Local interactive debuggers (gdb/lldb) and JVM attach require parent-child ptrace."
+  compensating_controls = ["SW-MAC-002", "SW-AUTH-011"]
+
+  [[controls.regulations]]
+  id = "kspp"
+  clause = "KSPP Yama ptrace_scope"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "cis_benchmarks"
+  clause = "CIS Linux §1.5 Process Hardening"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "anssi_bp028"
+  clause = "R14"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-KRN-012"
+title = "Enforce Linux Kernel Lockdown LSM (confidentiality)"
+domain = "linux_kernel_kspp"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "critical"
+blast_radius = "high"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-BOOT-001", "SW-KRN-013"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "security.kernel_lockdown"
+probe_op = "in_set"
+probe_expected = "confidentiality,integrity"
+rationale = "Draws a hard security boundary between root userspace and Ring 0 kernel memory, blocking /dev/mem, /dev/kmem, and kcore reads."
+attack_primitive = "Root-to-kernel persistence modifying running kernel memory or extracting secrets via /dev/mem, kcore, or ACPI tables (PaX / KSPP)."
+remediation_summary = "Enable CONFIG_SECURITY_LOCKDOWN_LSM=y and boot with lockdown=confidentiality (or lockdown=integrity when eBPF kprobes/signed GPU drivers run)."
+artifact_kind = "kernel_cmdline"
+artifact_snippet = "lockdown=confidentiality"
+verify_cmd = "cat /sys/kernel/security/lockdown | grep -qE '\\[(confidentiality|integrity)\\]'"
+rollback_cmd = "Boot with lockdown=integrity when out-of-tree MOK-signed modules or eBPF kprobe tracing are active."
+source_refs = ["SRC-PAX-GRSEC", "SRC-KSPP-SETTINGS", "SRC-MADAIDAN-LINUX"]
+
+  [[controls.conflicts]]
+  when_workload = "zfs_dkms"
+  action = "adapt"
+  adapted_value = "integrity_with_mok_signed_modules"
+  rationale = "Out-of-tree ZFS DKMS modules require MOK signing and integrity-mode lockdown."
+  compensating_controls = ["SW-KRN-013", "SW-BOOT-001"]
+
+  [[controls.conflicts]]
+  when_workload = "bulkhead_ebpf_agent"
+  action = "adapt"
+  adapted_value = "integrity"
+  rationale = "eBPF CO-RE kernel tracing hooks require integrity mode rather than confidentiality mode."
+  compensating_controls = ["SW-KRN-006", "SW-MAC-012"]
+
+  [[controls.conflicts]]
+  when_workload = "nvidia_gpu_cluster"
+  action = "adapt"
+  adapted_value = "integrity_with_signed_nvidia_open_driver"
+  rationale = "GPU drivers require signed upstream open kernel modules under integrity lockdown."
+  compensating_controls = ["SW-KRN-013", "SW-BOOT-001"]
+
+  [[controls.regulations]]
+  id = "kspp"
+  clause = "KSPP Kernel Lockdown"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "anssi_bp028"
+  clause = "R11 Kernel Lockdown"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "rand_sl"
+  clause = "SL4 Root-to-Kernel Separation"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-KRN-013"
+title = "Enforce Cryptographically Signed Kernel Modules and Disable kexec"
+domain = "linux_kernel_kspp"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "medium"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "cmdline.module_sig_and_kexec_disabled"
+probe_op = "eq"
+probe_expected = "enabled"
+rationale = "Stops unsigned LKM rootkits and prevents kexec from hot-booting an unverified kernel bypassing Secure Boot."
+attack_primitive = "Unsigned kernel module rootkit loading and kexec_load() live kernel replacement bypassing boot verification (KSPP / PaX)."
+remediation_summary = "Boot with module.sig_enforce=1 and set kernel.kexec_load_disabled = 1 in /etc/sysctl.d/99-shearwall.conf."
+artifact_kind = "sysctl"
+artifact_snippet = "kernel.kexec_load_disabled = 1\n# Kernel cmdline: module.sig_enforce=1"
+verify_cmd = "sysctl -n kernel.kexec_load_disabled | grep -q '^1$' && grep -q 'module.sig_enforce=1' /proc/cmdline"
+rollback_cmd = "Sign required out-of-tree modules with an enrolled MOK key instead of disabling module.sig_enforce."
+source_refs = ["SRC-KSPP-SETTINGS", "SRC-PAX-GRSEC", "SRC-ANSSI-BP028"]
+
+  [[controls.regulations]]
+  id = "kspp"
+  clause = "KSPP Module Signing & kexec Lock"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "disa_stig"
+  clause = "RHEL-09-213045"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "SI-7"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-KRN-014"
+title = "Enforce Kernel CFI (KCFI), Strict Kernel RWX and Hardware CET/PAC/BTI"
+domain = "linux_kernel_kspp"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "none"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "kernel.config.kcfi_rwx_cet"
+probe_op = "eq"
+probe_expected = "enabled"
+rationale = "Blocks kernel code injection, ROP/JOP indirect branch hijacking, and accidental userspace pointer dereference."
+attack_primitive = "Kernel function-pointer hijack, return-oriented programming, and RWX page abuse (PaX KERNEXEC/UDEREF; KSPP KCFI)."
+remediation_summary = "Run kernels built with CONFIG_STRICT_KERNEL_RWX=y, CONFIG_CFI_CLANG=y (KCFI), CONFIG_X86_KERNEL_IBT=y or CONFIG_ARM64_BTI_KERNEL=y/PAC, and SMEP/SMAP active."
+artifact_kind = "kernel_cmdline"
+artifact_snippet = "# Verify Kconfig: CONFIG_STRICT_KERNEL_RWX=y CONFIG_CFI_CLANG=y CONFIG_X86_KERNEL_IBT=y CONFIG_DEBUG_WX=y"
+verify_cmd = "grep -E 'CONFIG_(STRICT_KERNEL_RWX|CFI_CLANG|X86_KERNEL_IBT|ARM64_BTI_KERNEL)=y' /boot/config-$(uname -r)"
+rollback_cmd = "Use distribution hardened kernel flavor supporting KCFI/IBT."
+source_refs = ["SRC-PAX-GRSEC", "SRC-KSPP-SETTINGS"]
+
+  [[controls.regulations]]
+  id = "kspp"
+  clause = "KSPP Kernel Control-Flow Integrity"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "SI-16"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_d3fend"
+  clause = "Harden"
+  level = "recommended"
+
+[[controls]]
+id = "SW-KRN-015"
+title = "Randomize Kernel Stack Offset, Harden Usercopy and Disable vsyscall"
+domain = "linux_kernel_kspp"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "none"
+effort = "trivial"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "cmdline.kstack_rand_vsyscall_none"
+probe_op = "eq"
+probe_expected = "enabled"
+rationale = "Randomizes per-syscall kernel stack alignment, enforces usercopy bounds checks, and removes fixed-address legacy vsyscall gadgets."
+attack_primitive = "Deterministic kernel stack variable overlap and fixed-address vsyscall ROP gadgets (KSPP / Madaidan)."
+remediation_summary = "Add randomize_kstack_offset=on hardened_usercopy=1 vsyscall=none debugfs=off to kernel boot parameters."
+artifact_kind = "kernel_cmdline"
+artifact_snippet = "randomize_kstack_offset=on hardened_usercopy=1 vsyscall=none debugfs=off"
+verify_cmd = "grep -q 'vsyscall=none' /proc/cmdline && grep -q 'randomize_kstack_offset=on' /proc/cmdline"
+rollback_cmd = "Change vsyscall=none to vsyscall=xonly only for unpatched pre-2013 static binaries."
+source_refs = ["SRC-KSPP-SETTINGS", "SRC-MADAIDAN-LINUX"]
+
+  [[controls.regulations]]
+  id = "kspp"
+  clause = "KSPP Kernel Boot Cmdline"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "disa_stig"
+  clause = "RHEL-09-212040"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-KRN-016"
+title = "Disable Magic SysRq and Unprivileged TTY Line Discipline Autoload"
+domain = "linux_kernel_kspp"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "medium"
+blast_radius = "none"
+effort = "trivial"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "sysctl.kernel.sysrq_and_ldisc"
+probe_op = "eq"
+probe_expected = "0"
+rationale = "Closes console crash/reboot triggers and prevents unprivileged local users from autoloading obscure legacy TTY kernel modules."
+attack_primitive = "Unprivileged TIOCSETD ioctl autoloading vulnerable legacy line-discipline kernel modules (KSPP / ANSSI BP-028)."
+remediation_summary = "Set kernel.sysrq = 0 and dev.tty.ldisc_autoload = 0 in /etc/sysctl.d/99-shearwall.conf."
+artifact_kind = "sysctl"
+artifact_snippet = "kernel.sysrq = 0\ndev.tty.ldisc_autoload = 0"
+verify_cmd = "sysctl -n kernel.sysrq dev.tty.ldisc_autoload | tr '\\n' ' ' | grep -q '^0 0 '"
+rollback_cmd = "sysctl -w kernel.sysrq=176 if emergency sync/remount/reboot SysRq subset is needed on remote console."
+source_refs = ["SRC-KSPP-SETTINGS", "SRC-ANSSI-BP028"]
+
+  [[controls.regulations]]
+  id = "kspp"
+  clause = "KSPP TTY Autoload & SysRq"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "anssi_bp028"
+  clause = "R14"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-KRN-017"
+title = "Enforce Branch-Predictor Speculative Execution Mitigations (Spectre v2/Retbleed/BHI/Inception/ITS)"
+domain = "linux_kernel_kspp"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "cpu.vuln.branch_predictor_mitigated"
+probe_op = "eq"
+probe_expected = "mitigated"
+rationale = "Prevents unprivileged processes and guest VMs from leaking kernel or hypervisor memory via speculative branch-predictor poisoning."
+attack_primitive = "Spectre v2, Retbleed (CVE-2022-29900), BHI (CVE-2024-2201), Inception (CVE-2023-20569), and Intel ITS (CVE-2024-28956) transient execution leaks."
+remediation_summary = "Deploy latest CPU microcode packages and boot with spectre_v2=on retbleed=auto spectre_bhi=on indirect_target_selection=force (never mitigations=off)."
+artifact_kind = "kernel_cmdline"
+artifact_snippet = "pti=on spectre_v2=on retbleed=auto spectre_bhi=on indirect_target_selection=force"
+verify_cmd = "grep -i 'Vulnerable' /sys/devices/system/cpu/vulnerabilities/* && exit 1 || echo 'OK: CPU mitigations active'"
+rollback_cmd = "Never pass mitigations=off; validate microcode version via /proc/cpuinfo."
+source_refs = ["SRC-KOCHER-SPECTRE", "SRC-WIKNER-RETBLEED", "SRC-BARBERIS-BHI", "SRC-TRUJILLO-INCEPTION"]
+
+  [[controls.regulations]]
+  id = "kspp"
+  clause = "KSPP CPU Hardware Mitigations"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "SI-2 / SC-39"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "bsi_grundschutz"
+  clause = "SYS.1.1.A34 CPU Side-Channel Mitigations"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-KRN-018"
+title = "Enforce Register-File and Gather Data Sampling Mitigations (Downfall/Zenbleed/RFDS)"
+domain = "linux_kernel_kspp"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "cpu.vuln.reg_gather_mitigated"
+probe_op = "eq"
+probe_expected = "mitigated"
+rationale = "Stops cross-process and cross-VM theft of cryptographic keys and passwords from shared vector and register-file buffers."
+attack_primitive = "Transient AVX gather sampling (Downfall CVE-2022-40982), Zen 2 stale vector register leaks (Zenbleed CVE-2023-20593), and Intel Atom RFDS (CVE-2023-28746)."
+remediation_summary = "Apply Intel/AMD microcode updates and enforce gather_data_sampling=force and reg_file_data_sampling=on on kernel cmdline."
+artifact_kind = "kernel_cmdline"
+artifact_snippet = "gather_data_sampling=force reg_file_data_sampling=on"
+verify_cmd = "cat /sys/devices/system/cpu/vulnerabilities/gather_data_sampling /sys/devices/system/cpu/vulnerabilities/reg_file_data_sampling 2>/dev/null | grep -vq 'Vulnerable'"
+rollback_cmd = "Microcode mitigation is mandatory on multi-tenant CPUs; verify BIOS/intel-microcode/amd64-microcode package versions."
+source_refs = ["SRC-MOGHIMI-DOWNFALL", "SRC-ORMANDY-ZENBLEED"]
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "SC-39 / SI-2"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "fedramp"
+  clause = "SI-2"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "iso27001"
+  clause = "Annex A.8.8"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-KRN-019"
+title = "Disable Simultaneous Multithreading (nosmt) on Multi-Tenant Hosts"
+domain = "linux_kernel_kspp"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l3_paranoid"
+severity = "high"
+blast_radius = "high"
+effort = "trivial"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-KRN-017", "SW-KRN-018"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "cpu.smt_control"
+probe_op = "eq"
+probe_expected = "off"
+rationale = "Eliminates co-resident sibling-thread L1/store-buffer/execution-port microarchitectural side channels between untrusted tenants."
+attack_primitive = "Cross-sibling SMT microarchitectural leakage (MDS, L1TF, Downfall, Retbleed, Spectre sibling contention)."
+remediation_summary = "Boot multi-tenant hypervisors and confidential hosts with nosmt=force (or enforce Linux Core Scheduling prctl per tenant)."
+artifact_kind = "kernel_cmdline"
+artifact_snippet = "nosmt=force mds=full,nosmt l1tf=full,force"
+verify_cmd = "cat /sys/devices/system/cpu/smt/control | grep -qE 'off|forceoff'"
+rollback_cmd = "Use single-tenant core scheduling (CONFIG_SCHED_CORE) if throughput SLA forbids nosmt."
+source_refs = ["SRC-KOCHER-SPECTRE", "SRC-MOGHIMI-DOWNFALL", "SRC-KSPP-SETTINGS"]
+
+  [[controls.conflicts]]
+  when_workload = "frontier_gpu_training"
+  action = "adapt"
+  adapted_value = "single_tenant_hardware_fenced_node"
+  rationale = "Single-tenant dedicated frontier training jobs require full CPU feed throughput without cross-tenant sharing."
+  compensating_controls = ["SW-KRN-017", "SW-KRN-018"]
+
+  [[controls.conflicts]]
+  when_workload = "dev_workstation"
+  action = "skip_with_compensation"
+  adapted_value = "smt_enabled_with_microcode_mitigations"
+  rationale = "Single-user developer workstations prioritize local compile parallelism over cross-tenant SMT isolation."
+  compensating_controls = ["SW-KRN-017", "SW-KRN-018"]
+
+  [[controls.regulations]]
+  id = "kspp"
+  clause = "KSPP Multi-Tenant SMT Isolation"
+  level = "recommended"
+
+  [[controls.regulations]]
+  id = "rand_sl"
+  clause = "SL4/SL5 Side-Channel Isolation"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-KRN-020"
+title = "Blacklist Unused Legacy Network and Filesystem Kernel Modules"
+domain = "linux_kernel_kspp"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "medium"
+blast_radius = "low"
+effort = "trivial"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "modprobe.legacy_modules_blacklisted"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Stops automatic kernel loading of rarely audited protocol and filesystem parsers when triggered by sockets or removable media."
+attack_primitive = "Auto-loaded obscure network protocol (DCCP, SCTP, RDS, TIPC) and legacy filesystem (cramfs, hfsplus, udf) kernel vulnerabilities (CIS / KSPP)."
+remediation_summary = "Write install <mod> /bin/false and blacklist <mod> directives in /etc/modprobe.d/99-shearwall-blacklist.conf."
+artifact_kind = "ansible"
+artifact_snippet = "install dccp /bin/false\ninstall sctp /bin/false\ninstall rds /bin/false\ninstall tipc /bin/false\ninstall cramfs /bin/false\ninstall freevxfs /bin/false\ninstall hfs /bin/false\ninstall hfsplus /bin/false\ninstall udf /bin/false"
+verify_cmd = "modprobe -n -v dccp 2>&1 | grep -q '/bin/false'"
+rollback_cmd = "Remove only the specific module entry required by a verified workload from /etc/modprobe.d/99-shearwall-blacklist.conf."
+source_refs = ["SRC-CIS-LINUX", "SRC-ANSSI-BP028", "SRC-KSPP-SETTINGS"]
+
+  [[controls.regulations]]
+  id = "cis_benchmarks"
+  clause = "CIS Linux §1.1.1 / §3.4 Unused Modules"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "disa_stig"
+  clause = "RHEL-09-213070"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "anssi_bp028"
+  clause = "R13 Module Blacklisting"
+  level = "mandatory"

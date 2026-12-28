@@ -1,0 +1,20 @@
+[package]
+name = "shearwall-emit"
+description = "Dual-audience human and AI-agent report compiler, technical dossier generator, and multi-format hardening emitter"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+homepage.workspace = true
+repository.workspace = true
+
+[dependencies]
+shearwall-core = { workspace = true, features = ["std"] }
+shearwall-kb = { workspace = true }
+serde = { workspace = true, features = ["std"] }
+serde_json = { workspace = true, features = ["std"] }
+blake3 = { workspace = true, features = ["std"] }
+
+[lints]
+workspace = true

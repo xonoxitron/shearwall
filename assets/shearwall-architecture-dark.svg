@@ -1,0 +1,233 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 560" width="1200" height="560" role="img" aria-label="SHEARWALL Silicon-to-Supercluster Probe, Bridge, Conflict DAG and Dual-Audience Architecture (dark)">
+  <defs>
+    <clipPath id="archClipD">
+      <rect x="0.5" y="0.5" width="1199" height="559" rx="14"/>
+    </clipPath>
+    <pattern id="archDotD" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="12" cy="12" r="0.65" fill="#EDF4F2" fill-opacity="0.075"/>
+    </pattern>
+  </defs>
+
+  <g clip-path="url(#archClipD)">
+    <rect x="0" y="0" width="1200" height="560" fill="#090E12"/>
+    <rect x="0" y="58" width="1200" height="502" fill="url(#archDotD)"/>
+    <line x1="16" y1="1.5" x2="1184" y2="1.5" stroke="#EDF4F2" stroke-opacity="0.08" stroke-width="1"/>
+
+    <!-- HEADER BAR (y=0..58) -->
+    <rect x="0" y="0" width="1200" height="58" fill="#111920"/>
+    <line x1="0" y1="58" x2="1200" y2="58" stroke="#1E2D38" stroke-width="1"/>
+  <g transform="translate(44.00, 29.00) scale(0.09200)">
+    <!-- Outer Armored Shearwall Shield Crest -->
+    <path d="M 0 -164 L 132 -124 L 154 -96 L 146 38 C 138 106 80 148 0 174 C -80 148 -138 106 -146 38 L -154 -96 L -132 -124 Z"
+          fill="#111920" stroke="#304656" stroke-width="4.5" stroke-linejoin="round"/>
+    <!-- Inner Machined Bay -->
+    <path d="M 0 -142 L 112 -108 L 130 -86 L 124 32 C 117 90 68 126 0 148 C -68 126 -117 90 -124 32 L -130 -86 L -112 -108 Z"
+          fill="#0C1319" stroke="#1E2D38" stroke-width="2.2" stroke-linejoin="round"/>
+
+    <!-- Diagonal Lateral-Load Shear Bracing Struts -->
+    <g stroke="#304656" stroke-width="2.6" stroke-opacity="0.72" fill="none" stroke-linecap="round">
+      <line x1="-98" y1="-84" x2="98" y2="54"/>
+      <line x1="98" y1="-84" x2="-98" y2="54"/>
+      <line x1="-88" y1="-28" x2="88" y2="86"/>
+      <line x1="88" y1="-28" x2="-88" y2="86"/>
+    </g>
+
+    <!-- 6 Terraced Compute Continuum Floors (T5 Frontier Crown -> T0 Silicon Bedrock) -->
+    <!-- T5 Crown -->
+    <rect x="-92" y="-92" width="184" height="12" rx="3" fill="#F59E0B" fill-opacity="0.20" stroke="#F59E0B" stroke-width="2.0"/>
+    <!-- T4 AI/MCP -->
+    <rect x="-102" y="-62" width="204" height="12" rx="3" fill="#2DD4BF" fill-opacity="0.16" stroke="#2DD4BF" stroke-width="2.0"/>
+    <!-- T3 K8s/Cloud -->
+    <rect x="-108" y="-32" width="216" height="12" rx="3" fill="#2DD4BF" fill-opacity="0.18" stroke="#2DD4BF" stroke-width="2.0"/>
+    <!-- T2 OS/Server -->
+    <rect x="-106" y="-2" width="212" height="12" rx="3" fill="#94A3B8" fill-opacity="0.18" stroke="#94A3B8" stroke-width="2.0"/>
+    <!-- T1 Edge Linux -->
+    <rect x="-96" y="28" width="192" height="12" rx="3" fill="#34D399" fill-opacity="0.18" stroke="#34D399" stroke-width="2.0"/>
+    <!-- T0 Silicon MCU Bedrock -->
+    <rect x="-78" y="58" width="156" height="13" rx="3" fill="#34D399" fill-opacity="0.24" stroke="#34D399" stroke-width="2.2"/>
+
+    <!-- Continuous Vertical Reinforced Shear Core Spine locking T0..T5 -->
+    <polygon points="-24,-126 24,-126 28,88 0,136 -28,88"
+             fill="#090E12" stroke="#2DD4BF" stroke-width="5.2" stroke-linejoin="round"/>
+    <line x1="0" y1="-116" x2="0" y2="122" stroke="#2DD4BF" stroke-width="3.2" stroke-linecap="round" stroke-opacity="0.65"/>
+    <line x1="-12" y1="-112" x2="-12" y2="86" stroke="#304656" stroke-width="1.6"/>
+    <line x1="12" y1="-112" x2="12" y2="86" stroke="#304656" stroke-width="1.6"/>
+
+    <!-- Top & Bottom Structural Keystone Diamonds -->
+    <polygon points="0,-136 10,-126 0,-116 -10,-126" fill="#F59E0B"/>
+    <polygon points="0,124 10,134 0,144 -10,134" fill="#34D399"/>
+
+    <!-- Central Verification Hexagon & Bastion Emerald Core -->
+    <polygon points="0,-46 40,-23 40,23 0,46 -40,23 -40,-23"
+             fill="#111920" stroke="#EDF4F2" stroke-width="4.2" stroke-linejoin="round"/>
+    <polygon points="0,-31 27,-15.5 27,15.5 0,31 -27,15.5 -27,-15.5"
+             fill="#090E12" stroke="#2DD4BF" stroke-width="2.2" stroke-linejoin="round"/>
+    <!-- Deterministic Integrity Checkmark inside Hexagon -->
+    <path d="M -13 1 L -3 11 L 15 -10" fill="none" stroke="#34D399" stroke-width="6.0" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+    <text x="72" y="33.5" font-family="'JetBrains Mono','Noto Sans Mono','SFMono-Regular','Menlo','Consolas','Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.5" font-weight="700" letter-spacing="1.5" fill="#EDF4F2">SILICON-TO-SUPERCLUSTER ARCHITECTURE</text>
+    <line x1="418" y1="21" x2="418" y2="37" stroke="#304656" stroke-width="1"/>
+    <text x="432" y="33.5" font-family="'Inter','SF Pro Display',-apple-system,BlinkMacSystemFont,'Segoe UI','Nimbus Sans','Helvetica Neue','Liberation Sans','Noto Sans',sans-serif" font-size="12.5" font-weight="500" fill="#9BB2AF">Probe, Bridge, Conflict DAG &amp; Assurance · v0.1.0</text>
+
+    <circle cx="806" cy="29" r="3.6" fill="#34D399"/>
+    <text x="1174" y="33.5" text-anchor="end" font-family="'JetBrains Mono','Noto Sans Mono','SFMono-Regular','Menlo','Consolas','Liberation Mono','DejaVu Sans Mono',monospace" font-size="10.6" font-weight="700" letter-spacing="0.7" fill="#34D399">0 RUNTIME LLMs · #![forbid(unsafe_code)] · #![no_std] CORE</text>
+
+    <!-- ================================================================ -->
+    <!-- COLUMN 1: TARGETS, READ-ONLY PROBE & BRIDGE (x=24..352, y=74..496) -->
+    <!-- ================================================================ -->
+    <rect x="24" y="74" width="328" height="422" rx="10" fill="#111920" stroke="#2DD4BF" stroke-opacity="0.55" stroke-width="1.2"/>
+    <rect x="24" y="74" width="328" height="36" rx="10" fill="#2DD4BF" fill-opacity="0.10"/>
+    <line x1="24" y1="110" x2="352" y2="110" stroke="#2DD4BF" stroke-opacity="0.35" stroke-width="1"/>
+    <circle cx="42" cy="92" r="4" fill="#2DD4BF"/>
+    <text x="54" y="96" font-family="'JetBrains Mono','Noto Sans Mono','SFMono-Regular','Menlo','Consolas','Liberation Mono','DejaVu Sans Mono',monospace" font-size="11.2" font-weight="700" letter-spacing="1.1" fill="#2DD4BF">1 · PROBE &amp; BRIDGE</text>
+    <text x="338" y="96" text-anchor="end" font-family="'JetBrains Mono','Noto Sans Mono','SFMono-Regular','Menlo','Consolas','Liberation Mono','DejaVu Sans Mono',monospace" font-size="9.6" font-weight="600" fill="#7A9390">READ-ONLY</text>
+
+    <!-- C1 Box 1: 6-Tier Continuum -->
+    <rect x="40" y="124" width="296" height="84" rx="7" fill="#090E12" stroke="#1E2D38" stroke-width="1"/>
+    <text x="54" y="146" font-family="'Inter','SF Pro Display',-apple-system,BlinkMacSystemFont,'Segoe UI','Nimbus Sans','Helvetica Neue','Liberation Sans','Noto Sans',sans-serif" font-size="13" font-weight="700" fill="#EDF4F2">6-Tier Target Continuum (T0..T5)</text>
+    <text x="54" y="164" font-family="'JetBrains Mono','Noto Sans Mono','SFMono-Regular','Menlo','Consolas','Liberation Mono','DejaVu Sans Mono',monospace" font-size="9.8" fill="#2DD4BF">T0 MCU/RTOS · T1 Edge · T2 OS/Server</text>
+    <text x="54" y="180" font-family="'JetBrains Mono','Noto Sans Mono','SFMono-Regular','Menlo','Consolas','Liberation Mono','DejaVu Sans Mono',monospace" font-size="9.8" fill="#9BB2AF">T3 K8s/Cloud · T4 AI/MCP · T5 GPU Farm</text>
+    <text x="54" y="196" font-family="'JetBrains Mono','Noto Sans Mono','SFMono-Regular','Menlo','Consolas','Liberation Mono','DejaVu Sans Mono',monospace" font-size="9.4" fill="#7A9390">ESP32/STM32 -&gt; Linux/macOS/Win -&gt; H100/B200</text>
+
+    <line x1="188" y1="208" x2="188" y2="222" stroke="#2DD4BF" stroke-width="1.4"/>
+    <polygon points="184,218 192,218 188,224" fill="#2DD4BF"/>
+
+    <!-- C1 Box 2: shearwall-probe -->
+    <rect x="40" y="224" width="296" height="72" rx="7" fill="#090E12" stroke="#2DD4BF" stroke-opacity="0.45" stroke-width="1"/>
+    <text x="54" y="246" font-family="'Inter','SF Pro Display',-apple-system,BlinkMacSystemFont,'Segoe UI','Nimbus Sans','Helvetica Neue','Liberation Sans','Noto Sans',sans-serif" font-size="13" font-weight="700" fill="#EDF4F2">shearwall-probe (Live + Offline)</text>
+    <text x="54" y="264" font-family="'JetBrains Mono','Noto Sans Mono','SFMono-Regular','Menlo','Consolas','Liberation Mono','DejaVu Sans Mono',monospace" font-size="9.8" fill="#9BB2AF">Live /proc /sys /etc LSM GPU IB BMC</text>
+    <text x="54" y="281" font-family="'JetBrains Mono','Noto Sans Mono','SFMono-Regular','Menlo','Consolas','Liberation Mono','DejaVu Sans Mono',monospace" font-size="9.6" fill="#7A9390">Offline sdkconfig/ELF, K8s, TF, Redfish</text>
+
+    <line x1="188" y1="296" x2="188" y2="310" stroke="#2DD4BF" stroke-width="1.4"/>
+    <polygon points="184,306 192,306 188,312" fill="#2DD4BF"/>
+
+    <!-- C1 Box 3: shearwall-bridge -->
+    <rect x="40" y="312" width="296" height="72" rx="7" fill="#090E12" stroke="#F59E0B" stroke-opacity="0.55" stroke-width="1"/>
+    <text x="54" y="334" font-family="'Inter','SF Pro Display',-apple-system,BlinkMacSystemFont,'Segoe UI','Nimbus Sans','Helvetica Neue','Liberation Sans','Noto Sans',sans-serif" font-size="13" font-weight="700" fill="#EDF4F2">shearwall-bridge (Target Oracle)</text>
+    <text x="54" y="352" font-family="'JetBrains Mono','Noto Sans Mono','SFMono-Regular','Menlo','Consolas','Liberation Mono','DejaVu Sans Mono',monospace" font-size="9.8" fill="#F59E0B">Drop-in Binary + sh/ps1/mcu-c Collectors</text>
+    <text x="54" y="369" font-family="'JetBrains Mono','Noto Sans Mono','SFMono-Regular','Menlo','Consolas','Liberation Mono','DejaVu Sans Mono',monospace" font-size="9.6" fill="#9BB2AF">Reports Covered vs Uncovered 55 Regs</text>
+
+    <line x1="188" y1="384" x2="188" y2="398" stroke="#2DD4BF" stroke-width="1.4"/>
+    <polygon points="184,394 192,394 188,400" fill="#2DD4BF"/>
+
+    <!-- C1 Box 4: Sealed Snapshot & Diff -->
+    <rect x="40" y="400" width="296" height="80" rx="7" fill="#18232D" stroke="#304656" stroke-width="1"/>
+    <text x="54" y="422" font-family="'Inter','SF Pro Display',-apple-system,BlinkMacSystemFont,'Segoe UI','Nimbus Sans','Helvetica Neue','Liberation Sans','Noto Sans',sans-serif" font-size="12.8" font-weight="700" fill="#EDF4F2">shearwall.snapshot/v1 + diff</text>
+    <text x="54" y="440" font-family="'JetBrains Mono','Noto Sans Mono','SFMono-Regular','Menlo','Consolas','Liberation Mono','DejaVu Sans Mono',monospace" font-size="9.8" fill="#34D399">Privacy-Redacted · RFC 8785 JCS</text>
+    <text x="54" y="457" font-family="'JetBrains Mono','Noto Sans Mono','SFMono-Regular','Menlo','Consolas','Liberation Mono','DejaVu Sans Mono',monospace" font-size="9.6" fill="#9BB2AF">BLAKE3 + SHA-256 · Parent Chain Drift</text>
+    <text x="54" y="472" font-family="'JetBrains Mono','Noto Sans Mono','SFMono-Regular','Menlo','Consolas','Liberation Mono','DejaVu Sans Mono',monospace" font-size="9.2" fill="#7A9390">SBOM / VEX / Firmware Digest Binding</text>
+
+    <!-- Arrow Col 1 -> Col 2 -->
+    <line x1="352" y1="286" x2="386" y2="286" stroke="#2DD4BF" stroke-width="2.0"/>
+    <polygon points="380,281 380,291 389,286" fill="#2DD4BF"/>
+
+    <!-- ================================================================ -->
+    <!-- COLUMN 2: PURE-RUST SAFE TCB & CONFLICT DAG (x=388..812, y=74..496) -->
+    <!-- ================================================================ -->
+    <rect x="388" y="74" width="424" height="422" rx="10" fill="#111920" stroke="#34D399" stroke-opacity="0.55" stroke-width="1.2"/>
+    <rect x="388" y="74" width="424" height="36" rx="10" fill="#34D399" fill-opacity="0.09"/>
+    <line x1="388" y1="110" x2="812" y2="110" stroke="#34D399" stroke-opacity="0.35" stroke-width="1"/>
+    <circle cx="406" cy="92" r="4" fill="#34D399"/>
+    <text x="418" y="96" font-family="'JetBrains Mono','Noto Sans Mono','SFMono-Regular','Menlo','Consolas','Liberation Mono','DejaVu Sans Mono',monospace" font-size="11.2" font-weight="700" letter-spacing="1.1" fill="#34D399">2 · PURE-RUST SAFE TCB</text>
+    <text x="798" y="96" text-anchor="end" font-family="'JetBrains Mono','Noto Sans Mono','SFMono-Regular','Menlo','Consolas','Liberation Mono','DejaVu Sans Mono',monospace" font-size="9.6" font-weight="600" fill="#7A9390">SOLVE &amp; VERIFY</text>
+
+    <!-- C2 Box 1: shearwall-kb -->
+    <rect x="404" y="124" width="392" height="68" rx="7" fill="#090E12" stroke="#2DD4BF" stroke-opacity="0.45" stroke-width="1"/>
+    <text x="418" y="146" font-family="'Inter','SF Pro Display',-apple-system,BlinkMacSystemFont,'Segoe UI','Nimbus Sans','Helvetica Neue','Liberation Sans','Noto Sans',sans-serif" font-size="13" font-weight="700" fill="#EDF4F2">shearwall-kb (Compile-Time Validated KB)</text>
+    <text x="418" y="164" font-family="'JetBrains Mono','Noto Sans Mono','SFMono-Regular','Menlo','Consolas','Liberation Mono','DejaVu Sans Mono',monospace" font-size="9.8" fill="#2DD4BF">18 Domains · 250 Controls · 55 Regulations</text>
+    <text x="418" y="180" font-family="'JetBrains Mono','Noto Sans Mono','SFMono-Regular','Menlo','Consolas','Liberation Mono','DejaVu Sans Mono',monospace" font-size="9.5" fill="#7A9390">202 Primary Sources · 10 Profiles · KB_CORPUS_BLAKE3</text>
+
+    <line x1="600" y1="192" x2="600" y2="206" stroke="#34D399" stroke-width="1.4"/>
+    <polygon points="596,202 604,202 600,208" fill="#34D399"/>
+
+    <!-- C2 Box 2: shearwall-core 6-Phase DAG -->
+    <rect x="404" y="208" width="392" height="72" rx="7" fill="#090E12" stroke="#1E2D38" stroke-width="1"/>
+    <text x="418" y="230" font-family="'Inter','SF Pro Display',-apple-system,BlinkMacSystemFont,'Segoe UI','Nimbus Sans','Helvetica Neue','Liberation Sans','Noto Sans',sans-serif" font-size="13" font-weight="700" fill="#EDF4F2">shearwall-core (#![no_std] 6-Phase Conflict DAG)</text>
+    <text x="418" y="248" font-family="'JetBrains Mono','Noto Sans Mono','SFMono-Regular','Menlo','Consolas','Liberation Mono','DejaVu Sans Mono',monospace" font-size="9.8" fill="#9BB2AF">Predicate Match -&gt; RAM/Workload Adapt -&gt; Compensate</text>
+    <text x="418" y="265" font-family="'JetBrains Mono','Noto Sans Mono','SFMono-Regular','Menlo','Consolas','Liberation Mono','DejaVu Sans Mono',monospace" font-size="9.6" fill="#7A9390">Kahn Priority Sort · Blast Radius · Irreversible Gate</text>
+
+    <line x1="600" y1="280" x2="600" y2="294" stroke="#34D399" stroke-width="1.4"/>
+    <polygon points="596,290 604,290 600,296" fill="#34D399"/>
+
+    <!-- C2 Box 3: 2x2 Deterministic Assurance Engines -->
+    <rect x="404" y="296" width="392" height="90" rx="7" fill="#090E12" stroke="#1E2D38" stroke-width="1"/>
+    <rect x="414" y="306" width="181" height="32" rx="5" fill="#18232D" stroke="#2DD4BF" stroke-opacity="0.50" stroke-width="1"/>
+    <text x="504.5" y="326" text-anchor="middle" font-family="'JetBrains Mono','Noto Sans Mono','SFMono-Regular','Menlo','Consolas','Liberation Mono','DejaVu Sans Mono',monospace" font-size="10.0" font-weight="700" fill="#2DD4BF">Reg Coverage Matrix</text>
+    <rect x="605" y="306" width="181" height="32" rx="5" fill="#18232D" stroke="#34D399" stroke-opacity="0.50" stroke-width="1"/>
+    <text x="695.5" y="326" text-anchor="middle" font-family="'JetBrains Mono','Noto Sans Mono','SFMono-Regular','Menlo','Consolas','Liberation Mono','DejaVu Sans Mono',monospace" font-size="10.0" font-weight="700" fill="#34D399">Clause-Level RTM</text>
+    <rect x="414" y="346" width="181" height="32" rx="5" fill="#18232D" stroke="#F59E0B" stroke-opacity="0.50" stroke-width="1"/>
+    <text x="504.5" y="366" text-anchor="middle" font-family="'JetBrains Mono','Noto Sans Mono','SFMono-Regular','Menlo','Consolas','Liberation Mono','DejaVu Sans Mono',monospace" font-size="10.0" font-weight="700" fill="#F59E0B">Compensating Ledger</text>
+    <rect x="605" y="346" width="181" height="32" rx="5" fill="#18232D" stroke="#94A3B8" stroke-opacity="0.55" stroke-width="1"/>
+    <text x="695.5" y="366" text-anchor="middle" font-family="'JetBrains Mono','Noto Sans Mono','SFMono-Regular','Menlo','Consolas','Liberation Mono','DejaVu Sans Mono',monospace" font-size="10.0" font-weight="700" fill="#EDF4F2">Merkle Evidence v1</text>
+
+    <line x1="600" y1="386" x2="600" y2="400" stroke="#34D399" stroke-width="1.4"/>
+    <polygon points="596,396 604,396 600,402" fill="#34D399"/>
+
+    <!-- C2 Box 4: shearwall-txn -->
+    <rect x="404" y="402" width="392" height="78" rx="7" fill="#34D399" fill-opacity="0.10" stroke="#34D399" stroke-opacity="0.60" stroke-width="1.2"/>
+    <text x="418" y="424" font-family="'Inter','SF Pro Display',-apple-system,BlinkMacSystemFont,'Segoe UI','Nimbus Sans','Helvetica Neue','Liberation Sans','Noto Sans',sans-serif" font-size="13" font-weight="700" fill="#EDF4F2">shearwall-txn (Atomic Apply, Canary &amp; Receipts)</text>
+    <text x="418" y="443" font-family="'JetBrains Mono','Noto Sans Mono','SFMono-Regular','Menlo','Consolas','Liberation Mono','DejaVu Sans Mono',monospace" font-size="9.8" font-weight="600" fill="#34D399">--dry-run Default · SSH Dead-Man Canary · Rollback</text>
+    <text x="418" y="460" font-family="'JetBrains Mono','Noto Sans Mono','SFMono-Regular','Menlo','Consolas','Liberation Mono','DejaVu Sans Mono',monospace" font-size="9.5" fill="#9BB2AF">Ed25519 verify_strict · IntentSeal/v1 eFuse/SL5 Gate</text>
+    <text x="418" y="473" font-family="'JetBrains Mono','Noto Sans Mono','SFMono-Regular','Menlo','Consolas','Liberation Mono','DejaVu Sans Mono',monospace" font-size="9.2" fill="#7A9390">Offline verify-evidence Bit-Exact Re-Verification</text>
+
+    <!-- Distribution Manifold Col 2 -> Col 3 -->
+    <g stroke="#34D399" stroke-width="1.6" fill="none">
+      <line x1="812" y1="286" x2="832" y2="286"/>
+      <line x1="832" y1="176" x2="832" y2="426"/>
+      <line x1="832" y1="176" x2="850" y2="176"/>
+      <line x1="832" y1="302" x2="850" y2="302"/>
+      <line x1="832" y1="426" x2="850" y2="426"/>
+    </g>
+    <g fill="#34D399">
+      <circle cx="812" cy="286" r="3.2"/>
+      <polygon points="846,171 846,181 854,176"/>
+      <polygon points="846,297 846,307 854,302"/>
+      <polygon points="846,421 846,431 854,426"/>
+    </g>
+
+    <!-- ================================================================ -->
+    <!-- COLUMN 3: DUAL-AUDIENCE & SUITE OUTPUTS (x=854..1176, y=74..496) -->
+    <!-- ================================================================ -->
+    <rect x="854" y="74" width="322" height="422" rx="10" fill="#111920" stroke="#94A3B8" stroke-opacity="0.55" stroke-width="1.2"/>
+    <rect x="854" y="74" width="322" height="36" rx="10" fill="#94A3B8" fill-opacity="0.10"/>
+    <line x1="854" y1="110" x2="1176" y2="110" stroke="#94A3B8" stroke-opacity="0.35" stroke-width="1"/>
+    <circle cx="872" cy="92" r="4" fill="#94A3B8"/>
+    <text x="884" y="96" font-family="'JetBrains Mono','Noto Sans Mono','SFMono-Regular','Menlo','Consolas','Liberation Mono','DejaVu Sans Mono',monospace" font-size="11.2" font-weight="700" letter-spacing="1.1" fill="#EDF4F2">3 · EMITTERS &amp; MCP</text>
+
+    <!-- Deliverable 1: 20 Native Hardening Targets -->
+    <rect x="870" y="124" width="290" height="106" rx="7" fill="#090E12" stroke="#2DD4BF" stroke-opacity="0.55" stroke-width="1.1"/>
+    <rect x="870" y="124" width="4" height="106" rx="2" fill="#2DD4BF"/>
+    <text x="886" y="148" font-family="'Inter','SF Pro Display',-apple-system,BlinkMacSystemFont,'Segoe UI','Nimbus Sans','Helvetica Neue','Liberation Sans','Noto Sans',sans-serif" font-size="13.2" font-weight="700" fill="#EDF4F2">33 Native Target Emitters</text>
+    <text x="886" y="167" font-family="'JetBrains Mono','Noto Sans Mono','SFMono-Regular','Menlo','Consolas','Liberation Mono','DejaVu Sans Mono',monospace" font-size="9.6" font-weight="600" fill="#2DD4BF">T0: sdkconfig · prj.conf · lwip/mbedtls</text>
+    <text x="886" y="185" font-family="'JetBrains Mono','Noto Sans Mono','SFMono-Regular','Menlo','Consolas','Liberation Mono','DejaVu Sans Mono',monospace" font-size="9.5" fill="#9BB2AF">T1-T3: sysctl · sshd · systemd · nftables</text>
+    <text x="886" y="202" font-family="'JetBrains Mono','Noto Sans Mono','SFMono-Regular','Menlo','Consolas','Liberation Mono','DejaVu Sans Mono',monospace" font-size="9.5" fill="#9BB2AF">K8s PSS · Dockerfile · Terraform · Ansible</text>
+    <text x="886" y="219" font-family="'JetBrains Mono','Noto Sans Mono','SFMono-Regular','Menlo','Consolas','Liberation Mono','DejaVu Sans Mono',monospace" font-size="9.4" fill="#7A9390">T5: Redfish BMC · Slurm HBM · IB PKey</text>
+
+    <!-- Deliverable 2: Human & Archival Assurance -->
+    <rect x="870" y="246" width="290" height="110" rx="7" fill="#090E12" stroke="#34D399" stroke-opacity="0.55" stroke-width="1.1"/>
+    <rect x="870" y="246" width="4" height="110" rx="2" fill="#34D399"/>
+    <text x="886" y="270" font-family="'Inter','SF Pro Display',-apple-system,BlinkMacSystemFont,'Segoe UI','Nimbus Sans','Helvetica Neue','Liberation Sans','Noto Sans',sans-serif" font-size="13.2" font-weight="700" fill="#EDF4F2">Human &amp; Assurance Exports</text>
+    <text x="886" y="289" font-family="'JetBrains Mono','Noto Sans Mono','SFMono-Regular','Menlo','Consolas','Liberation Mono','DejaVu Sans Mono',monospace" font-size="9.6" font-weight="600" fill="#34D399">Zero-JS Dark/Light HTML+SVG Dashboard</text>
+    <text x="886" y="307" font-family="'JetBrains Mono','Noto Sans Mono','SFMono-Regular','Menlo','Consolas','Liberation Mono','DejaVu Sans Mono',monospace" font-size="9.5" fill="#9BB2AF">Print-Ready Air-Gapped dossier-html</text>
+    <text x="886" y="324" font-family="'JetBrains Mono','Noto Sans Mono','SFMono-Regular','Menlo','Consolas','Liberation Mono','DejaVu Sans Mono',monospace" font-size="9.5" fill="#9BB2AF">rtm-csv · rtm-json · AUDIT_REPORT.md</text>
+    <text x="886" y="341" font-family="'JetBrains Mono','Noto Sans Mono','SFMono-Regular','Menlo','Consolas','Liberation Mono','DejaVu Sans Mono',monospace" font-size="9.4" fill="#7A9390">NIST OSCAL 1.1.2 · OASIS SARIF 2.1.0</text>
+
+    <!-- Deliverable 3: AI Agents, MCP & 9-Pillar Suite -->
+    <rect x="870" y="372" width="290" height="108" rx="7" fill="#090E12" stroke="#F59E0B" stroke-opacity="0.55" stroke-width="1.1"/>
+    <rect x="870" y="372" width="4" height="108" rx="2" fill="#F59E0B"/>
+    <text x="886" y="396" font-family="'Inter','SF Pro Display',-apple-system,BlinkMacSystemFont,'Segoe UI','Nimbus Sans','Helvetica Neue','Liberation Sans','Noto Sans',sans-serif" font-size="13.2" font-weight="700" fill="#EDF4F2">AI Agents, MCP &amp; 9-Pillar Suite</text>
+    <text x="886" y="415" font-family="'JetBrains Mono','Noto Sans Mono','SFMono-Regular','Menlo','Consolas','Liberation Mono','DejaVu Sans Mono',monospace" font-size="9.6" font-weight="600" fill="#F59E0B">Stdio MCP 2025-06-18 (16 Tools · 32 Res)</text>
+    <text x="886" y="433" font-family="'JetBrains Mono','Noto Sans Mono','SFMono-Regular','Menlo','Consolas','Liberation Mono','DejaVu Sans Mono',monospace" font-size="9.5" fill="#9BB2AF">agent-report.json · AGENTS/SKILL/llms</text>
+    <text x="886" y="450" font-family="'JetBrains Mono','Noto Sans Mono','SFMono-Regular','Menlo','Consolas','Liberation Mono','DejaVu Sans Mono',monospace" font-size="9.5" fill="#9BB2AF">caplock.toml · bulkhead-hardening.toml</text>
+    <text x="886" y="467" font-family="'JetBrains Mono','Noto Sans Mono','SFMono-Regular','Menlo','Consolas','Liberation Mono','DejaVu Sans Mono',monospace" font-size="9.4" fill="#7A9390">ironforge.toml · caisson-guard.csn</text>
+
+    <!-- BOTTOM INVARIANT BAR (y=510..544) -->
+    <rect x="24" y="510" width="1152" height="34" rx="7" fill="#111920" stroke="#1E2D38" stroke-width="1"/>
+    <rect x="38" y="524" width="6" height="6" fill="#2DD4BF"/>
+    <text x="52" y="531" font-family="'JetBrains Mono','Noto Sans Mono','SFMono-Regular','Menlo','Consolas','Liberation Mono','DejaVu Sans Mono',monospace" font-size="10.4" font-weight="700" letter-spacing="1.4" fill="#7A9390">HARD INVARIANTS</text>
+    <line x1="184" y1="518" x2="184" y2="536" stroke="#304656" stroke-width="1"/>
+    <text x="198" y="531" font-family="'JetBrains Mono','Noto Sans Mono','SFMono-Regular','Menlo','Consolas','Liberation Mono','DejaVu Sans Mono',monospace" font-size="10.4" font-weight="600" fill="#9BB2AF">100% Offline Sync Rust · 0 Unsafe · Privacy-Redacted Snapshots · Offline verify-evidence Merkle Chain · Anti-Lockout Rollback</text>
+  </g>
+
+  <rect x="0.5" y="0.5" width="1199" height="559" rx="14" fill="none" stroke="#1E2D38" stroke-width="1.2"/>
+</svg>

@@ -1,0 +1,13 @@
+{
+  "RedfishVersion": "1.19.0",
+  "ManagerType": "BMC",
+  "FirmwareVersion": "OpenBMC-2.16.0-frontier",
+  "OOBNetworkAirgapped": false,
+  "MutualTLS": false,
+  "ClientCertificateAuth": false,
+  "KcsInterfaceEnabled": true,
+  "IpmiOverLanEnabled": true,
+  "SpdmAttestationVerified": false,
+  "SiliconRootOfTrust": "OpenTitan",
+  "HsmQuorumMofN": false
+}

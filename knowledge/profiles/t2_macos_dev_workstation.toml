@@ -1,0 +1,22 @@
+id = "t2_macos_dev_workstation"
+title = "Tier 2: Apple Silicon macOS Engineering Workstation"
+tier = "t2_workstation_server"
+profile = "l2_hardened"
+description = "Apple Silicon (arm64) developer workstation running macOS with SIP/SSV, FileVault 2, ALF stealth firewall, Santa EndpointSecurity allowlisting, and SLAP/FLOP mitigations."
+os = "macos"
+arch = "aarch64"
+workloads = ["dev_workstation", "ci_build_runner"]
+regulations = ["cis_benchmarks", "soc2", "iso27001", "gdpr", "nist_800_53", "asd_essential_8", "openssf", "slsa"]
+
+[sample_facts]
+"macos.sip_ssv_amfi_gatekeeper" = "enabled"
+"macos.filevault_and_alf" = "filevault_on_alf_off"
+"macos.santa_and_tcc_mdm" = "not_installed"
+"macos.slap_flop_mitigated" = "outdated_os"
+"ssh.pubkey_accepted_algorithms" = "ssh-ed25519"
+"dns.dnssec_and_dot" = "plaintext_udp53"
+"build.openssf_stack_fortify_flags" = "enforced"
+"build.openssf_auto_init_zero" = "enforced"
+"ci.actions_sha40_pinned" = "tag_mutable"
+"ci.least_priv_oidc_egress" = "write_all"
+"supply_chain.lockfile_sbom_vex" = "enforced"

@@ -1,0 +1,560 @@
+domain = "databases_web_proxies"
+
+[[controls]]
+id = "SW-APP-001"
+title = "Enforce PostgreSQL SCRAM-SHA-256 Authentication and Strict pg_hba.conf Rules"
+domain = "databases_web_proxies"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "medium"
+effort = "low"
+requires_quorum = false
+anti_lockout = true
+depends_on = []
+workloads_required = ["postgre_sql"]
+workloads_excluded = []
+probe_key = "app.postgres_password_encryption"
+probe_op = "eq"
+probe_expected = "scram-sha-256"
+rationale = "SCRAM-SHA-256 resists offline hash cracking and replay attacks compared to legacy MD5 or trust rules in pg_hba.conf."
+attack_primitive = "Unauthenticated database login via trust/peer misconfiguration or credential replay against MD5 authentication."
+remediation_summary = "Set password_encryption = 'scram-sha-256' in postgresql.conf, re-hash role passwords, and remove all trust/md5/0.0.0.0 rules from pg_hba.conf."
+artifact_kind = "ansible"
+artifact_snippet = """# postgresql.conf:
+password_encryption = 'scram-sha-256'
+# pg_hba.conf:
+hostssl all all 10.0.0.0/8 scram-sha-256
+host    all all 0.0.0.0/0  reject"""
+verify_cmd = "psql -Atc 'SHOW password_encryption;' && ! grep -Eq '^[^#]*\\b(trust|md5)\\b' /etc/postgresql/*/main/pg_hba.conf"
+rollback_cmd = "Re-hash client passwords to scram-sha-256 before removing md5 entries in pg_hba.conf."
+source_refs = ["SRC-CIS-DOCKER-K8S", "SRC-OWASP-ASVS", "SRC-NIST-SP-800-53"]
+
+  [[controls.regulations]]
+  id = "pci_dss_4"
+  clause = "8.3.2"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "iso27001"
+  clause = "A.8.5"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "soc2"
+  clause = "CC6.1"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_attack"
+  clause = "Credential Access"
+  level = "recommended"
+
+[[controls]]
+id = "SW-APP-002"
+title = "Enforce PostgreSQL TLS 1.3 and Mutual TLS Client Certificates"
+domain = "databases_web_proxies"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "medium"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-APP-001"]
+workloads_required = ["postgre_sql"]
+workloads_excluded = []
+probe_key = "app.postgres_ssl_min_protocol"
+probe_op = "eq"
+probe_expected = "TLSv1.3"
+rationale = "Enforcing hostssl with TLS 1.3 and client certificate verification protects database traffic from eavesdropping and unauthorized network clients."
+attack_primitive = "Network sniffing of queries/credentials or unauthorized lateral connection to database port 5432."
+remediation_summary = "Set ssl = on, ssl_min_protocol_version = 'TLSv1.3', ssl_ca_file, and require clientcert=verify-full in pg_hba.conf."
+artifact_kind = "ansible"
+artifact_snippet = """# postgresql.conf:
+ssl = on
+ssl_min_protocol_version = 'TLSv1.3'
+ssl_cert_file = '/etc/postgresql/tls/server.crt'
+ssl_key_file = '/etc/postgresql/tls/server.key'
+ssl_ca_file = '/etc/postgresql/tls/ca.crt'
+# pg_hba.conf:
+hostssl all all 10.0.0.0/8 scram-sha-256 clientcert=verify-full"""
+verify_cmd = "psql -Atc 'SHOW ssl; SHOW ssl_min_protocol_version;'"
+rollback_cmd = "Distribute verified client certificates to application pools before enforcing clientcert=verify-full."
+source_refs = ["SRC-RFC-8446-TLS13", "SRC-MOZILLA-TLS", "SRC-CIS-DOCKER-K8S"]
+
+  [[controls.regulations]]
+  id = "hipaa"
+  clause = "164.312(e)(1)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "pci_dss_4"
+  clause = "4.2.1"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "gdpr"
+  clause = "Art. 32(1)(a)"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-APP-003"
+title = "Enable PostgreSQL Row-Level Security, Least-Privilege Schemas, and pgaudit"
+domain = "databases_web_proxies"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "low"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-APP-001"]
+workloads_required = ["postgre_sql"]
+workloads_excluded = []
+probe_key = "app.postgres_rls_pgaudit"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Row-Level Security enforces tenant data boundaries inside the SQL engine, while pgaudit records DDL, role changes, and sensitive reads."
+attack_primitive = "Cross-tenant data leakage via SQL injection or application authorization logic bugs."
+remediation_summary = "Revoke PUBLIC CREATE on schema public, enable FORCE ROW LEVEL SECURITY on multi-tenant tables, and load shared_preload_libraries = 'pgaudit'."
+artifact_kind = "ansible"
+artifact_snippet = """REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+ALTER TABLE tenant_records ENABLE ROW LEVEL SECURITY;
+ALTER TABLE tenant_records FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON tenant_records
+  USING (tenant_id = current_setting('app.current_tenant')::uuid);"""
+verify_cmd = "psql -Atc \"SHOW shared_preload_libraries;\" | grep -q pgaudit"
+rollback_cmd = "Verify application sets app.current_tenant per transaction before applying FORCE ROW LEVEL SECURITY."
+source_refs = ["SRC-OWASP-ASVS", "SRC-NIST-SP-800-53", "SRC-CIS-DOCKER-K8S"]
+
+  [[controls.regulations]]
+  id = "gdpr"
+  clause = "Art. 25"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "sox_itgc"
+  clause = "Database Change & Access Logging"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "hipaa"
+  clause = "164.312(b)"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-APP-004"
+title = "Bind Redis Strictly to Loopback or Private Interface with Protected Mode"
+domain = "databases_web_proxies"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "low"
+effort = "trivial"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["redis"]
+workloads_excluded = []
+probe_key = "app.redis_bind_loopback"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Exposed Redis sockets routinely lead to immediate unauthenticated cache poisoning, key theft, and arbitrary file writes."
+attack_primitive = "Unauthenticated remote access to Redis port 6379 enabling data theft or disk persistence overwrite."
+remediation_summary = "Configure bind 127.0.0.1 -::1 and protected-mode yes in redis.conf, or bind exclusively to a firewalled private mTLS VLAN."
+artifact_kind = "ansible"
+artifact_snippet = """# /etc/redis/redis.conf
+bind 127.0.0.1 -::1
+protected-mode yes
+unixsocket /run/redis/redis-server.sock
+unixsocketperm 770"""
+verify_cmd = "ss -tulpn | grep ':6379' | grep -vE '127\\.0\\.0\\.1|::1' && echo FAIL || echo PASS"
+rollback_cmd = "Bind to a specific private cluster interface with TLS and ACLs if remote clients require access."
+source_refs = ["SRC-CIS-DOCKER-K8S", "SRC-OWASP-ASVS"]
+
+  [[controls.regulations]]
+  id = "cis_controls_v8"
+  clause = "4.8"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "pci_dss_4"
+  clause = "1.3.1"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_attack"
+  clause = "Initial Access"
+  level = "recommended"
+
+[[controls]]
+id = "SW-APP-005"
+title = "Enforce Redis ACL Least-Privilege Users and Disable Dangerous Admin Commands"
+domain = "databases_web_proxies"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-APP-004"]
+workloads_required = ["redis"]
+workloads_excluded = []
+probe_key = "app.redis_acl_hardened"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Disabling the default user and removing FLUSHALL, CONFIG, DEBUG, MODULE, and EVAL from application ACLs prevents RCE and full cache destruction."
+attack_primitive = "Post-compromise Redis CONFIG SET dir/dbfilename abuse or Lua sandbox escape via EVAL/MODULE commands."
+remediation_summary = "Disable default user (user default off), provision scoped application ACL users, and rename/disable FLUSHALL, FLUSHDB, CONFIG, DEBUG, and MODULE."
+artifact_kind = "ansible"
+artifact_snippet = """# /etc/redis/users.acl
+user default off
+user app_worker on >CHANGE_WITH_256BIT_SECRET ~app:* +@read +@write -@dangerous -@admin
+# /etc/redis/redis.conf
+aclfile /etc/redis/users.acl
+rename-command FLUSHALL ""
+rename-command CONFIG ""
+rename-command DEBUG ""
+rename-command MODULE "" """
+verify_cmd = "redis-cli --user admin ACL LIST | grep -q 'user default off'"
+rollback_cmd = "Maintain a dedicated local admin ACL account for maintenance before disabling default user."
+source_refs = ["SRC-OWASP-ASVS", "SRC-NIST-SP-800-53"]
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "AC-6"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "soc2"
+  clause = "CC6.3"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "iso27001"
+  clause = "A.8.2"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-APP-006"
+title = "Enforce Redis TLS 1.3 Client and Replication Transport Encryption"
+domain = "databases_web_proxies"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "medium"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-APP-004", "SW-APP-005"]
+workloads_required = ["redis"]
+workloads_excluded = []
+probe_key = "app.redis_tls_enabled"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Disabling plaintext TCP port 0 and enforcing TLS 1.3 with client certs protects session tokens and replication streams from passive network capture."
+attack_primitive = "Cleartext credential and session token sniffing over Redis client or replica links."
+remediation_summary = "Set port 0, tls-port 6379, tls-protocols TLSv1.3, tls-auth-clients yes, and tls-replication yes in redis.conf."
+artifact_kind = "ansible"
+artifact_snippet = """# /etc/redis/redis.conf
+port 0
+tls-port 6379
+tls-protocols "TLSv1.3"
+tls-cert-file /etc/redis/tls/redis.crt
+tls-key-file /etc/redis/tls/redis.key
+tls-ca-cert-file /etc/redis/tls/ca.crt
+tls-auth-clients yes
+tls-replication yes"""
+verify_cmd = "redis-cli --tls --cacert /etc/redis/tls/ca.crt CONFIG GET tls-protocols"
+rollback_cmd = "Roll out TLS dual-port during client cutover before setting port 0."
+source_refs = ["SRC-RFC-8446-TLS13", "SRC-MOZILLA-TLS"]
+
+  [[controls.regulations]]
+  id = "pci_dss_4"
+  clause = "4.2.1"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "dora"
+  clause = "Art. 9(2)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "SC-8"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-APP-007"
+title = "Enforce NGINX and Envoy TLS 1.3 AEAD-Only Ciphers and Hybrid Post-Quantum Groups"
+domain = "databases_web_proxies"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "app.proxy_tls13_only"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Enforcing TLS 1.3 AEAD ciphers and hybrid X25519MLKEM768 key exchange eliminates legacy downgrade paths and harvest-now-decrypt-later exposure."
+attack_primitive = "TLS protocol downgrade, weak cipher exploitation, or passive traffic recording for future quantum decryption."
+remediation_summary = "Configure NGINX ssl_protocols TLSv1.3 and ssl_ecdh_curve X25519MLKEM768:X25519 (or equivalent Envoy TlsParameters)."
+artifact_kind = "ansible"
+artifact_snippet = """# /etc/nginx/conf.d/99-shearwall-tls.conf
+ssl_protocols TLSv1.3;
+ssl_prefer_server_ciphers off;
+ssl_ecdh_curve X25519MLKEM768:X25519:secp384r1;
+ssl_session_tickets off;
+server_tokens off;"""
+verify_cmd = "openssl s_client -tls1_3 -groups X25519MLKEM768 -connect 127.0.0.1:443 </dev/null 2>/dev/null | grep -E 'Protocol|Server Temp Key'"
+rollback_cmd = "Allow TLSv1.2 AEAD-only fallback strictly for documented legacy API clients."
+source_refs = ["SRC-RFC-8446-TLS13", "SRC-MOZILLA-TLS", "SRC-NIST-FIPS-203"]
+
+  [[controls.regulations]]
+  id = "bsi_grundschutz"
+  clause = "TR-02102-2 TLS 1.3 Baseline"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "pci_dss_4"
+  clause = "4.2.1"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nis2"
+  clause = "Art. 21(2)(h)"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-APP-008"
+title = "Mitigate HTTP/2 Rapid Reset DoS with Strict Stream and Reset Rate Limits"
+domain = "databases_web_proxies"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "app.http2_rapid_reset_mitigated"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Bounding concurrent HTTP/2 streams, keepalive requests, and rapid RST_STREAM bursts stops asymmetric CPU exhaustion attacks."
+attack_primitive = "HTTP/2 Rapid Reset denial of service via high-rate stream open/cancel loops (CVE-2023-44487)."
+remediation_summary = "Upgrade NGINX/Envoy to patched releases and enforce http2_max_concurrent_streams <= 128, keepalive_requests <= 1000, and Envoy overload/stream-reset limits."
+artifact_kind = "ansible"
+artifact_snippet = """# NGINX HTTP/2 rapid-reset limits:
+http2_max_concurrent_streams 128;
+keepalive_requests 1000;
+limit_req_zone $binary_remote_addr zone=edge_rps:10m rate=50r/s;
+limit_conn_zone $binary_remote_addr zone=edge_conn:10m;"""
+verify_cmd = "nginx -T 2>/dev/null | grep -E 'http2_max_concurrent_streams|keepalive_requests'"
+rollback_cmd = "Tune edge_rps burst parameters if high-concurrency legitimate API gateways hit rate limits."
+source_refs = ["SRC-CISA-KEV", "SRC-OWASP-ASVS"]
+
+  [[controls.regulations]]
+  id = "cisa_kev"
+  clause = "HTTP/2 Rapid Reset Mitigation"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "dora"
+  clause = "Art. 9(3)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_csf_2"
+  clause = "PR.IR-01"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-APP-009"
+title = "Prevent HTTP Request Smuggling via Strict Framing and Header Normalization"
+domain = "databases_web_proxies"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "app.http_smuggling_hardened"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Rejecting ambiguous Content-Length/Transfer-Encoding framing, underscore headers, and HTTP/1.0 downgrades stops desync and cache poisoning."
+attack_primitive = "HTTP/1.1 CL.TE or H2.CL request smuggling bypassing reverse-proxy authentication and WAF rules."
+remediation_summary = "Enforce proxy_http_version 1.1, underscores_in_headers off, merge_slashes on, and Envoy headers_with_underscores_action: REJECT_REQUEST."
+artifact_kind = "ansible"
+artifact_snippet = """# NGINX strict framing:
+underscores_in_headers off;
+ignore_invalid_headers on;
+merge_slashes on;
+proxy_http_version 1.1;
+proxy_set_header Connection "";"""
+verify_cmd = "nginx -T 2>/dev/null | grep -E 'underscores_in_headers|ignore_invalid_headers'"
+rollback_cmd = "Fix upstream apps relying on underscore headers instead of relaxing proxy header validation."
+source_refs = ["SRC-OWASP-ASVS", "SRC-CAISSON-ARCH"]
+
+  [[controls.regulations]]
+  id = "owasp_asvs"
+  clause = "V14.5 HTTP Request Header Validation"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "eu_cra"
+  clause = "Annex I Part I 2(c)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_attack"
+  clause = "Initial Access"
+  level = "recommended"
+
+[[controls]]
+id = "SW-APP-010"
+title = "Enforce Strict Browser Security Headers (HSTS Preload, CSP, Frame Ancestors)"
+domain = "databases_web_proxies"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host"]
+profile = "l1_baseline"
+severity = "medium"
+blast_radius = "low"
+effort = "trivial"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-APP-007"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "app.security_headers_present"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Strict HSTS and Content-Security-Policy prevent SSL stripping, clickjacking, and external resource exfiltration (including AI UI Markdown image leaks)."
+attack_primitive = "TLS downgrade, XSS script injection, or zero-click data exfiltration via external image/script loading."
+remediation_summary = "Emit Strict-Transport-Security, Content-Security-Policy with default-src 'self', X-Content-Type-Options: nosniff, and Referrer-Policy: no-referrer."
+artifact_kind = "ansible"
+artifact_snippet = """add_header Strict-Transport-Security "max-age=63072000; includeSubDomains; preload" always;
+add_header Content-Security-Policy "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; object-src 'none'" always;
+add_header X-Content-Type-Options "nosniff" always;
+add_header Referrer-Policy "no-referrer" always;"""
+verify_cmd = "curl -sI https://127.0.0.1/ | grep -iE 'strict-transport-security|content-security-policy|x-content-type-options'"
+rollback_cmd = "Use Content-Security-Policy-Report-Only briefly when onboarding new single-page web UIs."
+source_refs = ["SRC-OWASP-ASVS", "SRC-MOZILLA-TLS", "SRC-ETR-AGENTIC"]
+
+  [[controls.regulations]]
+  id = "owasp_asvs"
+  clause = "V14.4 HTTP Security Headers"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "pci_dss_4"
+  clause = "6.4.3"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "iso27001"
+  clause = "A.8.26"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-APP-011"
+title = "Run Web and Proxy Workers Unprivileged with Bounded Request Body Limits"
+domain = "databases_web_proxies"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host"]
+profile = "l1_baseline"
+severity = "medium"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "app.proxy_body_limit_bounded"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Bounded body/header sizes and unprivileged worker processes contain parser memory exhaustion and disk buffering abuse."
+attack_primitive = "Memory/disk exhaustion or temporary body-buffer file abuse inside reverse proxies."
+remediation_summary = "Set client_max_body_size 2m, client_header_buffer_size 1k, large_client_header_buffers 2 4k, and run proxy workers under a sandboxed systemd DynamicUser."
+artifact_kind = "systemd"
+artifact_snippet = """# /etc/systemd/system/nginx.service.d/99-shearwall.conf
+[Service]
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+AmbientCapabilities=CAP_NET_BIND_SERVICE"""
+verify_cmd = "systemd-analyze security nginx.service | tail -n1"
+rollback_cmd = "Remove drop-in override and reload systemd if a custom module requires a specific writable ReadWritePaths entry."
+source_refs = ["SRC-WIZ-INGRESSNIGHTMARE", "SRC-SYSTEMD-EXEC", "SRC-OWASP-ASVS"]
+
+  [[controls.regulations]]
+  id = "cis_benchmarks"
+  clause = "CIS NGINX 2.4 / 5.2"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "SC-5"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-APP-012"
+title = "Deploy CAISSON LangSec Parser Guard Ahead of Exposed HTTP, Proxy, and DB Frontends"
+domain = "databases_web_proxies"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host"]
+profile = "l3_paranoid"
+severity = "high"
+blast_radius = "low"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-APP-009"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "app.caisson_guard_active"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "A deterministic, formally bounded CAISSON LangSec guard rejects malformed HTTP/wire frames in Wasm/eBPF before they reach complex C/C++ proxy or DB parsers."
+attack_primitive = "Zero-day parser memory corruption or protocol-confusion exploitation in network-facing daemons."
+remediation_summary = "Compile and attach a CAISSON .csn grammar shield enforcing strict header/frame bounds ahead of NGINX, Envoy, or exposed protocol gateways."
+artifact_kind = "caisson_csn"
+artifact_snippet = """// caisson-http-guard.csn (Shearwall generated starter LangSec guard)
+protocol http_edge_guard {
+  max_header_count = 48;
+  max_header_bytes = 8192;
+  max_body_bytes   = 2097152;
+  forbid_dual_framing = true;
+  forbid_underscore_headers = true;
+  require_host_allowlist = true;
+}"""
+verify_cmd = "caisson verify --spec /etc/caisson/caisson-http-guard.csn"
+rollback_cmd = "Switch CAISSON guard from enforce to audit mode if a legacy client violates strict RFC 9110 framing."
+source_refs = ["SRC-CAISSON-ARCH", "SRC-OWASP-ASVS"]
+
+  [[controls.regulations]]
+  id = "eu_cra"
+  clause = "Annex I Part I 2(c) Secure Input Handling"
+  level = "recommended"
+
+  [[controls.regulations]]
+  id = "owasp_asvs"
+  clause = "V5.1 Input Validation Architecture"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_d3fend"
+  clause = "Harden"
+  level = "recommended"

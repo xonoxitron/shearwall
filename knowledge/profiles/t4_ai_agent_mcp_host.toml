@@ -1,0 +1,56 @@
+id = "t4_ai_agent_mcp_host"
+title = "Tier 4: Frontier AI-Agent, MCP Server & Local LLM Inference Host"
+tier = "t4_ai_agent_mcp_host"
+profile = "l2_hardened"
+description = "Autonomous coding-agent and local LLM host running MCP servers, Ollama/vLLM/ASMIE inference sidecars, Landlock ABI v6 sandboxes, CAPLOCK FIDES IFC broker, BULKHEAD eBPF containment, and BORESIGHT offline intel."
+os = "linux"
+arch = "x86_64"
+workloads = [
+  "mcp_server",
+  "autonomous_coding_agent",
+  "ollama_llm",
+  "vllm_inference",
+  "asmie_inference_host",
+  "caplock_l7_proxy",
+  "bulkhead_ebpf_agent",
+  "boresight_intel",
+  "nvidia_gpu_cluster",
+]
+regulations = [
+  "eu_ai_act",
+  "nist_ai_rmf",
+  "owasp_llm",
+  "owasp_agentic",
+  "nist_800_53",
+  "nist_800_207",
+  "eu_cra",
+  "nis2",
+  "gdpr",
+  "soc2",
+  "iso27001",
+  "cisa_kev",
+]
+
+[sample_facts]
+"ai.mcp_tool_schema_pinned" = "false"
+"ai.mcp_trust_zone_isolated" = "false"
+"ai.mcp_remote_auth_enforced" = "false"
+"ai.mcp_inspector_loopback_only" = "false"
+"ai.mcp_fs_kernel_confined" = "false"
+"ai.agent_configs_immutable" = "false"
+"ai.lethal_trifecta_broken" = "false"
+"ai.caplock_fides_enforcing" = "false"
+"ai.markdown_exfil_blocked" = "false"
+"ai.autonomy_and_rag_governed" = "false"
+"ai.inference_loopback_mtls" = "false"
+"ai.pickle_ipc_disabled" = "false"
+"ai.safetensors_and_digest_pinned" = "false"
+"ai.landlock_abi_v6_enforced" = "4"
+"ai.agent_credentials_hidden" = "false"
+"ai.nftables_egress_allowlist" = "false"
+"ai.bulkhead_bpfence_active" = "false"
+"ai.keyless_llm_broker_active" = "false"
+"gpu.nct_version" = "1.17.6"
+"gpu.cdi_mode_enabled" = "false"
+"gpu.rm_profiling_admin_only" = "0"
+"gpu.iommu_strict_and_acs" = "false"

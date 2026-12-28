@@ -1,0 +1,23 @@
+[package]
+name = "shearwall-kb"
+description = "Compile-time validated Silicon-to-Supercluster hardening knowledge base, bibliography, and reference profiles"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+homepage.workspace = true
+repository.workspace = true
+
+[dependencies]
+shearwall-core = { workspace = true, features = ["std"] }
+serde = { workspace = true, features = ["std"] }
+toml = { workspace = true }
+blake3 = { workspace = true, features = ["std"] }
+
+[build-dependencies]
+blake3 = { workspace = true, features = ["std"] }
+toml = { workspace = true }
+
+[lints]
+workspace = true

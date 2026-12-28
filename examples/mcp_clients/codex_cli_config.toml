@@ -1,0 +1,8 @@
+# Drop-in Codex CLI MCP configuration (~/.codex/config.toml)
+# Replace /path/to/workspace with the repository or target directory you want to audit.
+
+[mcp_servers.shearwall]
+command = "shearwall"
+args = ["mcp", "--workspace-dir", "/path/to/workspace"]
+startup_timeout_sec = 10
+tool_timeout_sec = 30

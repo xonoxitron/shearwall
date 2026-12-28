@@ -1,0 +1,8 @@
+# Tier 2 Linux Server default sshd_config (contains insecure defaults)
+Port 22
+PermitRootLogin yes
+PasswordAuthentication yes
+PubkeyAcceptedAlgorithms ssh-rsa,ssh-ed25519
+KexAlgorithms diffie-hellman-group14-sha1,curve25519-sha256
+AllowTcpForwarding yes
+X11Forwarding yes

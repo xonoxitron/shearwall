@@ -1,0 +1,503 @@
+domain = "filesystem_mounts"
+
+[[controls]]
+id = "SW-FS-001"
+title = "Mount /tmp with nodev,nosuid,noexec Flags"
+domain = "filesystem_mounts"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "medium"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "mount.tmp.options"
+probe_op = "contains"
+probe_expected = "noexec"
+rationale = "Prevents dropped payloads in world-writable /tmp from executing directly or abusing SUID/device nodes."
+attack_primitive = "Post-compromise staging and execution of dropped implants inside world-writable /tmp (CIS / ANSSI BP-028)."
+remediation_summary = "Mount /tmp as a dedicated partition or tmpfs with defaults,rw,nosuid,nodev,noexec,relatime in /etc/fstab or tmp.mount."
+artifact_kind = "mount"
+artifact_snippet = "tmpfs /tmp tmpfs defaults,rw,nosuid,nodev,noexec,relatime,size=2G 0 0"
+verify_cmd = "findmnt -n -o OPTIONS /tmp | grep -q 'noexec' && findmnt -n -o OPTIONS /tmp | grep -q 'nosuid'"
+rollback_cmd = "mount -o remount,exec /tmp temporarily only for legacy installers; prefer dedicated app tmpdir."
+source_refs = ["SRC-CIS-LINUX", "SRC-ANSSI-BP028", "SRC-DISA-STIG"]
+
+  [[controls.conflicts]]
+  when_workload = "jvm_jit"
+  action = "adapt"
+  adapted_value = "tmp_noexec_with_dedicated_app_tmpdir"
+  rationale = "JVM JNI native libraries unpack shared objects into java.io.tmpdir; keep /tmp noexec and point JVM to mode-0700 /var/app/tmp."
+  compensating_controls = ["SW-MAC-001", "SW-MAC-005"]
+
+  [[controls.conflicts]]
+  when_workload = "ci_build_runner"
+  action = "adapt"
+  adapted_value = "tmp_noexec_with_ephemeral_workspace_exec"
+  rationale = "Build runners compile and invoke test binaries inside a scoped ephemeral build directory rather than shared /tmp."
+  compensating_controls = ["SW-MAC-001", "SW-MAC-005"]
+
+  [[controls.regulations]]
+  id = "cis_benchmarks"
+  clause = "CIS Linux §1.1.2.1"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "disa_stig"
+  clause = "RHEL-09-231045"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "anssi_bp028"
+  clause = "R28"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-FS-002"
+title = "Mount /var/tmp with nodev,nosuid,noexec Flags"
+domain = "filesystem_mounts"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-FS-001"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "mount.var_tmp.options"
+probe_op = "contains"
+probe_expected = "noexec"
+rationale = "Closes persistent world-writable /var/tmp as a fallback binary execution staging ground."
+attack_primitive = "Staging persistent executables inside /var/tmp to bypass /tmp noexec restrictions."
+remediation_summary = "Mount /var/tmp as a separate partition (or bind-mount to /tmp) with nodev,nosuid,noexec in /etc/fstab."
+artifact_kind = "mount"
+artifact_snippet = "/dev/mapper/vg0-vartmp /var/tmp ext4 defaults,rw,nosuid,nodev,noexec,relatime 0 2"
+verify_cmd = "findmnt -n -o OPTIONS /var/tmp | grep -q 'noexec'"
+rollback_cmd = "Restore /etc/fstab entry and run mount -o remount /var/tmp."
+source_refs = ["SRC-CIS-LINUX", "SRC-DISA-STIG", "SRC-ANSSI-BP028"]
+
+  [[controls.regulations]]
+  id = "cis_benchmarks"
+  clause = "CIS Linux §1.1.2.4"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "disa_stig"
+  clause = "RHEL-09-231065"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-FS-003"
+title = "Mount /dev/shm with nodev,nosuid,noexec Flags"
+domain = "filesystem_mounts"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "low"
+effort = "trivial"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "mount.dev_shm.options"
+probe_op = "contains"
+probe_expected = "noexec"
+rationale = "Prevents fileless in-memory execution of ELF payloads written to POSIX shared memory."
+attack_primitive = "Writing and executing memory-resident ELF implants out of /dev/shm to avoid disk forensic traces."
+remediation_summary = "Mount /dev/shm with defaults,rw,nosuid,nodev,noexec,relatime in /etc/fstab and remount live."
+artifact_kind = "mount"
+artifact_snippet = "tmpfs /dev/shm tmpfs defaults,rw,nosuid,nodev,noexec,relatime 0 0"
+verify_cmd = "findmnt -n -o OPTIONS /dev/shm | grep -q 'noexec'"
+rollback_cmd = "mount -o remount,exec /dev/shm only if a vetted runtime explicitly executes from /dev/shm."
+source_refs = ["SRC-CIS-LINUX", "SRC-DISA-STIG", "SRC-ANSSI-BP028"]
+
+  [[controls.conflicts]]
+  when_workload = "jvm_jit"
+  action = "adapt"
+  adapted_value = "noexec_verified_or_scoped_memfd"
+  rationale = "Modern JVMs work with /dev/shm noexec unless legacy shared-memory JNI code executes from /dev/shm."
+  compensating_controls = ["SW-MAC-001", "SW-MAC-008"]
+
+  [[controls.regulations]]
+  id = "cis_benchmarks"
+  clause = "CIS Linux §1.1.2.2"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "disa_stig"
+  clause = "RHEL-09-231035"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-FS-004"
+title = "Mount /home with nodev and nosuid Flags"
+domain = "filesystem_mounts"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "mount.home.options"
+probe_op = "contains"
+probe_expected = "nosuid"
+rationale = "Blocks privilege escalation via SUID binaries or rogue device files unpacked inside user home directories."
+attack_primitive = "Extracting pre-crafted SUID-root binaries or character devices into /home via compromised backup or archive tools."
+remediation_summary = "Mount /home on a dedicated partition with defaults,nodev,nosuid (add noexec on L3 server nodes without user binaries)."
+artifact_kind = "mount"
+artifact_snippet = "/dev/mapper/vg0-home /home ext4 defaults,nodev,nosuid 0 2"
+verify_cmd = "findmnt -n -o OPTIONS /home | grep -qE 'nosuid.*nodev|nodev.*nosuid'"
+rollback_cmd = "Restore previous /etc/fstab /home mount options and run mount -o remount /home."
+source_refs = ["SRC-CIS-LINUX", "SRC-ANSSI-BP028"]
+
+  [[controls.regulations]]
+  id = "cis_benchmarks"
+  clause = "CIS Linux §1.1.2.3"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "anssi_bp028"
+  clause = "R28"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-FS-005"
+title = "Mount /proc with hidepid=2 Process Visibility Isolation"
+domain = "filesystem_mounts"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "medium"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "mount.proc.hidepid"
+probe_op = "contains"
+probe_expected = "hidepid="
+rationale = "Prevents unprivileged users from inspecting command-line arguments, environment metadata, and process trees of other UIDs."
+attack_primitive = "Cross-user secret harvesting and reconnaissance by scraping /proc/<pid>/cmdline and /proc/<pid>/status."
+remediation_summary = "Mount /proc with hidepid=invisible (equivalent to hidepid=2) and optional gid=procmon for authorized monitoring agents."
+artifact_kind = "mount"
+artifact_snippet = "proc /proc proc defaults,hidepid=invisible,gid=procmon 0 0"
+verify_cmd = "findmnt -n -o OPTIONS /proc | grep -qE 'hidepid=(2|invisible)'"
+rollback_cmd = "mount -o remount,hidepid=0 /proc if system monitoring breaks prior to adding its user to procmon group."
+source_refs = ["SRC-MADAIDAN-LINUX", "SRC-ANSSI-BP028", "SRC-CIS-LINUX"]
+
+  [[controls.conflicts]]
+  when_workload = "kubernetes"
+  action = "adapt"
+  adapted_value = "hidepid_2_with_kubelet_gid"
+  rationale = "Kubelet and node_exporter require cross-UID /proc visibility via a dedicated gid= allowance."
+  compensating_controls = ["SW-MAC-004", "SW-KRN-011"]
+
+  [[controls.conflicts]]
+  when_workload = "docker_rootless"
+  action = "adapt"
+  adapted_value = "hidepid_2_with_container_gid"
+  rationale = "Rootless container runtimes inspect child namespaces and require scoped gid access."
+  compensating_controls = ["SW-MAC-004", "SW-KRN-011"]
+
+  [[controls.regulations]]
+  id = "anssi_bp028"
+  clause = "R29 /proc Isolation"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "AC-3 / SC-39"
+  level = "recommended"
+
+[[controls]]
+id = "SW-FS-006"
+title = "Encrypt Root and Data Block Volumes with LUKS2 Argon2id"
+domain = "filesystem_mounts"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "high"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "fs.luks2_argon2id"
+probe_op = "eq"
+probe_expected = "enabled"
+rationale = "Protects data at rest against physical drive theft, decommissioned media recovery, and offline tampering."
+attack_primitive = "Offline NVMe/SSD extraction bypassing OS permissions to read secrets or inject binaries."
+remediation_summary = "Format encrypted volumes with LUKS2, AES-256-XTS-plain64 (or authenticated integrity), and Argon2id KDF."
+artifact_kind = "ansible"
+artifact_snippet = "cryptsetup luksFormat --type luks2 --cipher aes-xts-plain64 --key-size 512 --hash sha512 --pbkdf argon2id /dev/nvme0n1p2"
+verify_cmd = "cryptsetup luksDump /dev/nvme0n1p2 | grep -E 'Version:.*2|PBKDF:.*argon2id'"
+rollback_cmd = "Always keep a tested offline recovery key before re-encrypting or modifying LUKS keyslots."
+source_refs = ["SRC-ANSSI-BP028", "SRC-BSI-TR-02102", "SRC-CIS-LINUX"]
+
+  [[controls.regulations]]
+  id = "gdpr"
+  clause = "Art. 32(1)(a)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "hipaa"
+  clause = "45 CFR §164.312(a)(2)(iv)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "pci_dss_4"
+  clause = "Req 3.5.1"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "iso27001"
+  clause = "Annex A.8.24"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-FS-007"
+title = "Enable File-Level Encryption (fscrypt) for Sensitive User and Tenant Directories"
+domain = "filesystem_mounts"
+tiers = ["t2_workstation_server", "t4_ai_agent_mcp_host"]
+profile = "l2_hardened"
+severity = "medium"
+blast_radius = "low"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-FS-006"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "fs.fscrypt_enabled"
+probe_op = "eq"
+probe_expected = "enabled"
+rationale = "Ensures per-user or per-tenant directories remain cryptographically locked on multi-user systems even while the host is booted."
+attack_primitive = "Post-boot cross-user data exposure when full-disk encryption is unlocked for another session."
+remediation_summary = "Enable ext4/f2fs encrypt feature and protect user home or secret directories via fscrypt with v2 policies."
+artifact_kind = "ansible"
+artifact_snippet = "tune2fs -O encrypt /dev/mapper/vg0-home\nfscrypt setup && fscrypt encrypt --source=pam_passphrase /home/<user>"
+verify_cmd = "fscrypt status /home | grep -q 'fscrypt'"
+rollback_cmd = "Copy plaintext files out while unlocked before removing fscrypt policy."
+source_refs = ["SRC-MADAIDAN-LINUX", "SRC-NIST-SP-800-53"]
+
+  [[controls.regulations]]
+  id = "gdpr"
+  clause = "Art. 25 / Art. 32"
+  level = "recommended"
+
+  [[controls.regulations]]
+  id = "brazil_lgpd"
+  clause = "Art. 46"
+  level = "recommended"
+
+[[controls]]
+id = "SW-FS-008"
+title = "Enable Kernel Protected Hardlinks, Symlinks, FIFOs, Regular Files and SUID Dumpable=0"
+domain = "filesystem_mounts"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "none"
+effort = "trivial"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "sysctl.fs.protected_all"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Blocks classic /tmp symlink, hardlink, and FIFO TOCTOU privilege escalations and prevents SUID processes from dumping secrets to core files."
+attack_primitive = "World-writable sticky directory symlink/FIFO redirection hijacking root file writes and SUID core-dump secret leaks (KSPP)."
+remediation_summary = "Set fs.protected_hardlinks=1, fs.protected_symlinks=1, fs.protected_fifos=2, fs.protected_regular=2, and fs.suid_dumpable=0."
+artifact_kind = "sysctl"
+artifact_snippet = "fs.protected_hardlinks = 1\nfs.protected_symlinks = 1\nfs.protected_fifos = 2\nfs.protected_regular = 2\nfs.suid_dumpable = 0"
+verify_cmd = "sysctl fs.protected_hardlinks fs.protected_symlinks fs.protected_fifos fs.protected_regular fs.suid_dumpable"
+rollback_cmd = "Revert individual fs.protected_* key via sysctl only if a legacy multi-user daemon writes to another user's sticky-dir file."
+source_refs = ["SRC-KSPP-SETTINGS", "SRC-ANSSI-BP028", "SRC-CIS-LINUX"]
+
+  [[controls.regulations]]
+  id = "kspp"
+  clause = "KSPP Filesystem Link Protections"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "cis_benchmarks"
+  clause = "CIS Linux §1.5.1 / §1.5.4"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "anssi_bp028"
+  clause = "R14"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-FS-009"
+title = "Audit and Strip Unnecessary SUID/SGID Bits and POSIX File Capabilities"
+domain = "filesystem_mounts"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "fs.suid_filecaps_minimized"
+probe_op = "eq"
+probe_expected = "minimal_allowlisted"
+rationale = "Removes root-escalation stepping stones across installed utilities and eliminates overly broad file capabilities."
+attack_primitive = "Local privilege escalation via SUID/file-cap binaries and legacy pkexec/mount helpers (Qualys PwnKit CVE-2021-4034; GTFOBins)."
+remediation_summary = "Inventory all SUID/SGID and getcap binaries, strip non-essential bits (chfn, chsh, mount, umount, pkexec if unneeded), and keep a signed allowlist."
+artifact_kind = "ansible"
+artifact_snippet = "# Remove unneeded SUID bits on headless servers:\nchmod u-s,g-s /usr/bin/chfn /usr/bin/chsh /usr/bin/gpasswd /usr/bin/newgrp /usr/bin/wall 2>/dev/null || true"
+verify_cmd = "find / -xdev \\( -perm -4000 -o -perm -2000 \\) -type f 2>/dev/null | sort"
+rollback_cmd = "Reapply package permissions via dpkg-statoverride or rpm --setperms if a required user tool breaks."
+source_refs = ["SRC-QUALYS-PWNKIT", "SRC-GTFOBINS", "SRC-ANSSI-BP028"]
+
+  [[controls.regulations]]
+  id = "cis_benchmarks"
+  clause = "CIS Linux §6.1.13 / §6.1.14"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "anssi_bp028"
+  clause = "R55 Minimize SUID/SGID"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_attack"
+  clause = "Privilege Escalation"
+  level = "recommended"
+
+[[controls]]
+id = "SW-FS-010"
+title = "Deploy hardened_malloc Userspace Allocator for Exposed Daemons"
+domain = "filesystem_mounts"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host"]
+profile = "l3_paranoid"
+severity = "medium"
+blast_radius = "low"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "userspace.hardened_malloc_active"
+probe_op = "eq"
+probe_expected = "enabled"
+rationale = "Eliminates deterministic heap exploitation in network-facing C/C++ daemons via slab isolation, guard pages, zero-on-free, and quarantine."
+attack_primitive = "Userspace heap overflow, UAF reuse, and allocator metadata corruption in glibc/musl daemons (GrapheneOS hardened_malloc)."
+remediation_summary = "Load libhardened_malloc.so via per-service Environment=LD_PRELOAD=/usr/lib/libhardened_malloc.so or /etc/ld.so.preload."
+artifact_kind = "systemd"
+artifact_snippet = "[Service]\nEnvironment=LD_PRELOAD=/usr/lib/libhardened_malloc.so"
+verify_cmd = "grep -q 'libhardened_malloc' /etc/ld.so.preload /etc/systemd/system/*.service.d/*.conf 2>/dev/null"
+rollback_cmd = "Remove LD_PRELOAD drop-in line and restart the individual service."
+source_refs = ["SRC-GRAPHENE-HMALLOC", "SRC-MADAIDAN-LINUX"]
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "SI-16"
+  level = "recommended"
+
+  [[controls.regulations]]
+  id = "mitre_d3fend"
+  clause = "Harden"
+  level = "recommended"
+
+[[controls]]
+id = "SW-FS-011"
+title = "Enforce Default umask 027 and Strict /etc/shadow Permissions"
+domain = "filesystem_mounts"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "medium"
+blast_radius = "none"
+effort = "trivial"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "fs.umask_and_shadow_perms"
+probe_op = "eq"
+probe_expected = "027_and_0600"
+rationale = "Prevents newly created configs or logs from being world-readable and locks down password hash files."
+attack_primitive = "Local credential and configuration exposure through world-readable files and weak shadow file ACLs."
+remediation_summary = "Set UMASK 027 in /etc/login.defs and /etc/profile.d/99-umask.sh, and enforce root:shadow 0640 or root:root 0000 on /etc/shadow."
+artifact_kind = "ansible"
+artifact_snippet = "# /etc/profile.d/99-shearwall-umask.sh\numask 027\n# chmod 0600 /etc/shadow /etc/gshadow && chown root:root /etc/shadow /etc/gshadow"
+verify_cmd = "stat -c '%a' /etc/shadow | grep -qE '^(0|600|640)$' && grep -qE '^UMASK[[:space:]]+027' /etc/login.defs"
+rollback_cmd = "Revert /etc/profile.d/99-shearwall-umask.sh if a legacy daemon relies on 022 default creation mode."
+source_refs = ["SRC-CIS-LINUX", "SRC-DISA-STIG", "SRC-ANSSI-BP028"]
+
+  [[controls.regulations]]
+  id = "cis_benchmarks"
+  clause = "CIS Linux §5.4.4 / §6.1.3"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "pci_dss_4"
+  clause = "Req 7.2.2"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "soc2"
+  clause = "CC6.1"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-FS-012"
+title = "Enable Cryptographic File Integrity Monitoring (IMA/EVM or AIDE)"
+domain = "filesystem_mounts"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "low"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "fs.fim_ima_or_aide"
+probe_op = "eq"
+probe_expected = "enabled"
+rationale = "Detects unauthorized modification of system binaries, shared libraries, and security configuration files."
+attack_primitive = "Silent trojanization of system binaries or PAM/SSH configs for post-compromise persistence."
+remediation_summary = "Initialize AIDE with SHA-512 rules on daily systemd timer (or enable kernel IMA/EVM appraisal with TPM2 measurement)."
+artifact_kind = "ansible"
+artifact_snippet = "aideinit && mv /var/lib/aide/aide.db.new /var/lib/aide/aide.db\n# Schedule daily read-only check via systemd timer with remote SIEM alerting"
+verify_cmd = "test -f /var/lib/aide/aide.db || grep -q 'ima_policy=' /proc/cmdline"
+rollback_cmd = "Disable systemd aidecheck.timer or boot without ima_appraise=enforce during authorized package upgrades."
+source_refs = ["SRC-CIS-LINUX", "SRC-DISA-STIG", "SRC-NIST-SP-800-53"]
+
+  [[controls.regulations]]
+  id = "pci_dss_4"
+  clause = "Req 11.5.2"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "dora"
+  clause = "Art. 10"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "SI-7"
+  level = "mandatory"

@@ -1,0 +1,527 @@
+domain = "mac_lsm_systemd"
+
+[[controls]]
+id = "SW-MAC-001"
+title = "Enforce Mandatory Access Control (SELinux Enforcing or AppArmor Enforce)"
+domain = "mac_lsm_systemd"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "medium"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "mac.lsm_enforcing"
+probe_op = "in_set"
+probe_expected = "selinux_enforcing,apparmor_enforce"
+rationale = "Confines compromised daemons and root-equivalent processes to explicit least-privilege file, socket, and capability transitions."
+attack_primitive = "Unconfined daemon exploitation pivoting freely across host filesystems and privileged sockets (CIS / DISA STIG / ANSSI BP-028)."
+remediation_summary = "Set SELINUX=enforcing in /etc/selinux/config (RHEL/Fedora) or enforce AppArmor profiles via aa-enforce /etc/apparmor.d/* (Debian/Ubuntu)."
+artifact_kind = "selinux"
+artifact_snippet = "# /etc/selinux/config\nSELINUX=enforcing\nSELINUXTYPE=targeted\n# Or Ubuntu/Debian: aa-enforce /etc/apparmor.d/*"
+verify_cmd = "getenforce 2>/dev/null | grep -qx 'Enforcing' || aa-status --enabled 2>/dev/null"
+rollback_cmd = "Switch a single misbehaving domain to permissive (semanage permissive -a <type> or aa-complain <profile>) rather than disabling MAC globally."
+source_refs = ["SRC-CIS-LINUX", "SRC-DISA-STIG", "SRC-ANSSI-BP028"]
+
+  [[controls.regulations]]
+  id = "cis_benchmarks"
+  clause = "CIS Linux §1.6 Mandatory Access Control"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "disa_stig"
+  clause = "RHEL-09-431010"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "anssi_bp028"
+  clause = "R37 / R38 MAC Enforcement"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_d3fend"
+  clause = "Isolate"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-MAC-002"
+title = "Confine Exposed Subprocesses with Landlock LSM ABI v6"
+domain = "mac_lsm_systemd"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "low"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "mac.landlock_abi_version"
+probe_op = "gte"
+probe_expected = "4"
+rationale = "Provides unprivileged, kernel-enforced filesystem path, TCP port, abstract Unix socket, and cross-sandbox signal isolation."
+attack_primitive = "Compromised parsers, build helpers, or AI/MCP subprocesses reading ~/.ssh or signaling sibling host processes (Landlock ABI v6)."
+remediation_summary = "Ensure landlock is present in /sys/kernel/security/lsm (Linux >= 6.12 for ABI v6 IPC scoping) and wrap untrusted services with Landlock rulesets."
+artifact_kind = "kernel_cmdline"
+artifact_snippet = "lsm=landlock,lockdown,yama,integrity,apparmor,bpf"
+verify_cmd = "grep -q 'landlock' /sys/kernel/security/lsm"
+rollback_cmd = "Audit denied Landlock path/TCP rules before narrowing per-service Landlock allowlists."
+source_refs = ["SRC-LANDLOCK-V6", "SRC-KSPP-SETTINGS"]
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "AC-6 / SC-39"
+  level = "recommended"
+
+  [[controls.regulations]]
+  id = "mitre_d3fend"
+  clause = "Isolate"
+  level = "recommended"
+
+[[controls]]
+id = "SW-MAC-003"
+title = "Enforce seccomp-bpf Syscall Allowlisting on Exposed Services"
+domain = "mac_lsm_systemd"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "systemd.seccomp_filter_enforced"
+probe_op = "eq"
+probe_expected = "enabled"
+rationale = "Cuts off hundreds of rarely used Linux syscalls from compromised network daemons, blocking kernel exploit primitives."
+attack_primitive = "Post-RCE invocation of privileged or obscure kernel syscalls (io_uring, bpf, userfaultfd, ptrace, mount) for kernel privilege escalation."
+remediation_summary = "Add SystemCallFilter=@system-service ~@privileged ~@resources ~@obsolete ~@debug and SystemCallErrorNumber=EPERM in service drop-ins."
+artifact_kind = "systemd"
+artifact_snippet = "[Service]\nSystemCallFilter=@system-service\nSystemCallFilter=~@privileged @resources @obsolete @debug @mount @reboot @swap\nSystemCallErrorNumber=EPERM"
+verify_cmd = "systemctl show -p SystemCallFilter <service> | grep -q '@system-service'"
+rollback_cmd = "Test with SystemCallLog=~@system-service first to identify any missing legitimate syscall before enforcing."
+source_refs = ["SRC-SYSTEMD-EXEC", "SRC-KSPP-SETTINGS", "SRC-GOOGLE-IOURING"]
+
+  [[controls.regulations]]
+  id = "kspp"
+  clause = "KSPP seccomp-bpf Syscall Filtering"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "cis_controls_v8"
+  clause = "CIS 4.8"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_d3fend"
+  clause = "Isolate"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-MAC-004"
+title = "Isolate systemd Services with DynamicUser=yes and NoNewPrivileges=yes"
+domain = "mac_lsm_systemd"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "low"
+effort = "trivial"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "systemd.no_new_privs_dynamic_user"
+probe_op = "eq"
+probe_expected = "enabled"
+rationale = "Prevents service processes from escalating privileges via SUID/file-caps and isolates stateless daemons to ephemeral UIDs."
+attack_primitive = "Compromised daemon executing SUID helpers or pivoting across shared static service UIDs (PwnKit / GTFOBins)."
+remediation_summary = "Enable NoNewPrivileges=yes across all non-privileged services and DynamicUser=yes for stateless daemons."
+artifact_kind = "systemd"
+artifact_snippet = "[Service]\nDynamicUser=yes\nNoNewPrivileges=yes\nRestrictSUIDSGID=yes"
+verify_cmd = "systemctl show -p NoNewPrivileges <service> | grep -q '=yes'"
+rollback_cmd = "Use a dedicated static non-root User= with NoNewPrivileges=yes if persistent file ownership is needed."
+source_refs = ["SRC-SYSTEMD-EXEC", "SRC-QUALYS-PWNKIT"]
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "AC-6"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "iso27001"
+  clause = "Annex A.8.2"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-MAC-005"
+title = "Enforce Read-Only Root, Home and PrivateTmp/PrivateDevices Service Sandboxing"
+domain = "mac_lsm_systemd"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "systemd.filesystem_sandboxing"
+probe_op = "eq"
+probe_expected = "strict"
+rationale = "Confines daemons to an isolated mount namespace where the OS root is read-only, /home is inaccessible, and /tmp and /dev are private."
+attack_primitive = "Compromised service overwriting host configs, reading user SSH keys in /home, or probing raw /dev block devices."
+remediation_summary = "Set ProtectSystem=strict, ProtectHome=yes, PrivateTmp=yes, PrivateDevices=yes, and explicit ReadWritePaths= only where needed."
+artifact_kind = "systemd"
+artifact_snippet = "[Service]\nProtectSystem=strict\nProtectHome=yes\nPrivateTmp=yes\nPrivateDevices=yes\nProtectProc=invisible\nProcSubset=pid"
+verify_cmd = "systemctl show -p ProtectSystem -p ProtectHome -p PrivateTmp <service>"
+rollback_cmd = "Whitelist exact service state directories via ReadWritePaths=/var/lib/<service> instead of weakening ProtectSystem."
+source_refs = ["SRC-SYSTEMD-EXEC", "SRC-ANSSI-BP028"]
+
+  [[controls.regulations]]
+  id = "anssi_bp028"
+  clause = "R39 Service Isolation"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "AC-3 / SC-39"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-MAC-006"
+title = "Drop All Linux Capabilities via Empty CapabilityBoundingSet"
+domain = "mac_lsm_systemd"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "systemd.capability_bounding_set_empty"
+probe_op = "eq"
+probe_expected = "minimal"
+rationale = "Eliminates ambient and bounding kernel capabilities so compromised services cannot abuse CAP_NET_RAW, CAP_SYS_ADMIN, or CAP_DAC_OVERRIDE."
+attack_primitive = "Capability abuse escalating compromised service processes to full host root (GTFOBins / HackTricks)."
+remediation_summary = "Set CapabilityBoundingSet= and AmbientCapabilities= empty in service units, adding back strictly single scoped capabilities (e.g. CAP_NET_BIND_SERVICE) when proven necessary."
+artifact_kind = "systemd"
+artifact_snippet = "[Service]\nCapabilityBoundingSet=\nAmbientCapabilities="
+verify_cmd = "systemctl show -p CapabilityBoundingSet <service>"
+rollback_cmd = "Add back only the minimal required capability (e.g. CAP_NET_BIND_SERVICE) in drop-in override."
+source_refs = ["SRC-SYSTEMD-EXEC", "SRC-GTFOBINS", "SRC-CIS-LINUX"]
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "AC-6(5)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "soc2"
+  clause = "CC6.3"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-MAC-007"
+title = "Restrict Kernel Tunables, Modules, Namespaces, Realtime and Personality"
+domain = "mac_lsm_systemd"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "low"
+effort = "trivial"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "systemd.kernel_namespace_locks"
+probe_op = "eq"
+probe_expected = "enabled"
+rationale = "Blocks daemons from modifying sysctls, loading kernel modules, reading kmsg, creating namespaces, or switching execution domains."
+attack_primitive = "Compromised service creating unprivileged user namespaces or tweaking sysctls to stage kernel exploits."
+remediation_summary = "Set ProtectKernelTunables=yes, ProtectKernelModules=yes, ProtectKernelLogs=yes, ProtectControlGroups=yes, RestrictNamespaces=yes, LockPersonality=yes, and RestrictRealtime=yes."
+artifact_kind = "systemd"
+artifact_snippet = "[Service]\nProtectKernelTunables=yes\nProtectKernelModules=yes\nProtectKernelLogs=yes\nProtectControlGroups=yes\nRestrictNamespaces=yes\nLockPersonality=yes\nRestrictRealtime=yes\nProtectClock=yes"
+verify_cmd = "systemctl show -p RestrictNamespaces -p ProtectKernelModules -p LockPersonality <service>"
+rollback_cmd = "Exempt RestrictNamespaces= only for container engines or nested sandboxes."
+source_refs = ["SRC-SYSTEMD-EXEC", "SRC-PZERO-USERNS"]
+
+  [[controls.regulations]]
+  id = "kspp"
+  clause = "KSPP Service Boundary Isolation"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "anssi_bp028"
+  clause = "R39"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-MAC-008"
+title = "Enforce MemoryDenyWriteExecute=yes (W^X) on Native Services"
+domain = "mac_lsm_systemd"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "medium"
+effort = "trivial"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "systemd.memory_deny_write_execute"
+probe_op = "eq"
+probe_expected = "yes"
+rationale = "Blocks mmap/mprotect calls that create writable-and-executable memory pages, neutralizing runtime shellcode injection."
+attack_primitive = "In-memory shellcode staging via anonymous RWX mmap/mprotect pages after memory corruption."
+remediation_summary = "Set MemoryDenyWriteExecute=yes on all compiled AOT/native services; exempt only verified JIT units with compensating seccomp and Landlock rules."
+artifact_kind = "systemd"
+artifact_snippet = "[Service]\nMemoryDenyWriteExecute=yes"
+verify_cmd = "systemctl show -p MemoryDenyWriteExecute <service> | grep -q '=yes'"
+rollback_cmd = "Set MemoryDenyWriteExecute=no strictly on verified JIT runtime units (JVM/V8/Wasm/LLM)."
+source_refs = ["SRC-SYSTEMD-EXEC", "SRC-MADAIDAN-LINUX"]
+
+  [[controls.conflicts]]
+  when_workload = "jvm_jit"
+  action = "adapt"
+  adapted_value = "exempt_jit_unit_with_landlock_seccomp"
+  rationale = "HotSpot JVM JIT compilation requires dynamic code generation pages."
+  compensating_controls = ["SW-MAC-002", "SW-MAC-003", "SW-MAC-005"]
+
+  [[controls.conflicts]]
+  when_workload = "node_v8_jit"
+  action = "adapt"
+  adapted_value = "exempt_jit_unit_with_landlock_seccomp"
+  rationale = "V8 JavaScript JIT requires writable-to-executable page transitions unless --jitless is enabled."
+  compensating_controls = ["SW-MAC-002", "SW-MAC-003", "SW-MAC-005"]
+
+  [[controls.conflicts]]
+  when_workload = "wasm_runtime"
+  action = "adapt"
+  adapted_value = "exempt_jit_unit_or_use_aot_wasm"
+  rationale = "JIT Wasm engines require executable code cache unless precompiled AOT artifacts are deployed."
+  compensating_controls = ["SW-MAC-002", "SW-MAC-003", "SW-MAC-005"]
+
+  [[controls.conflicts]]
+  when_workload = "ollama_llm"
+  action = "adapt"
+  adapted_value = "exempt_jit_unit_with_landlock_seccomp"
+  rationale = "Local LLM inference runtimes using JIT kernels require scoped exemption compensated by strict filesystem and egress sandboxing."
+  compensating_controls = ["SW-MAC-002", "SW-MAC-003", "SW-MAC-005"]
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "SI-16"
+  level = "recommended"
+
+  [[controls.regulations]]
+  id = "mitre_d3fend"
+  clause = "Harden"
+  level = "recommended"
+
+[[controls]]
+id = "SW-MAC-009"
+title = "Restrict Socket Address Families and Enforce Native Syscall Architecture"
+domain = "mac_lsm_systemd"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "medium"
+blast_radius = "low"
+effort = "trivial"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "systemd.addr_families_and_native_arch"
+probe_op = "eq"
+probe_expected = "restricted"
+rationale = "Prevents daemons from opening AF_PACKET/AF_NETLINK/AF_VSOCK sockets or invoking legacy 32-bit compat syscall tables."
+attack_primitive = "Invoking 32-bit int 0x80 compat syscalls to bypass 64-bit seccomp filters or abusing obscure socket families for kernel bugs."
+remediation_summary = "Set SystemCallArchitectures=native and RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX (or none for offline workers)."
+artifact_kind = "systemd"
+artifact_snippet = "[Service]\nSystemCallArchitectures=native\nRestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX"
+verify_cmd = "systemctl show -p SystemCallArchitectures -p RestrictAddressFamilies <service>"
+rollback_cmd = "Add AF_NETLINK strictly to network management daemons that query routing tables."
+source_refs = ["SRC-SYSTEMD-EXEC", "SRC-KSPP-SETTINGS"]
+
+  [[controls.regulations]]
+  id = "kspp"
+  clause = "KSPP Native Syscall & Socket Scoping"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "cis_controls_v8"
+  clause = "CIS 4.8"
+  level = "recommended"
+
+[[controls]]
+id = "SW-MAC-010"
+title = "Enforce systemd-analyze security Exposure Score Ceiling (<= 2.0 SAFE)"
+domain = "mac_lsm_systemd"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "medium"
+blast_radius = "none"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-MAC-003", "SW-MAC-004", "SW-MAC-005", "SW-MAC-006"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "systemd.max_service_exposure_score"
+probe_op = "lte"
+probe_expected = "2.0"
+rationale = "Provides continuous quantitative verification that every network-facing systemd unit remains hardened against privilege drift."
+attack_primitive = "Configuration drift leaving newly deployed daemons running unconfined as root with exposure scores > 9.0."
+remediation_summary = "Audit all active network services with systemd-analyze security and maintain drop-in sandboxing achieving <= 2.0 SAFE."
+artifact_kind = "systemd"
+artifact_snippet = "# Gate in CI and host audits:\nsystemd-analyze security --no-pager"
+verify_cmd = "systemd-analyze security --no-pager | head -n 20"
+rollback_cmd = "Audit metric only; relax individual directives via documented drop-ins when justified."
+source_refs = ["SRC-SYSTEMD-EXEC"]
+
+  [[controls.regulations]]
+  id = "nist_csf_2"
+  clause = "PR.PS-01"
+  level = "recommended"
+
+  [[controls.regulations]]
+  id = "iso27001"
+  clause = "Annex A.8.9"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-MAC-011"
+title = "Enforce cgroups v2 CPU, Memory and PIDs Quotas per Service"
+domain = "mac_lsm_systemd"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "medium"
+blast_radius = "low"
+effort = "trivial"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "cgroups.v2_quotas_enforced"
+probe_op = "eq"
+probe_expected = "enabled"
+rationale = "Stops fork bombs, runaway allocations, and noisy-neighbor CPU starvation from knocking critical host controls offline."
+attack_primitive = "Local or remote resource-exhaustion DoS crashing SSH, security agents, or sibling workloads via OOM killer."
+remediation_summary = "Run unified cgroups v2 hierarchy and set MemoryMax=, MemoryHigh=, CPUQuota=, and TasksMax= on exposed services."
+artifact_kind = "systemd"
+artifact_snippet = "[Service]\nMemoryHigh=1G\nMemoryMax=1536M\nCPUQuota=150%\nTasksMax=256"
+verify_cmd = "stat -fc %T /sys/fs/cgroup | grep -q '^cgroup2fs$'"
+rollback_cmd = "Raise MemoryMax or TasksMax in unit drop-in if legitimate peak load triggers cgroup throttling."
+source_refs = ["SRC-SYSTEMD-EXEC", "SRC-NIST-SP-800-53"]
+
+  [[controls.regulations]]
+  id = "eu_cra"
+  clause = "Annex I Part I §2(h)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "dora"
+  clause = "Art. 9(3)"
+  level = "recommended"
+
+[[controls]]
+id = "SW-MAC-012"
+title = "Inventory Active eBPF Programs and Lock Kernel Module Insertion at Boot"
+domain = "mac_lsm_systemd"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l3_paranoid"
+severity = "high"
+blast_radius = "high"
+effort = "low"
+requires_quorum = true
+anti_lockout = false
+depends_on = ["SW-KRN-006", "SW-KRN-013"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "kernel.ebpf_audited_and_modules_locked"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Prevents stealth eBPF rootkits and post-boot kernel module implants from hooking syscalls or hiding network connections."
+attack_primitive = "Privileged eBPF kprobe/fentry/XDP rootkits hiding processes and C2 sockets from userspace monitors."
+remediation_summary = "Continuously audit bpftool prog show against an allowlist of signed CNI/observability programs, and set kernel.modules_disabled=1 after late-boot init on sealed hosts."
+artifact_kind = "sysctl"
+artifact_snippet = "# Apply only via late-boot sealed unit after all required drivers load:\nkernel.modules_disabled = 1"
+verify_cmd = "bpftool prog show && sysctl -n kernel.modules_disabled"
+rollback_cmd = "kernel.modules_disabled=1 is irreversible until reboot; remove from late-boot unit before next reboot if dynamic drivers are needed."
+source_refs = ["SRC-PAUL-EBPF", "SRC-KSPP-SETTINGS", "SRC-ANSSI-BP028"]
+
+  [[controls.regulations]]
+  id = "kspp"
+  clause = "KSPP Runtime Module Lock"
+  level = "recommended"
+
+  [[controls.regulations]]
+  id = "mitre_attack"
+  clause = "Persistence"
+  level = "recommended"
+
+  [[controls.regulations]]
+  id = "rand_sl"
+  clause = "SL4/SL5 Kernel Integrity Lock"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-MAC-013"
+title = "Lock auditd Rules Immutable (-e 2) to Detect Policy Tampering"
+domain = "mac_lsm_systemd"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "high"
+effort = "low"
+requires_quorum = true
+anti_lockout = false
+depends_on = ["SW-AUTH-014"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "auditd.immutable_mode"
+probe_op = "eq"
+probe_expected = "2"
+rationale = "Prevents even a root-level intruder from disabling kernel audit logging or clearing rules without triggering a full host reboot."
+attack_primitive = "Post-compromise defense evasion executing auditctl -D or stopping auditd to blind SIEM telemetry."
+remediation_summary = "Append -e 2 as the final directive in /etc/audit/rules.d/99-finalize.rules and forward audit logs off-host over TLS."
+artifact_kind = "ansible"
+artifact_snippet = "# /etc/audit/rules.d/99-finalize.rules\n-e 2"
+verify_cmd = "auditctl -s | grep -q '^enabled 2$'"
+rollback_cmd = "Irreversible until reboot; edit /etc/audit/rules.d/99-finalize.rules and schedule a maintenance reboot to change rules."
+source_refs = ["SRC-CIS-LINUX", "SRC-DISA-STIG", "SRC-NIST-SP-800-53"]
+
+  [[controls.regulations]]
+  id = "cis_benchmarks"
+  clause = "CIS Linux §6.2.3.20"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "disa_stig"
+  clause = "RHEL-09-654265"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "fedramp"
+  clause = "AU-9"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mitre_attack"
+  clause = "Defense Evasion"
+  level = "recommended"

@@ -1,0 +1,572 @@
+domain = "identity_pam_ssh"
+
+[[controls]]
+id = "SW-AUTH-001"
+title = "Execute Pre-Flight SSH Anti-Lockout Canary Verification"
+domain = "identity_pam_ssh"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "none"
+effort = "trivial"
+requires_quorum = false
+anti_lockout = true
+depends_on = []
+workloads_required = ["ssh_server"]
+workloads_excluded = []
+probe_key = "ssh.anti_lockout_canary_verified"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Guarantees at least one verified Ed25519/FIDO2 public key, valid sshd syntax, and active operator session allowlist before tightening SSH or firewall rules."
+attack_primitive = "Operational self-DoS locking remote operators out of headless servers during automated hardening runs."
+remediation_summary = "Validate non-empty ~/.ssh/authorized_keys for an allowlisted admin, verify sshd -t exits 0, and arm a timed dead-man rollback window."
+artifact_kind = "sshd"
+artifact_snippet = "# Pre-flight check executed prior to sshd reload or nftables policy drop:\ntest -s /home/${ADMIN_USER}/.ssh/authorized_keys && sshd -t"
+verify_cmd = "sshd -t && echo 'OK: sshd syntax verified'"
+rollback_cmd = "Automatic dead-man timer restores /etc/ssh/sshd_config.d/ backup and reloads sshd if confirmation is missed."
+source_refs = ["SRC-MOZILLA-SSH", "SRC-CIS-LINUX"]
+
+  [[controls.regulations]]
+  id = "nist_csf_2"
+  clause = "PR.IR-01"
+  level = "recommended"
+
+  [[controls.regulations]]
+  id = "iso27001"
+  clause = "Annex A.8.32"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-AUTH-002"
+title = "Enforce OpenSSH Strict Key Exchange Against Terrapin (CVE-2023-48795)"
+domain = "identity_pam_ssh"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-AUTH-001"]
+workloads_required = ["ssh_server"]
+workloads_excluded = []
+probe_key = "ssh.terrapin_kex_strict"
+probe_op = "eq"
+probe_expected = "enabled"
+rationale = "Prevents active MitM attackers from truncating initial SSH extension negotiation messages during key exchange."
+attack_primitive = "Binary packet protocol prefix truncation stripping SSH2_MSG_EXT_INFO (Baumer, Brinkmann & Schwenk USENIX Sec 2024 Terrapin, CVE-2023-48795)."
+remediation_summary = "Upgrade OpenSSH >= 9.6 (advertising kex-strict-s-v00@openssh.com) and disable vulnerable ciphers/EtM MACs if communicating with unpatched clients."
+artifact_kind = "sshd"
+artifact_snippet = "# Requires OpenSSH >= 9.6 for kex-strict-s-v00@openssh.com\nCiphers aes256-gcm@openssh.com,aes128-gcm@openssh.com,chacha20-poly1305@openssh.com\nMACs hmac-sha2-512-etm@openssh.com,hmac-sha2-256-etm@openssh.com"
+verify_cmd = "ssh -Q kex && sshd -T | grep -E '^(ciphers|macs) '"
+rollback_cmd = "Restore /etc/ssh/sshd_config.d/99-shearwall.conf backup and reload sshd."
+source_refs = ["SRC-BAUMER-TERRAPIN", "SRC-MOZILLA-SSH"]
+
+  [[controls.regulations]]
+  id = "bsi_grundschutz"
+  clause = "BSI TR-02102-4 SSH Cryptographic Baseline"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nis2"
+  clause = "Art. 21(2)(h)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "SC-8 / SC-13"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-AUTH-003"
+title = "Patch OpenSSH Against regreSSHion (CVE-2024-6387) and Enforce Rate Limits"
+domain = "identity_pam_ssh"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-AUTH-001"]
+workloads_required = ["ssh_server"]
+workloads_excluded = []
+probe_key = "ssh.regresshion_patched"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Eliminates unauthenticated remote race-condition code execution in sshd's SIGALRM handler and throttles pre-auth connection floods."
+attack_primitive = "Async-signal-unsafe calls inside sshd LoginGraceTime SIGALRM handler on glibc Linux (Qualys TRU 2024 regreSSHion, CVE-2024-6387)."
+remediation_summary = "Upgrade to OpenSSH >= 9.8p1 (or vendor backport), enforce LoginGraceTime 30, MaxAuthTries 3, and PerSourceMaxStartups 3."
+artifact_kind = "sshd"
+artifact_snippet = "LoginGraceTime 30\nMaxAuthTries 3\nMaxStartups 10:30:60\nPerSourceMaxStartups 3\nPerSourceNetBlockSize 32:128"
+verify_cmd = "sshd -V 2>&1 && sshd -T | grep -E '^(logingracetime|maxauthtries|persourcemaxstartups) '"
+rollback_cmd = "Keep OpenSSH patched; revert PerSourceMaxStartups only if bastion NAT shares one source IP across >3 parallel admin sessions."
+source_refs = ["SRC-QUALYS-REGRESSHION", "SRC-MOZILLA-SSH"]
+
+  [[controls.regulations]]
+  id = "cisa_kev"
+  clause = "CVE-2024-6387 Critical Patching"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "eu_cra"
+  clause = "Annex I Part I §2(a)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "cis_benchmarks"
+  clause = "CIS Linux §5.1 SSH Server"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-AUTH-004"
+title = "Prioritize Post-Quantum Hybrid SSH Key Exchange (ML-KEM-768 / sntrup761)"
+domain = "identity_pam_ssh"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "low"
+effort = "trivial"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-AUTH-002"]
+workloads_required = ["ssh_server"]
+workloads_excluded = []
+probe_key = "ssh.pq_hybrid_kex"
+probe_op = "contains"
+probe_expected = "x25519"
+rationale = "Protects recorded SSH sessions against harvest-now-decrypt-later quantum adversaries while preserving classical X25519 security."
+attack_primitive = "Passive recording of classical ECDH/DH SSH handshakes for future quantum decryption (OpenSSH 9.9/10.0; NIST FIPS 203 ML-KEM)."
+remediation_summary = "Configure KexAlgorithms prioritizing mlkem768x25519-sha256 and sntrup761x25519-sha512@openssh.com before curve25519-sha256."
+artifact_kind = "sshd"
+artifact_snippet = "KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512@openssh.com,curve25519-sha256,curve25519-sha256@libssh.org"
+verify_cmd = "sshd -T | grep '^kexalgorithms' | grep -qE 'mlkem768x25519|sntrup761x25519'"
+rollback_cmd = "Retain curve25519-sha256 fallback in KexAlgorithms list for older compliant clients."
+source_refs = ["SRC-OPENSSH-PQ", "SRC-NIST-FIPS-203", "SRC-MOZILLA-SSH", "SRC-BSI-TR-02102"]
+
+  [[controls.regulations]]
+  id = "bsi_grundschutz"
+  clause = "BSI TR-02102-4 Post-Quantum Transition"
+  level = "recommended"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "SC-13"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "rand_sl"
+  clause = "SL4/SL5 Quantum-Resilient Admin Channel"
+  level = "recommended"
+
+[[controls]]
+id = "SW-AUTH-005"
+title = "Require FIDO2 Hardware Keys (sk-ed25519) or Ed25519 SSH Host and User Keys"
+domain = "identity_pam_ssh"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "medium"
+effort = "low"
+requires_quorum = false
+anti_lockout = true
+depends_on = ["SW-AUTH-001"]
+workloads_required = ["ssh_server"]
+workloads_excluded = []
+probe_key = "ssh.pubkey_accepted_algorithms"
+probe_op = "contains"
+probe_expected = "ed25519"
+rationale = "Binds administrative SSH logins to non-extractable hardware FIDO2 tokens or Ed25519 keys and eliminates weak SHA-1/DSA keys."
+attack_primitive = "Stolen unencrypted workstation RSA private keys enabling silent lateral SSH movement."
+remediation_summary = "Use HostKey /etc/ssh/ssh_host_ed25519_key and restrict PubkeyAcceptedAlgorithms to sk-ssh-ed25519@openssh.com and ssh-ed25519."
+artifact_kind = "sshd"
+artifact_snippet = "HostKey /etc/ssh/ssh_host_ed25519_key\nPubkeyAcceptedAlgorithms sk-ssh-ed25519-cert-v01@openssh.com,sk-ssh-ed25519@openssh.com,ssh-ed25519-cert-v01@openssh.com,ssh-ed25519"
+verify_cmd = "sshd -T | grep '^pubkeyacceptedalgorithms' | grep -q 'ed25519'"
+rollback_cmd = "Add rsa-sha2-512 temporarily only during migration of legacy automation keys."
+source_refs = ["SRC-MOZILLA-SSH", "SRC-ANSSI-BP028"]
+
+  [[controls.regulations]]
+  id = "nis2"
+  clause = "Art. 21(2)(j) Multi-Factor Auth"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "dora"
+  clause = "Art. 9(4)(c)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "fedramp"
+  clause = "IA-2(1)"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-AUTH-006"
+title = "Disable Direct Root SSH Login (PermitRootLogin no)"
+domain = "identity_pam_ssh"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "high"
+effort = "trivial"
+requires_quorum = false
+anti_lockout = true
+depends_on = ["SW-AUTH-001"]
+workloads_required = ["ssh_server"]
+workloads_excluded = []
+probe_key = "sshd.permit_root_login"
+probe_op = "eq"
+probe_expected = "no"
+rationale = "Enforces individual accountability via named admin accounts plus audited sudo elevation instead of shared direct root login."
+attack_primitive = "Direct brute-force or compromised key login straight to UID 0 without non-repudiable attribution."
+remediation_summary = "Set PermitRootLogin no in /etc/ssh/sshd_config.d/99-shearwall.conf after verifying a named sudoer account has active SSH keys."
+artifact_kind = "sshd"
+artifact_snippet = "PermitRootLogin no"
+verify_cmd = "sshd -T | grep -q '^permitrootlogin no$'"
+rollback_cmd = "Restore sshd drop-in via out-of-band console or dead-man canary rollback."
+source_refs = ["SRC-CIS-LINUX", "SRC-DISA-STIG", "SRC-MOZILLA-SSH"]
+
+  [[controls.regulations]]
+  id = "cis_benchmarks"
+  clause = "CIS Linux §5.1.18"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "disa_stig"
+  clause = "RHEL-09-255040"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "pci_dss_4"
+  clause = "Req 8.2.2"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-AUTH-007"
+title = "Disable SSH Password and Keyboard-Interactive Authentication"
+domain = "identity_pam_ssh"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "high"
+effort = "trivial"
+requires_quorum = false
+anti_lockout = true
+depends_on = ["SW-AUTH-001", "SW-AUTH-005"]
+workloads_required = ["ssh_server"]
+workloads_excluded = []
+probe_key = "sshd.password_authentication"
+probe_op = "eq"
+probe_expected = "no"
+rationale = "Eliminates online password guessing, credential stuffing, and empty-password logins over SSH."
+attack_primitive = "Automated SSH password spray and credential-stuffing attacks against remote hosts."
+remediation_summary = "Set PasswordAuthentication no, KbdInteractiveAuthentication no, and PermitEmptyPasswords no after canary key check."
+artifact_kind = "sshd"
+artifact_snippet = "PasswordAuthentication no\nKbdInteractiveAuthentication no\nPermitEmptyPasswords no\nAuthenticationMethods publickey"
+verify_cmd = "sshd -T | grep -q '^passwordauthentication no$' && sshd -T | grep -q '^permitemptypasswords no$'"
+rollback_cmd = "Trigger dead-man canary rollback or restore from backup receipt if key auth fails."
+source_refs = ["SRC-MOZILLA-SSH", "SRC-CIS-LINUX", "SRC-ANSSI-BP028"]
+
+  [[controls.regulations]]
+  id = "cis_benchmarks"
+  clause = "CIS Linux §5.1.16 / §5.1.17"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nis2"
+  clause = "Art. 21(2)(j)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "soc2"
+  clause = "CC6.1"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-AUTH-008"
+title = "Enforce SSH AllowGroups Allowlisting and Disable Forwarding Surfaces"
+domain = "identity_pam_ssh"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "medium"
+effort = "low"
+requires_quorum = false
+anti_lockout = true
+depends_on = ["SW-AUTH-001"]
+workloads_required = ["ssh_server"]
+workloads_excluded = []
+probe_key = "sshd.forwarding_and_allowgroups"
+probe_op = "eq"
+probe_expected = "restricted"
+rationale = "Restricts SSH access strictly to designated admin groups and blocks pivoting via SSH TCP/Agent/X11 forwarding."
+attack_primitive = "Lateral tunneling via AllowTcpForwarding, agent-socket hijacking via AllowAgentForwarding, and X11 keylogging."
+remediation_summary = "Configure AllowGroups ssh-admins and disable AllowTcpForwarding, AllowAgentForwarding, X11Forwarding, and PermitTunnel."
+artifact_kind = "sshd"
+artifact_snippet = "AllowGroups ssh-admins\nAllowTcpForwarding no\nAllowAgentForwarding no\nX11Forwarding no\nPermitTunnel no\nClientAliveInterval 300\nClientAliveCountMax 2"
+verify_cmd = "sshd -T | grep -E '^(allowtcpforwarding|allowagentforwarding|x11forwarding) no$'"
+rollback_cmd = "Scope forwarding strictly via Match Group bastion-jump if jump-host tunneling is required."
+source_refs = ["SRC-MOZILLA-SSH", "SRC-CIS-LINUX", "SRC-DISA-STIG"]
+
+  [[controls.regulations]]
+  id = "cis_benchmarks"
+  clause = "CIS Linux §5.1.4 / §5.1.8 / §5.1.21"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "disa_stig"
+  clause = "RHEL-09-255055"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "iso27001"
+  clause = "Annex A.8.5"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-AUTH-009"
+title = "Enforce PAM Account Lockout via pam_faillock"
+domain = "identity_pam_ssh"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "medium"
+effort = "low"
+requires_quorum = false
+anti_lockout = true
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "pam.faillock_enabled"
+probe_op = "eq"
+probe_expected = "deny_5_unlock_900"
+rationale = "Halts online password brute-force attempts across console, sudo, and PAM-backed services."
+attack_primitive = "Repeated local or network PAM password guessing against user or service accounts."
+remediation_summary = "Configure /etc/security/faillock.conf with deny = 5, fail_interval = 900, unlock_time = 900, and audit, wired into PAM auth/account stacks."
+artifact_kind = "pam"
+artifact_snippet = "# /etc/security/faillock.conf\ndeny = 5\nfail_interval = 900\nunlock_time = 900\naudit\nsilent"
+verify_cmd = "grep -E '^deny = [1-5]$' /etc/security/faillock.conf"
+rollback_cmd = "Unlock a locked operator immediately via faillock --user <name> --reset from active session."
+source_refs = ["SRC-CIS-LINUX", "SRC-DISA-STIG", "SRC-NIST-SP-800-53"]
+
+  [[controls.regulations]]
+  id = "cis_benchmarks"
+  clause = "CIS Linux §5.3.3.1"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "disa_stig"
+  clause = "RHEL-09-611030"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "pci_dss_4"
+  clause = "Req 8.3.4"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-AUTH-010"
+title = "Enforce Strong Password Quality (pam_pwquality) and yescrypt/Argon2 Hashing"
+domain = "identity_pam_ssh"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "none"
+effort = "trivial"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "pam.pwquality_and_yescrypt"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Prevents weak passwords and ensures offline cracking of /etc/shadow hashes is memory-hard."
+attack_primitive = "Offline GPU cracking of legacy MD5/SHA-512 weak user password hashes."
+remediation_summary = "Configure /etc/security/pwquality.conf with minlen = 14 and dictcheck = 1, and set ENCRYPT_METHOD YESCRYPT in /etc/login.defs."
+artifact_kind = "pam"
+artifact_snippet = "# /etc/security/pwquality.conf\nminlen = 14\nminclass = 3\ndictcheck = 1\nenforce_for_root\n# /etc/login.defs: ENCRYPT_METHOD YESCRYPT"
+verify_cmd = "grep -qE '^minlen = (1[4-9]|[2-9][0-9])' /etc/security/pwquality.conf && grep -qE '^ENCRYPT_METHOD[[:space:]]+(YESCRYPT|SHA512)' /etc/login.defs"
+rollback_cmd = "Existing hashes continue authenticating; adjust minlen only under documented exception."
+source_refs = ["SRC-CIS-LINUX", "SRC-DISA-STIG", "SRC-ANSSI-BP028"]
+
+  [[controls.regulations]]
+  id = "cis_benchmarks"
+  clause = "CIS Linux §5.3.3.2 / §5.3.3.4"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "IA-5(1)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "hipaa"
+  clause = "45 CFR §164.308(a)(5)(ii)(D)"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-AUTH-011"
+title = "Harden sudo with use_pty, NOEXEC, Logging and Zero Wildcard NOPASSWD"
+domain = "identity_pam_ssh"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = true
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "sudo.hardened_defaults"
+probe_op = "eq"
+probe_expected = "use_pty_logged_no_nopasswd_all"
+rationale = "Stops TIOCSTI terminal injection, shell-escape escalation from delegated commands, and unauthenticated sudo abuse."
+attack_primitive = "GTFOBins shell escapes from delegated sudo commands (less/vim/find) and TIOCSTI terminal stuffing (GTFOBins / CIS)."
+remediation_summary = "Add Defaults use_pty, logfile=\"/var/log/sudo.log\", timestamp_timeout=5, and apply NOEXEC to delegated single-binary rules; audit via visudo -c."
+artifact_kind = "pam"
+artifact_snippet = "Defaults use_pty\nDefaults logfile=\"/var/log/sudo.log\"\nDefaults timestamp_timeout=5\nDefaults env_reset\nDefaults secure_path=\"/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin\""
+verify_cmd = "visudo -c && sudo -ll 2>/dev/null | grep -q 'use_pty'"
+rollback_cmd = "Always validate edits in /etc/sudoers.d/ with visudo -cf before replacing active drop-in."
+source_refs = ["SRC-GTFOBINS", "SRC-CIS-LINUX", "SRC-DISA-STIG"]
+
+  [[controls.regulations]]
+  id = "cis_benchmarks"
+  clause = "CIS Linux §5.2.2 / §5.2.3 / §5.2.4"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "sox_itgc"
+  clause = "Privileged Access Accountability"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "mas_trm"
+  clause = "Section 9.1 Privileged Access"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-AUTH-012"
+title = "Restrict polkit and D-Bus Privileged Rules and Remove Unneeded pkexec"
+domain = "identity_pam_ssh"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-FS-009"]
+workloads_required = []
+workloads_excluded = []
+probe_key = "auth.polkit_dbus_restricted"
+probe_op = "eq"
+probe_expected = "hardened"
+rationale = "Closes local privilege escalation paths through overly broad polkit rules and SUID pkexec on headless servers."
+attack_primitive = "Memory corruption in SUID pkexec (Qualys PwnKit CVE-2021-4034) and permissive polkit/D-Bus action authorizations."
+remediation_summary = "Keep polkit patched, strip SUID from /usr/bin/pkexec on headless servers, and audit /etc/polkit-1/rules.d/ for Result.YES wildcards."
+artifact_kind = "ansible"
+artifact_snippet = "# Headless server hardening:\nchmod 0755 /usr/bin/pkexec 2>/dev/null || true\n# Verify zero unauthenticated polkit Result.YES rules in /etc/polkit-1/rules.d/"
+verify_cmd = "test ! -u /usr/bin/pkexec && ! grep -rn 'polkit.Result.YES' /etc/polkit-1/rules.d/ 2>/dev/null"
+rollback_cmd = "Restore pkexec SUID bit (chmod 4755) only on interactive desktop workstations."
+source_refs = ["SRC-QUALYS-PWNKIT", "SRC-ANSSI-BP028"]
+
+  [[controls.conflicts]]
+  when_workload = "dev_workstation"
+  action = "adapt"
+  adapted_value = "polkit_patched_strict_rules"
+  rationale = "Desktop GUI elevation prompts require patched pkexec with strict admin-group authentication."
+  compensating_controls = ["SW-FS-009", "SW-AUTH-011"]
+
+  [[controls.regulations]]
+  id = "cisa_kev"
+  clause = "CVE-2021-4034 Mitigation"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "cis_controls_v8"
+  clause = "CIS 5.4"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-AUTH-013"
+title = "Restrict su Access via pam_wheel and Lock Inactive System Accounts"
+domain = "identity_pam_ssh"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "medium"
+blast_radius = "none"
+effort = "trivial"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "auth.su_wheel_and_nologin"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Prevents non-admin users from attempting su to root and ensures system daemon accounts cannot obtain interactive shells."
+attack_primitive = "Unauthorized lateral pivot via su or compromised service account interactive shell login."
+remediation_summary = "Enable pam_wheel.so use_uid in /etc/pam.d/su and set /usr/sbin/nologin on all non-root system accounts (UID < 1000)."
+artifact_kind = "pam"
+artifact_snippet = "# /etc/pam.d/su\nauth required pam_wheel.so use_uid group=sudo"
+verify_cmd = "grep -qE '^auth[[:space:]]+required[[:space:]]+pam_wheel.so' /etc/pam.d/su"
+rollback_cmd = "Add authorized recovery user to sudo/wheel group rather than removing pam_wheel."
+source_refs = ["SRC-CIS-LINUX", "SRC-ANSSI-BP028"]
+
+  [[controls.regulations]]
+  id = "cis_benchmarks"
+  clause = "CIS Linux §5.2.7 / §5.4.2"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "anssi_bp028"
+  clause = "R62 Restrict su"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-AUTH-014"
+title = "Audit Identity, Shadow, Sudoers and SSH Configuration Modifications"
+domain = "identity_pam_ssh"
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "none"
+effort = "trivial"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = []
+workloads_excluded = []
+probe_key = "auditd.identity_rules_loaded"
+probe_op = "eq"
+probe_expected = "true"
+rationale = "Produces tamper-evident kernel audit events whenever accounts, groups, sudoers, or SSH keys are modified."
+attack_primitive = "Backdoor user creation or authorized_keys injection attempting to persist silently."
+remediation_summary = "Deploy auditd watches (-w) on /etc/passwd, /etc/shadow, /etc/group, /etc/sudoers, /etc/sudoers.d, and /etc/ssh/sshd_config."
+artifact_kind = "ansible"
+artifact_snippet = "-w /etc/passwd -p wa -k identity\n-w /etc/shadow -p wa -k identity\n-w /etc/group -p wa -k identity\n-w /etc/sudoers -p wa -k scope\n-w /etc/sudoers.d -p wa -k scope\n-w /etc/ssh/sshd_config -p wa -k sshd_cfg"
+verify_cmd = "auditctl -l | grep -q '/etc/shadow'"
+rollback_cmd = "Remove /etc/audit/rules.d/50-shearwall-identity.rules and reload augenrules (prior to -e 2 immutable lock)."
+source_refs = ["SRC-CIS-LINUX", "SRC-DISA-STIG", "SRC-NIST-SP-800-53"]
+
+  [[controls.regulations]]
+  id = "pci_dss_4"
+  clause = "Req 10.2.1"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "dora"
+  clause = "Art. 10"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "india_cert_in"
+  clause = "CERT-In 180-Day Log Retention"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "japan_nisc"
+  clause = "NISC Audit Logging Baseline"
+  level = "recommended"
