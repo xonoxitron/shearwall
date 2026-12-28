@@ -1,0 +1,7 @@
+# kube-apiserver hardened flags
+--anonymous-auth=false
+--encryption-provider-config=/etc/kubernetes/enc-kms-v2.yaml
+--audit-policy-file=/etc/kubernetes/audit-policy.yaml
+--audit-log-path=/var/log/k8s-audit.log
+--advertise-address=10.10.0.10
+endpoint-private-access=true

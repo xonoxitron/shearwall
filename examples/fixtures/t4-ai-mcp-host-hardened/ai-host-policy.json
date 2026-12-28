@@ -1,0 +1,6 @@
+{
+  "agent_configs_immutable": true,
+  "lethal_trifecta_broken": true,
+  "autonomy_and_rag_governed": true,
+  "landlock_abi_version": 6
+}

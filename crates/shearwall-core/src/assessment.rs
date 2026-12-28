@@ -432,16 +432,16 @@ pub fn assess_snapshot(
                 detail: String::from("probe not evaluated"),
             });
 
-        let compensations_satisfied = just.as_ref().is_none_or(|j| {
-            j.compensating_controls.iter().all(|comp_id| {
-                match raw_outcomes.get(comp_id.as_str()) {
-                    Some(PredicateOutcome::Matched { .. }) => true,
-                    // If the compensating control isn't present in a minimal test catalog,
-                    // do not penalize; if it IS present, require it to match!
-                    None => !catalog.contains_key(comp_id.as_str()),
-                    Some(_) => false,
-                }
-            })
+        // P0-1 fix: Never award vacuous `Adapted` credit when compensating_controls is empty.
+        // Every declared compensating control MUST exist in the evaluated playbook and pass!
+        let compensations_satisfied = just.as_ref().is_some_and(|j| {
+            !j.compensating_controls.is_empty()
+                && j.compensating_controls.iter().all(|comp_id| {
+                    matches!(
+                        raw_outcomes.get(comp_id.as_str()),
+                        Some(PredicateOutcome::Matched { .. })
+                    )
+                })
         });
 
         let verdict = match (&outcome, step.disposition) {
@@ -455,14 +455,10 @@ pub fn assess_snapshot(
             ) if compensations_satisfied => ControlVerdict::Adapted,
             (PredicateOutcome::Partial { .. }, _) => ControlVerdict::Partial,
             (PredicateOutcome::Failed { .. }, _) => ControlVerdict::Fail,
-            (PredicateOutcome::MissingEvidence { .. }, ControlDisposition::Adapted)
-                if compensations_satisfied
-                    && just
-                        .as_ref()
-                        .is_some_and(|j| !j.compensating_controls.is_empty()) =>
-            {
-                ControlVerdict::Adapted
-            }
+            (
+                PredicateOutcome::MissingEvidence { .. },
+                ControlDisposition::Adapted | ControlDisposition::WaivedWithCompensation,
+            ) if compensations_satisfied => ControlVerdict::Adapted,
             (
                 PredicateOutcome::MissingEvidence { .. }
                 | PredicateOutcome::ManualVerifyRequired { .. },

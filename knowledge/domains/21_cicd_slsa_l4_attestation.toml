@@ -1,0 +1,453 @@
+domain = "cicd_slsa_supply_chain"
+
+[[controls]]
+id = "SW-CICD-001"
+title = "Prohibit Untrusted Fork Checkouts in Privileged pull_request_target / workflow_run Pipelines"
+domain = "cicd_slsa_supply_chain"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["ci_build_runner"]
+workloads_excluded = []
+probe_key = "cicd.no_pr_target_untrusted_checkout"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Eliminates 'pwn request' RCE where an attacker's forked PR executes arbitrary code with write tokens and repository secrets."
+attack_primitive = "GitHub Actions pull_request_target / workflow_run untrusted fork checkout and script-injection secret theft (Clinejection)."
+remediation_summary = "Never checkout github.event.pull_request.head.sha inside pull_request_target workflows; pass untrusted inputs only through sanitized env vars."
+artifact_kind = "ci_workflow"
+artifact_snippet = "on:\n  pull_request:\n    branches: [main]\npermissions:\n  contents: read"
+verify_cmd = "Audit .github/workflows/*.yml for pull_request_target combined with actions/checkout ref: head"
+rollback_cmd = "Split privileged comment/label steps into a separate zero-checkout workflow."
+source_refs = ["SRC-GHSL-PR-TARGET", "SRC-CISA-NSA-CICD"]
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.25 Secure development life cycle"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_171"
+  clause = "03.17.01 Supply Chain Risk Management"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "slsa"
+  clause = "Build L3 Isolated Execution"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-CICD-002"
+title = "Execute CI Builds Exclusively on Ephemeral Single-Use Just-In-Time (JIT) VM Runners"
+domain = "cicd_slsa_supply_chain"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "critical"
+blast_radius = "low"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["ci_build_runner"]
+workloads_excluded = []
+probe_key = "cicd.ephemeral_jit_runners"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Prevents persistent malware implants on long-lived self-hosted CI runners from poisoning subsequent production release builds."
+attack_primitive = "Persistent CI runner backdoor surviving across jobs to steal release signing credentials and inject malicious binaries."
+remediation_summary = "Use GitHub-hosted ephemeral VMs or self-hosted single-use JIT microVM runners destroyed immediately after every job."
+artifact_kind = "ci_workflow"
+artifact_snippet = "runs-on: ubuntu-24.04\n# Self-hosted runners MUST register with --ephemeral / JIT microVM teardown"
+verify_cmd = "Verify all jobs target ephemeral ubuntu-24.04/macos-15 or JIT microVM runners"
+rollback_cmd = "Re-enable static runner pool only inside isolated non-production staging org."
+source_refs = ["SRC-CISA-NSA-CICD", "SRC-SLSA-V1"]
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.31 Separation of development, test and production environments"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "slsa"
+  clause = "Build L3 Ephemeral Environment"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-CICD-003"
+title = "Scope GitLab CI_JOB_TOKEN Allowlists and Restrict Protected Secrets to Protected Refs"
+domain = "cicd_slsa_supply_chain"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["gitlab_ci"]
+workloads_excluded = []
+probe_key = "cicd.gitlab_job_token_protected_vars"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Blocks lateral pivoting across GitLab repositories via unrestricted CI_JOB_TOKEN access and protects production deploy keys from feature branches."
+attack_primitive = "Cross-project GitLab repository takeover via broad CI_JOB_TOKEN scope and unprotected secret leakage."
+remediation_summary = "Enable inbound/outbound CI_JOB_TOKEN allowlists in GitLab project settings and mark all deployment credentials Protected + Masked."
+artifact_kind = "ci_workflow"
+artifact_snippet = "variables:\n  CI_JOB_TOKEN_ALLOWLIST: enforced\n  PROTECTED_SECRETS_ONLY: \"true\""
+verify_cmd = "Verify GitLab project CI/CD Token Access allowlist and protected variable flags"
+rollback_cmd = "Explicitly add authorized downstream project IDs to the CI_JOB_TOKEN allowlist."
+source_refs = ["SRC-GITLAB-CICD-SEC", "SRC-CISA-NSA-CICD"]
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.3 Information access restriction"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "soc2"
+  clause = "CC6.1"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-CICD-004"
+title = "Enforce SLSA Build L3/L4 Hermetic Network-Isolated Builds and Two-Party Review"
+domain = "cicd_slsa_supply_chain"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l3_paranoid"
+severity = "high"
+blast_radius = "medium"
+effort = "high"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-CICD-002"]
+workloads_required = ["ci_build_runner"]
+workloads_excluded = []
+probe_key = "cicd.slsa_l4_hermetic_two_party"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Guarantees builds fetch zero unpinned network resources during compilation and no single insider can unilaterally alter build definitions."
+attack_primitive = "Insider build-script tampering and build-time network substitution attacks (SolarWinds SUNBURST pattern)."
+remediation_summary = "Pre-fetch hash-verified dependencies, run builds with --locked/--offline inside hermetic containers, and enforce two-party review on CI/build files."
+artifact_kind = "ci_workflow"
+artifact_snippet = "run: cargo build --release --locked --offline"
+verify_cmd = "Verify SLSA provenance invocation uses hermetic parameters and branch protection requires >= 2 reviewers"
+rollback_cmd = "Allow pre-fetch step to populate pinned vendor cache prior to offline compile stage."
+source_refs = ["SRC-SLSA-V1", "SRC-INTOTO-DSSE"]
+
+  [[controls.regulations]]
+  id = "slsa"
+  clause = "Build L4 Hermetic & Two-Party Review"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_171"
+  clause = "03.17.02 Supply Chain Provenance"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "eu_cra"
+  clause = "Annex I Part I §2(e)"
+  level = "recommended"
+
+[[controls]]
+id = "SW-CICD-005"
+title = "Pin Sigstore TUF Trust Root and Verify OIDC Issuer and Identity Regex on Releases"
+domain = "cicd_slsa_supply_chain"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "critical"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["ci_build_runner"]
+workloads_excluded = []
+probe_key = "cicd.sigstore_trust_root_pinned"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Prevents signature-confusion attacks where any valid Fulcio certificate from an attacker's GitHub repo satisfies an unpinned cosign verify check."
+attack_primitive = "Cosign verification bypass using attacker-controlled OIDC identity when --certificate-identity-regexp or issuer is omitted."
+remediation_summary = "Always verify artifacts with pinned TUF trust root, explicit --certificate-oidc-issuer, and exact --certificate-identity-regexp."
+artifact_kind = "ci_workflow"
+artifact_snippet = "cosign verify-blob --bundle release.sigstore.json --certificate-oidc-issuer https://token.actions.githubusercontent.com --certificate-identity-regexp '^https://github.com/org/repo/.github/workflows/release.yml@refs/tags/v' artifact.tar.gz"
+verify_cmd = "Inspect verification scripts for pinned --certificate-oidc-issuer and --certificate-identity-regexp"
+rollback_cmd = "Update identity regexp only when migrating repository ownership via signed change."
+source_refs = ["SRC-SIGSTORE-CCS22", "SRC-INTOTO-DSSE"]
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.24 Use of cryptography"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "slsa"
+  clause = "Verification Identity Pinning"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-CICD-006"
+title = "Enforce Immutable Registry Tags, Digest Pinning, and Admission Signature Checks"
+domain = "cicd_slsa_supply_chain"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["ci_build_runner"]
+workloads_excluded = []
+probe_key = "cicd.registry_immutable_admission"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Stops tag-mutation attacks where a compromised registry credential silently overwrites :v1.2.3 or :latest with a backdoored image."
+attack_primitive = "Mutable OCI/package tag overwrite poisoning downstream cluster deployments."
+remediation_summary = "Enable immutable tag protection on OCI registries and deploy strictly by @sha256:<digest> with Kyverno/Sigstore admission checks."
+artifact_kind = "ci_workflow"
+artifact_snippet = "registry_immutable_tags: true\ndeploy_by_digest_only: true"
+verify_cmd = "Verify registry tag immutability setting and deployment manifests use @sha256 digests"
+rollback_cmd = "Publish a new versioned tag/digest rather than overwriting existing tags."
+source_refs = ["SRC-OPENSSF-SCORECARD", "SRC-SIGSTORE-CCS22"]
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.25 Secure development life cycle"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_190"
+  clause = "4.1.2 Image Integrity"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-CICD-007"
+title = "Enforce Dependency Release-Age Quarantine (>= 14 Days) and Disable Install Lifecycle Hooks"
+domain = "cicd_slsa_supply_chain"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host"]
+profile = "l2_hardened"
+severity = "critical"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["ci_build_runner"]
+workloads_excluded = []
+probe_key = "cicd.pkggate_age_floor_no_hooks"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Neutralizes freshly published typosquats, slopsquats, and hijacked-maintainer packages during the critical first 14 days when malicious versions are detected and yanked."
+attack_primitive = "Malicious npm/PyPI preinstall/postinstall scripts executing during CI/developer install (xz/event-stream/tj-actions patterns)."
+remediation_summary = "Enforce IRONFORGE PkgGate per_version_min_age_days >= 14, require Trusted Publisher OIDC provenance, and run package installs with --ignore-scripts."
+artifact_kind = "ci_workflow"
+artifact_snippet = "[pkggate]\nper_version_min_age_days = 14\nrequire_trusted_publisher = true\n# npm ci --ignore-scripts"
+verify_cmd = "ironforge doctor --strict && grep -E 'per_version_min_age_days|ignore-scripts' ironforge.toml .npmrc"
+rollback_cmd = "Explicitly allowlist urgent CVE security patch versions via signed PR review."
+source_refs = ["SRC-PKGGATE-QUARANTINE", "SRC-OPENSSF-SCORECARD"]
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.25 Secure development life cycle"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_171"
+  clause = "03.17.01 Supply Chain Risk Management"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "openssf"
+  clause = "Dependency Quarantine & Lifecycle Hooks"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-CICD-008"
+title = "Mandate Cryptographically Signed Commits, Branch Protection, and Security CODEOWNERS"
+domain = "cicd_slsa_supply_chain"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "low"
+effort = "trivial"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["ci_build_runner"]
+workloads_excluded = []
+probe_key = "cicd.signed_commits_codeowners"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Prevents spoofed commit authorship and blocks unauthorized modifications to CI workflows, lockfiles, and security policies."
+attack_primitive = "Git author impersonation and unreviewed commits disabling CI security checks."
+remediation_summary = "Require SSH/GPG/Gitsign verified commits, linear history, zero force-pushes, and mandatory CODEOWNERS approval on .github/workflows/ and security manifests."
+artifact_kind = "ci_workflow"
+artifact_snippet = "# .github/CODEOWNERS\n/.github/workflows/ @security-leads\n/shearwall.toml @security-leads\n/ironforge.toml @security-leads"
+verify_cmd = "Check GitHub branch protection ruleset and .github/CODEOWNERS coverage"
+rollback_cmd = "Update CODEOWNERS team handles through signed pull request."
+source_refs = ["SRC-OPENSSF-SCORECARD", "SRC-CISA-NSA-CICD"]
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.32 Change management"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "soc2"
+  clause = "CC8.1"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "sox_itgc"
+  clause = "Change Approval Segregation"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-CICD-009"
+title = "Generate and Verify Signed in-toto DSSE v1.0 Provenance and BuildTrustBundles"
+domain = "cicd_slsa_supply_chain"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["ci_build_runner"]
+workloads_excluded = []
+probe_key = "cicd.intoto_dsse_attestation"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Binds source commit SHA, build invocation, SBOM, and binary digest inside a tamper-evident DSSE cryptographic envelope verified before deployment."
+attack_primitive = "Artifact substitution between build completion and production deployment registry."
+remediation_summary = "Emit actions/attest-build-provenance or IRONFORGE BuildTrustBundle/v1 DSSE envelopes on every release and verify before deployment."
+artifact_kind = "ci_workflow"
+artifact_snippet = "- uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8\n  with:\n    subject-path: dist/*.tar.gz"
+verify_cmd = "gh attestation verify dist/artifact.tar.gz --owner org"
+rollback_cmd = "Keep detached SHA256SUMS alongside DSSE bundles during verifier migration."
+source_refs = ["SRC-INTOTO-DSSE", "SRC-SLSA-V1"]
+
+  [[controls.regulations]]
+  id = "slsa"
+  clause = "Provenance DSSE v1.0"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "eu_cra"
+  clause = "Annex I Part II §1"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-CICD-010"
+title = "Enable Secret Push Protection and Eliminate Static Long-Lived CI Cloud Credentials"
+domain = "cicd_slsa_supply_chain"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["ci_build_runner"]
+workloads_excluded = []
+probe_key = "cicd.secret_push_protection_oidc"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Stops leaked API keys/tokens from entering Git history and replaces static CI cloud keys with short-lived workload OIDC federation."
+attack_primitive = "Harvesting static AWS/GCP/PyPI/npm secrets from public commits or compromised CI logs."
+remediation_summary = "Enable pre-receive secret scanning push protection and replace static CI cloud secrets with OIDC id-token: write federation."
+artifact_kind = "ci_workflow"
+artifact_snippet = "permissions:\n  contents: read\n  id-token: write\n# Zero static AWS_SECRET_ACCESS_KEY / NPM_TOKEN secrets"
+verify_cmd = "Verify repository push protection enabled and audit workflows for static cloud keys"
+rollback_cmd = "Rotate any accidentally exposed credential immediately upon alert."
+source_refs = ["SRC-CISA-NSA-CICD", "SRC-OPENSSF-SCORECARD"]
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.5 Secure authentication"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_171"
+  clause = "03.05.10 Cryptographic Authentication Protection"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-CICD-011"
+title = "Enforce Build-Time Runner Network Egress Firewall Allowlisting"
+domain = "cicd_slsa_supply_chain"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["ci_build_runner"]
+workloads_excluded = []
+probe_key = "cicd.build_egress_firewall"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Blocks compromised build dependencies or CI actions from exfiltrating runner memory and secrets to attacker-controlled endpoints."
+attack_primitive = "CI memory scraping and outbound HTTP/DNS exfiltration (CVE-2025-30066 tj-actions/changed-files)."
+remediation_summary = "Deploy step-security/harden-runner (egress-policy: block) or CAPLOCK egress proxy allowlisting strictly required package/API domains."
+artifact_kind = "ci_workflow"
+artifact_snippet = "- uses: step-security/harden-runner@f4a75cfd619ee5ce8d5b864b0d183aff3c69b55a\n  with:\n    egress-policy: block\n    allowed-endpoints: github.com:443 index.crates.io:443"
+verify_cmd = "Audit .github/workflows/*.yml for egress-policy: block or hermetic runner firewall"
+rollback_cmd = "Switch egress-policy to audit temporarily to profile legitimate build endpoints."
+source_refs = ["SRC-STEPSECURITY-TJACTIONS", "SRC-CISA-NSA-CICD"]
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.20 Networks security"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "cisa_kev"
+  clause = "CVE-2025-30066 CI Exfiltration Defense"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-CICD-012"
+title = "Verify Bit-for-Bit Reproducibility via Independent Dual-Builder Comparison"
+domain = "cicd_slsa_supply_chain"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l3_paranoid"
+severity = "high"
+blast_radius = "low"
+effort = "high"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-CICD-004"]
+workloads_required = ["ci_build_runner"]
+workloads_excluded = []
+probe_key = "cicd.reproducible_dual_builder"
+probe_op = "eq"
+probe_expected = "verified"
+rationale = "Detects subverted compilers or compromised CI builders by confirming two independent build environments emit identical SHA-256/BLAKE3 output."
+attack_primitive = "Trusting-Trust compiler backdoor or compromised single-builder release artifact tampering."
+remediation_summary = "Pin SOURCE_DATE_EPOCH, --remap-path-prefix, and deterministic linker ordering; compare digests across two independent builders before release publish."
+artifact_kind = "ci_workflow"
+artifact_snippet = "env:\n  SOURCE_DATE_EPOCH: \"1767225600\"\n  CARGO_INCREMENTAL: \"0\"\n# Compare SHA-256 across Builder A and Builder B before signing"
+verify_cmd = "diff <(sha256sum builder-a/release.bin) <(sha256sum builder-b/release.bin)"
+rollback_cmd = "Inspect diffoscope output to remove remaining timestamp or path nondeterminism."
+source_refs = ["SRC-REPRODUCIBLE-BUILDS", "SRC-SLSA-V1"]
+
+  [[controls.regulations]]
+  id = "slsa"
+  clause = "Build L4 Reproducible Verification"
+  level = "recommended"
+
+  [[controls.regulations]]
+  id = "eu_cra"
+  clause = "Annex I Part I §2(e)"
+  level = "recommended"

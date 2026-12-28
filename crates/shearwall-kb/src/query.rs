@@ -97,6 +97,8 @@ pub struct KbStats {
     pub total_profiles: usize,
     /// Total number of validated primary-literature sources.
     pub total_sources: usize,
+    /// Total number of validated real-world multi-step exploit chains.
+    pub total_attack_chains: usize,
     /// Control count applicable to each compute tier (`T0..T5`).
     pub controls_by_tier: BTreeMap<ComputeTier, usize>,
     /// Control count per technical domain.
@@ -248,6 +250,7 @@ pub(crate) fn compute_stats(kb: &KnowledgeBase) -> KbStats {
         total_domains: domains_seen.len(),
         total_profiles: kb.profiles().len(),
         total_sources: kb.sources().len(),
+        total_attack_chains: kb.attack_chains().len(),
         controls_by_tier,
         controls_by_domain,
         controls_by_severity,
@@ -356,6 +359,7 @@ fn push_probe_keys(buf: &mut String, probe: &ProbePredicate) {
         | ProbePredicate::Ne { key, .. }
         | ProbePredicate::Gte { key, .. }
         | ProbePredicate::Lte { key, .. }
+        | ProbePredicate::SemverGte { key, .. }
         | ProbePredicate::Contains { key, .. }
         | ProbePredicate::NotContains { key, .. }
         | ProbePredicate::InSet { key, .. }

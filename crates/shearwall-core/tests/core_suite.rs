@@ -1365,19 +1365,40 @@ fn duplicate_id_missing_dep_quorum_unlock_and_priority_queue_ranking() {
         ..Default::default()
     };
 
+    let mut comp_home = base_control(
+        "FS-004",
+        "Mount /home with nodev and nosuid",
+        ControlDomain::FilesystemMounts,
+        vec![ComputeTier::T2WorkstationServer],
+        ProbePredicate::Eq {
+            key: "mount.home.nosuid".into(),
+            value: ObservedValue::Bool(true),
+        },
+    );
+    comp_home.regulations = vec![RegulatoryRef::mandatory(
+        RegulationId::CisBenchmarks,
+        "1.1.4",
+    )];
+
     let snap = make_snapshot(
         fp,
         vec![
             ObservedFact::new("hw.locked", "fuse", ObservedValue::Bool(false)),
             ObservedFact::new("mount.tmp.noexec", "mountinfo", ObservedValue::Bool(false)),
+            ObservedFact::new("mount.home.nosuid", "mountinfo", ObservedValue::Bool(true)),
             ObservedFact::new("fs.audit", "audit", ObservedValue::Bool(false)),
         ],
     );
 
-    // Full scope assessment
+    // Full scope assessment (FS-001 fails directly, adapts with verified passing FS-004)
     let rep = assess_snapshot(
         &snap,
-        &[fuse.clone(), tmp_noexec.clone(), slow_low.clone()],
+        &[
+            fuse.clone(),
+            tmp_noexec.clone(),
+            comp_home.clone(),
+            slow_low.clone(),
+        ],
         &SolverOptions::default(),
     )
     .unwrap();
@@ -1390,6 +1411,27 @@ fn duplicate_id_missing_dep_quorum_unlock_and_priority_queue_ranking() {
         .find(|s| s.control_id == "FS-001")
         .unwrap();
     assert_eq!(tmp_step.disposition, ControlDisposition::Adapted);
+    let tmp_assess = rep
+        .control_assessments
+        .iter()
+        .find(|a| a.control_id == "FS-001")
+        .unwrap();
+    assert_eq!(tmp_assess.verdict, ControlVerdict::Adapted);
+
+    // P0-1 regression check: WITHOUT any compensating control present/passing, FS-001 MUST NOT
+    // receive vacuous Adapted credit!
+    let rep_no_comp = assess_snapshot(
+        &snap,
+        &[fuse.clone(), tmp_noexec.clone(), slow_low.clone()],
+        &SolverOptions::default(),
+    )
+    .unwrap();
+    let tmp_no_comp = rep_no_comp
+        .control_assessments
+        .iter()
+        .find(|a| a.control_id == "FS-001")
+        .unwrap();
+    assert_eq!(tmp_no_comp.verdict, ControlVerdict::Fail);
 
     // Priority queue ranks higher risk_reduction / effort first (MCU-FUSE > FS-009)
     assert!(rep.remediation_queue.len() >= 2);
@@ -1409,4 +1451,58 @@ fn duplicate_id_missing_dep_quorum_unlock_and_priority_queue_ranking() {
     assert_eq!(cra_only.playbook.steps.len(), 1);
     assert_eq!(cra_only.playbook.steps[0].control_id, "MCU-FUSE");
     assert_eq!(cra_only.playbook.not_applicable_ids.len(), 2);
+}
+
+#[test]
+fn semver_gte_predicate_compares_real_versions_cleanly() {
+    let mut facts = BTreeMap::new();
+    facts.insert(
+        "oci.runc_version".to_string(),
+        ObservedFact::new("oci.runc_version", "runc", "1.3.6+deb13u1"),
+    );
+    facts.insert(
+        "ssh.version".to_string(),
+        ObservedFact::new("ssh.version", "sshd", "OpenSSH_10.0p1"),
+    );
+    facts.insert(
+        "old.runc".to_string(),
+        ObservedFact::new("old.runc", "runc", "1.1.12"),
+    );
+
+    assert!(matches!(
+        evaluate_probe_predicate(
+            &ProbePredicate::SemverGte {
+                key: "oci.runc_version".into(),
+                major: 1,
+                minor: 2,
+                patch: 8,
+            },
+            &facts
+        ),
+        PredicateOutcome::Matched { .. }
+    ));
+    assert!(matches!(
+        evaluate_probe_predicate(
+            &ProbePredicate::SemverGte {
+                key: "ssh.version".into(),
+                major: 9,
+                minor: 8,
+                patch: 0,
+            },
+            &facts
+        ),
+        PredicateOutcome::Matched { .. }
+    ));
+    assert!(matches!(
+        evaluate_probe_predicate(
+            &ProbePredicate::SemverGte {
+                key: "old.runc".into(),
+                major: 1,
+                minor: 2,
+                patch: 8,
+            },
+            &facts
+        ),
+        PredicateOutcome::Failed { .. }
+    ));
 }

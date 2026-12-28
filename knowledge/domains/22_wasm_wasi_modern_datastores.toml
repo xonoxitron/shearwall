@@ -1,0 +1,885 @@
+domain = "wasm_wasi_datastores"
+
+[[controls]]
+id = "SW-WASM-001"
+title = "Enforce Deterministic Wasm Instruction Fuel Ceilings and Epoch Interruption"
+domain = "wasm_wasi_datastores"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["wasm_runtime"]
+workloads_excluded = []
+probe_key = "wasm.fuel_and_epoch_interruption"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Guarantees untrusted Wasm plugins and boundary guards terminate in deterministic bounded CPU time, defeating algorithmic-complexity and infinite-loop DoS."
+attack_primitive = "Malicious Wasm guest infinite loop or ReDoS stalling host worker threads."
+remediation_summary = "Configure Wasmtime/Wasmi with consume_fuel(true), epoch_interruption(true), and strict per-invocation fuel ceilings (<= 50,000 for guards)."
+artifact_kind = "wasm_policy"
+artifact_snippet = "[wasm]\nconsume_fuel = true\nepoch_interruption = true\nmax_fuel = 50000"
+verify_cmd = "Inspect wasm-policy.toml / runtime config for consume_fuel=true and max_fuel"
+rollback_cmd = "Tune max_fuel budget upward for verified compute-heavy modules without disabling metering."
+source_refs = ["SRC-WASMTIME-SECURITY", "SRC-CAISSON-LANGSEC"]
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.6 Capacity management"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "owasp_asvs"
+  clause = "V11.1"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-WASM-002"
+title = "Bound Wasm Linear Memory Pages with Hardware Guard Pages"
+domain = "wasm_wasi_datastores"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["wasm_runtime"]
+workloads_excluded = []
+probe_key = "wasm.linear_memory_ceiling_guards"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Prevents Wasm guest memory.grow exhaustion attacks and enforces hardware MMU guard pages catching out-of-bounds linear memory accesses."
+attack_primitive = "Wasm heap OOM exhaustion or out-of-bounds sandbox escape across shared host memory."
+remediation_summary = "Set max_memory_pages <= 16 for boundary guards (or explicit tenant MiB cap) and retain hardware guard pages (>= 2 GiB virtual reservation on 64-bit)."
+artifact_kind = "wasm_policy"
+artifact_snippet = "[wasm.memory]\nmax_memory_pages = 16\nguard_pages_enabled = true"
+verify_cmd = "Inspect wasm-policy.toml for max_memory_pages and guard_pages_enabled=true"
+rollback_cmd = "Adjust per-tenant page ceiling while keeping hard upper cap enabled."
+source_refs = ["SRC-WASMTIME-SECURITY", "SRC-CAISSON-LANGSEC"]
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.22 Segregation of networks"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "SC-39"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-WASM-003"
+title = "Enforce Capability-Only WASI Preview 2 with Zero Ambient Host Authority"
+domain = "wasm_wasi_datastores"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["wasm_runtime"]
+workloads_excluded = []
+probe_key = "wasm.wasi_preview2_capability_only"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Ensures Wasm components cannot access host environment variables, arbitrary paths, or outbound sockets unless explicitly granted scoped capabilities."
+attack_primitive = "Path traversal or ambient credential exfiltration from over-privileged WASI modules."
+remediation_summary = "Disable inherit_env, inherit_network, and root preopens; grant strictly scoped WASI Preview 2 preopened subdirectories and read-only capabilities."
+artifact_kind = "wasm_policy"
+artifact_snippet = "[wasi]\npreview2_only = true\ninherit_env = false\ninherit_network = false\npreopen_dirs = []"
+verify_cmd = "Verify WASI host builder disables inherit_env and root filesystem mounts"
+rollback_cmd = "Grant individual read-only preopened directory handles as required."
+source_refs = ["SRC-WASI-PREVIEW2", "SRC-WASMTIME-SECURITY"]
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.2 Privileged access rights"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_171"
+  clause = "03.01.05 Least Privilege"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-WASM-004"
+title = "Mandate Zero-Import Pure Computation Wasm MVP Modules for Untrusted Parsers (CAISSON ABI)"
+domain = "wasm_wasi_datastores"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host"]
+profile = "l2_hardened"
+severity = "critical"
+blast_radius = "low"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-WASM-001", "SW-WASM-002"]
+workloads_required = ["wasm_runtime"]
+workloads_excluded = []
+probe_key = "wasm.zero_import_pure_transducer"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Proves mathematically that boundary-guard parsers and C7 declassifiers have zero I/O, clock, or host-call side channels."
+attack_primitive = "Untrusted packet parser calling ambient WASI imports to leak secrets or mutate host state."
+remediation_summary = "Reject any boundary-guard or C7 declassifier .wasm module declaring > 0 imports (CAISSON zero-import gate) and pin its BLAKE3 digest."
+artifact_kind = "wasm_policy"
+artifact_snippet = "[wasm.transducer]\nrequire_zero_imports = true\nverify_blake3_pin = true"
+verify_cmd = "wasm-tools print guard.wasm | grep -c '(import ' # must be 0"
+rollback_cmd = "Isolate modules genuinely requiring host I/O into separate WASI Preview 2 capability pools."
+source_refs = ["SRC-CAISSON-LANGSEC", "SRC-WASMTIME-SECURITY"]
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.26 Application security requirements"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "SI-10"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-WASM-005"
+title = "Enforce Strictly Typed WIT Component Interfaces Across Host-Guest Boundaries"
+domain = "wasm_wasi_datastores"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host"]
+profile = "l2_hardened"
+severity = "medium"
+blast_radius = "low"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-WASM-003"]
+workloads_required = ["wasm_runtime"]
+workloads_excluded = []
+probe_key = "wasm.wit_typed_component_boundary"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Eliminates raw pointer/length ABI confusion bugs between host runtimes and untrusted Wasm extensions."
+attack_primitive = "Host buffer over-read or type confusion across raw linear-memory FFI shims."
+remediation_summary = "Define all host-guest boundaries using typed WebAssembly Interface Types (WIT) validated at instantiation time."
+artifact_kind = "wasm_policy"
+artifact_snippet = "[wasm.component]\nrequire_wit_typed_boundary = true"
+verify_cmd = "Verify component interfaces compile cleanly via wit-bindgen / wasm-tools component wit"
+rollback_cmd = "Maintain legacy MVP core modules strictly behind zero-import fixed-buffer ABI."
+source_refs = ["SRC-WASI-PREVIEW2"]
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.28 Secure coding"
+  level = "recommended"
+
+[[controls]]
+id = "SW-WASM-006"
+title = "Enable Cranelift Spectre Bounds-Check Mitigations and Disable High-Res Timers"
+domain = "wasm_wasi_datastores"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["wasm_runtime"]
+workloads_excluded = []
+probe_key = "wasm.spectre_bounds_mitigations"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Blocks Spectre v1 speculative out-of-bounds reads across co-located multi-tenant Wasm sandboxes."
+attack_primitive = "Speculative side-channel memory disclosure between co-located Wasm isolates sharing a host process."
+remediation_summary = "Keep cranelift_spectre_mitigations=true, disable SharedArrayBuffer/threads for untrusted modules, and coarsen or omit monotonic clocks."
+artifact_kind = "wasm_policy"
+artifact_snippet = "[wasm.spectre]\ncranelift_spectre_mitigations = true\nallow_threads_shared_memory = false"
+verify_cmd = "Verify Wasmtime Config preserves cranelift_spectre_mitigations and disables wasm_threads"
+rollback_cmd = "Run performance-sensitive trusted modules on dedicated process-isolated workers."
+source_refs = ["SRC-WASMTIME-SECURITY"]
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.22 Segregation of networks"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "SC-39"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-WASM-007"
+title = "Prefer Pre-Compiled Signed AOT Wasm Modules Over Runtime RWX JIT Pages"
+domain = "wasm_wasi_datastores"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "low"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["wasm_runtime"]
+workloads_excluded = []
+probe_key = "wasm.aot_signed_no_rwx_jit"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Allows the host process to keep strict W^X (MemoryDenyWriteExecute=yes) while running verified pre-compiled AOT artifacts or interpreter-mode Wasmi."
+attack_primitive = "JIT-spray code execution targeting writable-executable (RWX) compiler pages."
+remediation_summary = "Use pure-Rust interpreter execution (wasmi) or signed pre-compiled AOT Wasm modules (wasmtime compile) with runtime JIT compilation disabled."
+artifact_kind = "wasm_policy"
+artifact_snippet = "[wasm.execution]\nmode = \"aot_or_interpreter\"\nforbid_rwx_jit = true"
+verify_cmd = "Verify host maps zero RWX pages and loads only signed AOT/wasmi modules"
+rollback_cmd = "Re-enable W^X-compliant JIT (write-then-mprotect RX) only in dedicated isolated workers."
+source_refs = ["SRC-WASMTIME-SECURITY", "SRC-CAISSON-LANGSEC"]
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.28 Secure coding"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "kspp"
+  clause = "W^X No RWX Mappings"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-WASM-008"
+title = "Zero Wasm Linear Memory and Table State Between Multi-Tenant Isolate Invocations"
+domain = "wasm_wasi_datastores"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-WASM-002"]
+workloads_required = ["wasm_runtime"]
+workloads_excluded = []
+probe_key = "wasm.tenant_memory_zero_on_reuse"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Prevents residual tenant PII, prompts, or secrets in pooled Wasm linear memory from leaking to the next tenant invocation."
+attack_primitive = "Cross-tenant data remanence leakage across pooled serverless Wasm worker instances."
+remediation_summary = "Enable pooling allocator memory-zeroing / copy-on-write snapshot reset on every tenant invocation boundary."
+artifact_kind = "wasm_policy"
+artifact_snippet = "[wasm.pooling]\nzero_memory_on_reuse = true\nisolate_per_request = true"
+verify_cmd = "Inspect Wasm runtime pooling config for zero_memory_on_reuse=true"
+rollback_cmd = "Instantiate fresh Store per request if pooling allocator reset is unsupported."
+source_refs = ["SRC-WASMTIME-SECURITY"]
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.10 Information deletion"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "gdpr"
+  clause = "Art. 32(1)(b)"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-DATA-001"
+title = "Harden MySQL 8.4+ Auth (caching_sha2_password), Require TLS, and Disable local_infile"
+domain = "wasm_wasi_datastores"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["mysql"]
+workloads_excluded = []
+probe_key = "data.mysql_auth_tls_local_infile"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Prevents arbitrary host file reads via LOAD DATA LOCAL INFILE, legacy SHA-1 password cracking, and cleartext database traffic."
+attack_primitive = "Rogue MySQL client/server arbitrary file exfiltration (local_infile) and cleartext credential sniffing."
+remediation_summary = "Set require_secure_transport=ON, tls_version=TLSv1.3, local_infile=OFF, secure_file_priv=/var/lib/mysql-files, and caching_sha2_password."
+artifact_kind = "datastore_conf"
+artifact_snippet = "[mysqld]\nrequire_secure_transport = ON\ntls_version = TLSv1.3\nlocal_infile = OFF\nsecure_file_priv = /var/lib/mysql-files\nauthentication_policy = caching_sha2_password,,"
+verify_cmd = "mysql -e \"SHOW VARIABLES WHERE Variable_name IN ('require_secure_transport','local_infile','tls_version');\""
+rollback_cmd = "Restore /etc/mysql/conf.d/99-shearwall.cnf and restart mysqld."
+source_refs = ["SRC-CIS-MYSQL-84"]
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.24 Use of cryptography"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "cis_benchmarks"
+  clause = "CIS MySQL 8.4 §4.5, §7.1"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "pci_dss_4"
+  clause = "Req. 4.2.1"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-DATA-002"
+title = "Enable MySQL Keyring Encryption at Rest (TDE), Audit Logging, and Least-Privilege Roles"
+domain = "wasm_wasi_datastores"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "medium"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-DATA-001"]
+workloads_required = ["mysql"]
+workloads_excluded = []
+probe_key = "data.mysql_tde_audit_roles"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Encrypts tablespaces at rest using external KMS/keyring keys and audits DDL/privilege escalations."
+attack_primitive = "Raw disk/snapshot theft exposing plaintext InnoDB tablespaces and unlogged SQL privilege abuse."
+remediation_summary = "Enable default_table_encryption=ON with KMIP/Vault keyring component, enable audit_log plugin, and scope app roles without SUPER/FILE."
+artifact_kind = "datastore_conf"
+artifact_snippet = "[mysqld]\ndefault_table_encryption = ON\ninnodb_redo_log_encrypt = ON\naudit_log = FORCE_PLUS_PERMANENT"
+verify_cmd = "mysql -e \"SHOW VARIABLES LIKE 'default_table_encryption';\""
+rollback_cmd = "Rotate keyring keys rather than disabling encryption on existing tablespaces."
+source_refs = ["SRC-CIS-MYSQL-84"]
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.15 Logging"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "hipaa"
+  clause = "164.312(a)(2)(iv)"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-DATA-003"
+title = "Enforce MongoDB Authorization, SCRAM-SHA-256 / X.509 mTLS, TLS 1.3, and Private Binding"
+domain = "wasm_wasi_datastores"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["mongodb"]
+workloads_excluded = []
+probe_key = "data.mongodb_scram_tls_bind"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Prevents internet-exposed unauthenticated MongoDB ransom wipes and cleartext document interception."
+attack_primitive = "Automated internet-wide unauthenticated MongoDB dump-and-ransom campaigns."
+remediation_summary = "Set security.authorization: enabled, net.bindIp: 127.0.0.1 (or private subnet), net.tls.mode: requireTLS, and disabledProtocols: TLS1_0,TLS1_1,TLS1_2."
+artifact_kind = "datastore_conf"
+artifact_snippet = "security:\n  authorization: enabled\nnet:\n  bindIp: 127.0.0.1\n  tls:\n    mode: requireTLS\n    disabledProtocols: TLS1_0,TLS1_1,TLS1_2"
+verify_cmd = "grep -E 'authorization|bindIp|requireTLS' /etc/mongod.conf"
+rollback_cmd = "Restore /etc/mongod.conf and restart mongod."
+source_refs = ["SRC-MONGODB-SEC-CHECKLIST"]
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.5 Secure authentication"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "gdpr"
+  clause = "Art. 32(1)(a)"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-DATA-004"
+title = "Disable MongoDB Server-Side JavaScript and Enforce CSFLE / Queryable Encryption"
+domain = "wasm_wasi_datastores"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "low"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-DATA-003"]
+workloads_required = ["mongodb"]
+workloads_excluded = []
+probe_key = "data.mongodb_csfle_no_js"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Eliminates NoSQL $where/mapReduce server-side JavaScript injection and encrypts PII fields prior to reaching the database server."
+attack_primitive = "NoSQL $where JavaScript injection and privileged DBA scraping of plaintext PII documents."
+remediation_summary = "Set security.javascriptEnabled: false in mongod.conf and apply Client-Side Field Level Encryption (CSFLE) or Queryable Encryption to regulated fields."
+artifact_kind = "datastore_conf"
+artifact_snippet = "security:\n  javascriptEnabled: false\n  enableEncryption: true"
+verify_cmd = "grep javascriptEnabled /etc/mongod.conf"
+rollback_cmd = "Rewrite legacy $where predicates into native aggregation operators."
+source_refs = ["SRC-MONGODB-SEC-CHECKLIST"]
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.24 Use of cryptography"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "hipaa"
+  clause = "164.312(e)(2)(ii)"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-DATA-005"
+title = "Harden Apache Kafka with mTLS/SASL-SCRAM-SHA-512, Inter-Broker TLS 1.3, and Default-Deny ACLs"
+domain = "wasm_wasi_datastores"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "medium"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["kafka"]
+workloads_excluded = []
+probe_key = "data.kafka_sasl_mtls_acl_deny"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Prevents unauthorized producers/consumers from injecting poisoned events or scraping enterprise event streams."
+attack_primitive = "Unauthenticated Kafka topic snooping and poisoned event injection across internal microservices."
+remediation_summary = "Configure SASL_SSL/SSL listeners with TLSv1.3, security.inter.broker.protocol=SSL, ssl.client.auth=required, and allow.everyone.if.no.acl.found=false."
+artifact_kind = "datastore_conf"
+artifact_snippet = "security.inter.broker.protocol=SSL\nssl.enabled.protocols=TLSv1.3\nssl.client.auth=required\nallow.everyone.if.no.acl.found=false"
+verify_cmd = "grep -E 'allow.everyone.if.no.acl.found|ssl.client.auth|TLSv1.3' /etc/kafka/server.properties"
+rollback_cmd = "Maintain explicit service ACL grants prior to flipping allow.everyone.if.no.acl.found=false."
+source_refs = ["SRC-KAFKA-SECURITY"]
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.3 Information access restriction"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nis2"
+  clause = "Art. 21(2)(i)"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-DATA-006"
+title = "Isolate Kafka KRaft Controller Quorum, Enable Authorizer Audit Logs, and Set Client Quotas"
+domain = "wasm_wasi_datastores"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "low"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-DATA-005"]
+workloads_required = ["kafka"]
+workloads_excluded = []
+probe_key = "data.kafka_kraft_quotas_audit"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Separates cluster metadata consensus from untrusted client traffic while preventing noisy-neighbor broker exhaustion."
+attack_primitive = "Event-flood DoS and unauthorized cluster metadata manipulation against co-located Kafka controllers."
+remediation_summary = "Run dedicated KRaft controller nodes on isolated VLANs with mTLS, enable kafka.authorizer.logger, and configure producer/consumer byte-rate quotas."
+artifact_kind = "datastore_conf"
+artifact_snippet = "process.roles=broker\nquota.window.num=11\nauthorizer.audit.enabled=true"
+verify_cmd = "Verify KRaft controller separation and kafka-configs --describe --entity-type clients"
+rollback_cmd = "Adjust client quota thresholds dynamically via kafka-configs."
+source_refs = ["SRC-KAFKA-SECURITY"]
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.15 Logging"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "dora"
+  clause = "Art. 9(2)"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-DATA-007"
+title = "Enforce Elasticsearch / OpenSearch Built-In Security, Transport mTLS, and No Wildcard CORS"
+domain = "wasm_wasi_datastores"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["elasticsearch"]
+workloads_excluded = []
+probe_key = "data.es_security_mtls_no_anon"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Prevents massive unauthenticated index data leaks and rogue cluster node joins."
+attack_primitive = "Exposed port 9200/9300 search cluster scraping and rogue node cluster-join takeover."
+remediation_summary = "Enable xpack.security.enabled=true, xpack.security.transport.ssl.enabled=true with verification_mode=full, HTTP TLS 1.3, and disable anonymous/wildcard CORS."
+artifact_kind = "datastore_conf"
+artifact_snippet = "xpack.security.enabled: true\nxpack.security.transport.ssl.enabled: true\nxpack.security.transport.ssl.verification_mode: full\nxpack.security.http.ssl.enabled: true\nhttp.cors.enabled: false"
+verify_cmd = "grep -E 'xpack.security|http.cors' /etc/elasticsearch/elasticsearch.yml"
+rollback_cmd = "Restore previous elasticsearch.yml and restart node."
+source_refs = ["SRC-ELASTIC-OPENSEARCH-SEC"]
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.3 Information access restriction"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "gdpr"
+  clause = "Art. 32(1)(b)"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-DATA-008"
+title = "Restrict Elasticsearch / OpenSearch Scripting to Allowlisted Painless Contexts and Audit Trail"
+domain = "wasm_wasi_datastores"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-DATA-007"]
+workloads_required = ["elasticsearch"]
+workloads_excluded = []
+probe_key = "data.es_painless_sandbox_audit"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Prevents server-side script sandbox escapes, RCE, and unlogged data access while protecting snapshot repositories with encryption."
+attack_primitive = "Dynamic search script RCE/DoS and unencrypted snapshot bucket exfiltration."
+remediation_summary = "Set script.allowed_types: stored (or disable inline scripts), enable xpack.security.audit.enabled: true, and encrypt snapshot repositories."
+artifact_kind = "datastore_conf"
+artifact_snippet = "script.allowed_types: stored\nxpack.security.audit.enabled: true"
+verify_cmd = "grep -E 'script.allowed_types|audit.enabled' /etc/elasticsearch/elasticsearch.yml"
+rollback_cmd = "Allowlist specific stored Painless script IDs rather than re-enabling unrestricted inline scripts."
+source_refs = ["SRC-ELASTIC-OPENSEARCH-SEC"]
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.15 Logging"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_171"
+  clause = "03.03.01 System Auditing"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-DATA-009"
+title = "Harden ClickHouse with TLS 1.3, SQL RBAC, Interserver Auth, and Query Resource Quotas"
+domain = "wasm_wasi_datastores"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["clickhouse"]
+workloads_excluded = []
+probe_key = "data.clickhouse_rbac_tls_quotas"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Closes unauthenticated default user and interserver replication endpoints while bounding runaway analytical query memory."
+attack_primitive = "Unauthenticated ClickHouse default-user queries and SSRF via unauthenticated interserver_http replication."
+remediation_summary = "Disable default unauthenticated access, enforce https_port/tcp_port_secure with TLS 1.3, set interserver_http_credentials, and configure query memory/time quotas."
+artifact_kind = "datastore_conf"
+artifact_snippet = "<clickhouse><interserver_http_credentials><user>repl</user></interserver_http_credentials><openSSL><server><disableProtocols>sslv2,sslv3,tlsv1,tlsv1_1,tlsv1_2</disableProtocols></server></openSSL></clickhouse>"
+verify_cmd = "Inspect /etc/clickhouse-server/config.d/ for interserver_http_credentials and TLS 1.3"
+rollback_cmd = "Restore /etc/clickhouse-server/config.d/ and reload clickhouse-server."
+source_refs = ["SRC-CLICKHOUSE-SEC"]
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.5 Secure authentication"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "soc2"
+  clause = "CC6.1"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-DATA-010"
+title = "Disable Memcached UDP (-U 0), Enforce Valkey/Memcached SASL + TLS, and Private Binding"
+domain = "wasm_wasi_datastores"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "low"
+effort = "trivial"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["valkey_memcached"]
+workloads_excluded = []
+probe_key = "data.valkey_memcached_no_udp"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Eliminates 51,000x UDP amplification DDoS and unauthenticated session/cache hijacking on Memcached and Valkey nodes."
+attack_primitive = "Memcached UDP reflection DDoS amplification and unauthenticated cache poisoning/session theft."
+remediation_summary = "Start Memcached with -U 0 -l 127.0.0.1 -S -Z (TLS) and configure Valkey with bind 127.0.0.1, protected-mode yes, ACLs, and TLS 1.3."
+artifact_kind = "datastore_conf"
+artifact_snippet = "OPTIONS=\"-U 0 -l 127.0.0.1 -S -Z -o ssl_chain_cert=/etc/memcached/server.crt\""
+verify_cmd = "ss -ulnp | grep 11211 # must return zero UDP listeners"
+rollback_cmd = "Never re-enable UDP; adjust -l to private VPC interface only if cross-host cache is needed."
+source_refs = ["SRC-MEMCACHED-UDP-AMP"]
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.20 Networks security"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nis2"
+  clause = "Art. 21(2)(a)"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-DATA-011"
+title = "Remove Default RabbitMQ Guest Account, Enforce NATS NKey/JWT Auth, and Mandate TLS 1.3"
+domain = "wasm_wasi_datastores"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["amqp_nats"]
+workloads_excluded = []
+probe_key = "data.amqp_nats_auth_tls"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Prevents trivial broker takeover via default guest/guest credentials and unencrypted message-bus eavesdropping."
+attack_primitive = "Default RabbitMQ guest credential login and plaintext AMQP/NATS message interception."
+remediation_summary = "Delete RabbitMQ guest user, disable plaintext AMQP/NATS ports, enforce TLS 1.3 listeners, and authenticate NATS clients via Ed25519 NKeys/JWTs."
+artifact_kind = "datastore_conf"
+artifact_snippet = "listeners.tcp = none\nlisteners.ssl.default = 5671\nssl_options.versions.1 = tlsv1.3\nloopback_users.guest = true"
+verify_cmd = "rabbitmqctl list_users | grep -v '^guest' && grep 'tlsv1.3' /etc/rabbitmq/rabbitmq.conf"
+rollback_cmd = "Restore backed-up broker config after rotating dedicated service accounts."
+source_refs = ["SRC-AMQP-NATS-SEC"]
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.5 Secure authentication"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_171"
+  clause = "03.05.01 User Identification and Authentication"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-DATA-012"
+title = "Enforce MinIO / S3 SSE-KMS Encryption, Versioning, Public-Access Block, and Object Lock WORM"
+domain = "wasm_wasi_datastores"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "critical"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["object_store_s3"]
+workloads_excluded = []
+probe_key = "data.object_store_worm_kms"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Protects enterprise datasets, logs, and artifacts against public exposure and ransomware deletion via immutable WORM Object Lock."
+attack_primitive = "Public S3/MinIO bucket scraping and adversary ransomware deletion of versioned backups."
+remediation_summary = "Enable SSE-KMS auto-encryption, bucket versioning, BlockPublicAccess, TLS-only bucket policy, and Object Lock Compliance retention."
+artifact_kind = "datastore_conf"
+artifact_snippet = "MINIO_KMS_AUTO_ENCRYPTION=on\nMINIO_OBJECT_LOCK_COMPLIANCE=on\nMINIO_PUBLIC_ACCESS_BLOCK=on"
+verify_cmd = "mc retention info local/vault-bucket && mc encrypt info local/vault-bucket"
+rollback_cmd = "Compliance-mode WORM retention is immutable until expiration; validate retention period in staging first."
+source_refs = ["SRC-OBJECT-WORM-KMS", "SRC-NIST-800-209-BACKUP"]
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.13 Information backup"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "dora"
+  clause = "Art. 12(1)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_171"
+  clause = "03.08.09 Backup Protection"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-DATA-013"
+title = "Enforce Vector Database Auth, TLS, and Strict Per-Tenant Collection Isolation"
+domain = "wasm_wasi_datastores"
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "critical"
+blast_radius = "low"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["vector_db"]
+workloads_excluded = []
+probe_key = "data.vector_db_tenant_isolation"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Prevents cross-tenant retrieval leakage and indirect prompt-injection RAG corpus poisoning in Qdrant, Milvus, and pgvector."
+attack_primitive = "OWASP LLM08 cross-tenant vector retrieval leakage and unauthenticated embedding/document poisoning."
+remediation_summary = "Require API-key/mTLS auth on vector DB endpoints, enable TLS 1.3, and enforce strict per-tenant collections or verified tenant_id filter enforcement."
+artifact_kind = "datastore_conf"
+artifact_snippet = "service:\n  enable_tls: true\n  api_key_required: true\n  tenant_isolation: strict_per_collection"
+verify_cmd = "Inspect qdrant/milvus config for enable_tls=true, auth enabled, and tenant isolation"
+rollback_cmd = "Migrate shared collections to tenant-scoped partitions before enforcing strict rejection."
+source_refs = ["SRC-VECTORDB-RAG-SEC"]
+
+  [[controls.regulations]]
+  id = "owasp_llm"
+  clause = "LLM08:2025 Vector and Embedding Weaknesses"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "eu_ai_act"
+  clause = "Art. 15(5) Robustness & Data Poisoning"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_ai_rmf"
+  clause = "MANAGE 2.4"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-DATA-014"
+title = "Disable Production GraphQL Introspection and Enforce Query Depth, Complexity, and Batch Caps"
+domain = "wasm_wasi_datastores"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["graphql_grpc"]
+workloads_excluded = []
+probe_key = "data.graphql_depth_no_introspection"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Stops automated schema enumeration, deeply nested cyclic query DoS, and alias-batching authentication brute-force."
+attack_primitive = "GraphQL cyclic-nesting CPU/DB exhaustion and alias-batched credential stuffing."
+remediation_summary = "Disable __schema/__type introspection in production, enforce max_depth <= 8, max_complexity, max_aliases <= 10, and persisted queries."
+artifact_kind = "datastore_conf"
+artifact_snippet = "{\"graphql\":{\"introspection\":false,\"max_depth\":8,\"max_complexity\":200,\"max_aliases\":10}}"
+verify_cmd = "Query __schema on production endpoint and verify HTTP 400/403 rejection"
+rollback_cmd = "Expose schema documentation via authenticated developer portal rather than prod introspection."
+source_refs = ["SRC-OWASP-GRAPHQL"]
+
+  [[controls.regulations]]
+  id = "owasp_asvs"
+  clause = "V13.4 GraphQL Security"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.26 Application security requirements"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-DATA-015"
+title = "Enforce gRPC Mutual TLS, Strict max_recv_message_size Ceilings, and Disable Reflection"
+domain = "wasm_wasi_datastores"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["graphql_grpc"]
+workloads_excluded = []
+probe_key = "data.grpc_mtls_no_reflection"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Prevents unauthenticated internal RPC invocation, oversized protobuf OOM attacks, and service API discovery via gRPC reflection."
+attack_primitive = "Unauthenticated internal gRPC calls, protobuf decompression bombs, and reflection API reconnaissance."
+remediation_summary = "Configure gRPC servers with TLS 1.3 mTLS, max_recv_message_size <= 4 MiB, per-RPC authorization interceptors, and server reflection disabled in prod."
+artifact_kind = "datastore_conf"
+artifact_snippet = "grpc:\n  mtls: required\n  reflection_enabled: false\n  max_recv_message_bytes: 4194304"
+verify_cmd = "grpcurl -plaintext 127.0.0.1:50051 list # must fail closed"
+rollback_cmd = "Enable reflection strictly in ephemeral local dev environments."
+source_refs = ["SRC-GRPC-SECURITY"]
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.24 Use of cryptography"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_207"
+  clause = "ZTA Authenticated Service RPC"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-DATA-016"
+title = "Encrypt All Database Backups with Separate KMS Keys in Immutable WORM Storage with Restore Drills"
+domain = "wasm_wasi_datastores"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t5_frontier_supercluster"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "minimal"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["postgre_sql"]
+workloads_excluded = []
+probe_key = "data.backups_encrypted_immutable_tested"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Ensures guaranteed recovery from destructive ransomware or insider wiping without permitting production credentials to delete or decrypt offline backups."
+attack_primitive = "Ransomware deleting online backups and KMS keys prior to encrypting production databases."
+remediation_summary = "Encrypt backups with an isolated KMS key in a separate immutable WORM account/vault and run automated periodic restore verification drills."
+artifact_kind = "datastore_conf"
+artifact_snippet = "{\"backups\":{\"separate_kms_key\":true,\"immutable_worm\":true,\"automated_restore_drill_days\":30}}"
+verify_cmd = "Verify backup-policy.json / vault WORM lock and last automated restore verification digest"
+rollback_cmd = "Purely additive resilience control; zero production rollback risk."
+source_refs = ["SRC-NIST-800-209-BACKUP", "SRC-OBJECT-WORM-KMS"]
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.13 Information backup"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "dora"
+  clause = "Art. 12(2)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nis2"
+  clause = "Art. 21(2)(c)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_171"
+  clause = "03.08.09 Backup Protection"
+  level = "mandatory"

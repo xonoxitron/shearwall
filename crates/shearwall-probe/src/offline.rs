@@ -27,6 +27,18 @@ use crate::parsers::{
     parse_slurm_conf, parse_sshd_config, parse_suite_toml, parse_sysctl_conf, parse_systemd_unit,
     parse_terraform_hcl, parse_zephyr_prj_conf, record_fact,
 };
+use crate::parsers_ci_supply_chain::{
+    parse_ai_host_policy, parse_github_actions_workflow, parse_gitlab_ci, parse_gpu_and_cc_config,
+    parse_oci_and_k8s_control_plane, parse_supply_chain_artifact,
+};
+use crate::parsers_db_proxy::{
+    parse_caisson_csn, parse_modern_datastore, parse_postgresql, parse_redis_valkey_memcached,
+    parse_reverse_proxy,
+};
+use crate::parsers_infra_mobile_wasm::{
+    parse_cross_os_and_host_policy, parse_frontier_storage_and_vault, parse_infra_core_pki,
+    parse_mobile_config, parse_wasm_policy,
+};
 use crate::redaction::{RedactionConfig, Redactor};
 
 const MAX_WALK_DEPTH: usize = 8;
@@ -116,15 +128,12 @@ pub fn probe_target_dir(
             .and_then(|s| s.to_str())
             .unwrap_or("")
             .to_string();
-        let lower_name = file_name.to_ascii_lowercase();
 
-        // Check ELF binary candidates first without UTF-8 decoding.
-        if lower_name.ends_with(".elf")
-            || lower_name.ends_with(".bin")
-            || lower_name.ends_with(".so")
-        {
-            if let Ok(bytes) = read_capped_bytes(abs_path, MAX_ELF_FILE_BYTES) {
-                if is_elf_magic(&bytes) {
+        // Check ELF binary candidates (including extensionless binaries!) by inspecting `\x7fELF` magic.
+        if let Ok(mut f) = fs::File::open(abs_path) {
+            let mut magic = [0u8; 4];
+            if f.read_exact(&mut magic).is_ok() && is_elf_magic(&magic) {
+                if let Ok(bytes) = read_capped_bytes(abs_path, MAX_ELF_FILE_BYTES) {
                     if let Ok(summary) = inspect_elf_bytes(&rel, &bytes) {
                         apply_elf_summary(
                             &rel,
@@ -243,6 +252,45 @@ fn dispatch_offline_file(
     let lower_name = file_name.to_ascii_lowercase();
     let lower_rel = rel.to_ascii_lowercase();
 
+    // CI/CD & Supply Chain files (applicable across all tiers T0..T5)
+    if lower_rel.contains(".github/workflows/")
+        && (lower_name.ends_with(".yml") || lower_name.ends_with(".yaml"))
+    {
+        parse_github_actions_workflow(rel, content, footprint, facts, redactor);
+        return;
+    }
+    if lower_name == ".gitlab-ci.yml" {
+        parse_gitlab_ci(rel, content, footprint, facts, redactor);
+        return;
+    }
+    if matches!(
+        lower_name.as_str(),
+        "cargo.lock"
+            | "package-lock.json"
+            | "go.sum"
+            | "poetry.lock"
+            | "uv.lock"
+            | "ironforge.toml"
+            | "codeowners"
+            | "trust_root.json"
+            | "sbom.json"
+    ) || lower_name.ends_with(".cdx.json")
+        || lower_name.ends_with(".spdx.json")
+        || lower_name.ends_with(".intoto.jsonl")
+        || lower_name.ends_with(".dsse.json")
+        || (lower_name.ends_with(".json")
+            && (lower_name.contains("vex")
+                || lower_name.contains("sigstore")
+                || lower_name.contains("cosign")
+                || lower_name.contains("provenance")
+                || lower_name.contains("repro")
+                || lower_name.contains("branch-protection")
+                || lower_name.contains("registry-policy")))
+    {
+        parse_supply_chain_artifact(rel, file_name, content, footprint, facts, redactor);
+        return;
+    }
+
     // Tier 0 MCU/RTOS files
     if lower_name == "sdkconfig" || lower_name.starts_with("sdkconfig.") {
         signals.t0_mcu = true;
@@ -290,7 +338,7 @@ fn dispatch_offline_file(
         return;
     }
 
-    // Tier 5 Frontier HPC/GPU/BMC files
+    // Tier 5 Frontier HPC/GPU/BMC/Storage/CC files
     if lower_name.ends_with(".json")
         && (lower_name.contains("redfish") || lower_name.contains("bmc"))
     {
@@ -308,6 +356,31 @@ fn dispatch_offline_file(
         parse_opensm_conf(rel, content, footprint, facts, redactor);
         return;
     }
+    if lower_name.contains("lustre")
+        || lower_name.contains("nvmeof")
+        || lower_name.contains("nvme-of")
+        || lower_name.contains("ceph")
+        || lower_name.contains("weight-vault")
+        || lower_name.contains("audit-worm")
+    {
+        signals.t5_frontier = true;
+        parse_frontier_storage_and_vault(rel, file_name, content, footprint, facts, redactor);
+        return;
+    }
+    if lower_name.contains("nvidia")
+        || lower_name.contains("container-toolkit")
+        || lower_name.contains("fabricmanager")
+        || (lower_name.ends_with(".json")
+            && (lower_name.contains("gpu-attestation")
+                || lower_name.contains("cc-attestation")
+                || lower_name.contains("gpu-policy")))
+    {
+        if lower_name.contains("gpu") || lower_name.contains("fabricmanager") {
+            signals.t5_frontier = true;
+        }
+        parse_gpu_and_cc_config(rel, file_name, content, footprint, facts, redactor);
+        return;
+    }
 
     // Tier 4 AI / MCP / Sibling suite files
     if lower_name.ends_with(".json") && lower_name.contains("mcp") {
@@ -315,11 +388,22 @@ fn dispatch_offline_file(
         parse_mcp_json(rel, content, footprint, facts, redactor);
         return;
     }
+    if lower_name.ends_with(".json")
+        && (lower_name.contains("ai-host") || lower_name.contains("agent-policy"))
+    {
+        signals.t4_ai_mcp = true;
+        parse_ai_host_policy(rel, content, footprint, facts, redactor);
+        return;
+    }
     if lower_name.ends_with(".toml")
         && (lower_name.contains("caplock") || lower_name.contains("bulkhead"))
     {
         signals.t4_ai_mcp = true;
         parse_suite_toml(rel, file_name, content, footprint, facts, redactor);
+        return;
+    }
+    if lower_name.ends_with(".csn") {
+        parse_caisson_csn(rel, content, footprint, facts, redactor);
         return;
     }
 
@@ -332,17 +416,125 @@ fn dispatch_offline_file(
         parse_dockerfile(rel, content, footprint, facts, redactor);
         return;
     }
-    if (lower_name.ends_with(".yaml") || lower_name.ends_with(".yml"))
-        && content.contains("apiVersion:")
-        && content.contains("kind:")
+    if lower_name == "daemon.json"
+        || lower_name == "oci-policy.json"
+        || (lower_name == "config.toml"
+            && (lower_rel.contains("containerd") || content.contains("containerd")))
     {
         signals.t3_k8s_cloud = true;
-        parse_k8s_yaml(rel, content, footprint, facts, redactor);
+        parse_oci_and_k8s_control_plane(rel, file_name, content, footprint, facts, redactor);
         return;
+    }
+    if lower_name.ends_with(".yaml") || lower_name.ends_with(".yml") {
+        if content.contains("apiVersion:") && content.contains("kind:") {
+            signals.t3_k8s_cloud = true;
+            parse_k8s_yaml(rel, content, footprint, facts, redactor);
+            parse_oci_and_k8s_control_plane(rel, file_name, content, footprint, facts, redactor);
+            return;
+        }
+        if lower_name.contains("kubelet")
+            || lower_name.contains("apiserver")
+            || lower_name.contains("etcd")
+            || lower_name.contains("tetragon")
+            || lower_name.contains("ingress")
+        {
+            signals.t3_k8s_cloud = true;
+            parse_oci_and_k8s_control_plane(rel, file_name, content, footprint, facts, redactor);
+            return;
+        }
     }
     if lower_name.ends_with(".tf") {
         signals.t3_k8s_cloud = true;
         parse_terraform_hcl(rel, content, footprint, facts, redactor);
+        return;
+    }
+
+    // Domain 15 & Domain 22 Databases, Reverse Proxies, Wasm, Mobile, Infra Core, Cross-OS
+    if lower_name == "postgresql.conf" || lower_name == "pg_hba.conf" {
+        parse_postgresql(rel, file_name, content, footprint, facts, redactor);
+        return;
+    }
+    if lower_name == "redis.conf" || lower_name == "valkey.conf" || lower_name == "memcached.conf" {
+        parse_redis_valkey_memcached(rel, file_name, content, footprint, facts, redactor);
+        return;
+    }
+    if lower_name == "nginx.conf"
+        || lower_name == "envoy.yaml"
+        || lower_name == "haproxy.cfg"
+        || lower_name == "caddyfile"
+    {
+        parse_reverse_proxy(rel, file_name, content, footprint, facts, redactor);
+        return;
+    }
+    if lower_name == "my.cnf"
+        || lower_name.contains("mongod")
+        || lower_name == "server.properties"
+        || lower_name.contains("kafka")
+        || lower_name.contains("elasticsearch")
+        || lower_name.contains("opensearch")
+        || lower_name.contains("clickhouse")
+        || lower_name.contains("rabbitmq")
+        || lower_name.contains("nats.conf")
+        || lower_name.contains("minio")
+        || lower_name.contains("object-store")
+        || lower_name.contains("s3-policy")
+        || lower_name.contains("qdrant")
+        || lower_name.contains("milvus")
+        || lower_name.contains("vector-db")
+        || lower_name.contains("graphql")
+        || lower_name.contains("grpc")
+        || lower_name.contains("backup-policy")
+    {
+        parse_modern_datastore(rel, file_name, content, footprint, facts, redactor);
+        return;
+    }
+    if lower_name == "network_security_config.xml"
+        || lower_name.contains("android-policy")
+        || lower_name.contains("ios-mdm")
+        || lower_name.contains("mobile-policy")
+    {
+        parse_mobile_config(rel, file_name, content, footprint, facts, redactor);
+        return;
+    }
+    if matches!(
+        lower_name.as_str(),
+        "frr.conf"
+            | "bird.conf"
+            | "unbound.conf"
+            | "named.conf"
+            | "resolved.conf"
+            | "main.cf"
+            | "vault.hcl"
+            | "openbao.hcl"
+            | "chrony.conf"
+    ) || lower_name.contains("dmarc")
+        || lower_name.contains("mta-sts")
+        || lower_name.contains("email-auth")
+        || lower_name.contains("spire")
+        || lower_name.contains("wireguard")
+        || (lower_name.starts_with("wg") && lower_name.ends_with(".conf"))
+        || lower_name.contains("macsec")
+        || lower_name.contains("pki-hsm")
+        || lower_name.contains("pqc-policy")
+    {
+        parse_infra_core_pki(rel, file_name, content, footprint, facts, redactor);
+        return;
+    }
+    if lower_name.ends_with(".wit")
+        || lower_name.contains("wasmtime")
+        || lower_name.contains("wasm-policy")
+    {
+        parse_wasm_policy(rel, file_name, content, footprint, facts, redactor);
+        return;
+    }
+    if lower_name.ends_with(".json")
+        && (lower_name.contains("windows-policy")
+            || lower_name.contains("macos-policy")
+            || lower_name.contains("freebsd-policy")
+            || lower_name.contains("boot-hardware")
+            || lower_name.contains("host-security"))
+    {
+        parse_cross_os_and_host_policy(rel, file_name, content, footprint, facts, redactor);
         return;
     }
 
@@ -438,6 +630,24 @@ fn apply_elf_summary(
             "build.hw_cfi_cet_pac_bti",
             rel,
             ObservedValue::Text(String::from("enforced")),
+        );
+    }
+    if summary.stack_canary && summary.fortify_source {
+        record_fact(
+            facts,
+            redactor,
+            "build.openssf_stack_fortify_flags",
+            rel,
+            ObservedValue::Text(String::from("enforced")),
+        );
+    }
+    if summary.dt_needed_count <= 4 {
+        record_fact(
+            facts,
+            redactor,
+            "supply_chain.vcs_builds_minimal_ldd",
+            rel,
+            ObservedValue::Text(String::from("verified")),
         );
     }
 }

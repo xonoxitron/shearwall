@@ -11,25 +11,29 @@ use std::process::ExitCode;
 
 use clap::{Args, Parser, Subcommand};
 use serde_json::{json, Value};
+use shearwall_cli::attack_sim::{run_attack_sim, AttackSimCliParams, ReachableFailThreshold};
 use shearwall_cli::bench::run_bench;
 use shearwall_cli::bridge::{
-    execute_bridge, render_bridge_ansi, render_bridge_json, render_collector, BridgeOptions,
-    BridgeSource,
+    execute_bridge_with_gates, render_bridge_ansi, render_bridge_json, render_collector,
+    BridgeOptions, BridgeSource, BridgeSummaryFormat, BRIDGE_EXIT_CRITICAL_OR_CHAIN,
+    BRIDGE_EXIT_OK,
 };
 use shearwall_cli::demo::run_demo;
 use shearwall_cli::doctor::run_doctor;
+use shearwall_cli::init::{run_init, InitParams};
 use shearwall_cli::style::{
     amber_bold, format_bps, green_bold, heading, muted, red_bold, short_hex, should_use_color,
 };
 use shearwall_cli::{
     build_solver_options, generate_ephemeral_signing_key, load_or_probe_snapshot,
-    load_signing_key_file, read_text_or_stdin, write_text_file, SnapshotLoadArgs,
+    load_signing_key_file, load_trusted_quorum_keys_file, read_text_or_stdin, write_text_file,
+    SnapshotLoadArgs,
 };
 use shearwall_core::{
     assess_snapshot, build_evidence_bundle, diff_snapshots, parse_regulation_filter,
-    solve_playbook, ComputeTier, ControlDisposition, ControlDomain, EvidenceBundleV1,
-    HardeningProfile, ProductProvenance, RegulationId, Severity, SourceKind, SystemSnapshot,
-    WorkloadTag,
+    simulate_attack_paths, solve_playbook, AttackSimOptions, ComputeTier, ControlDisposition,
+    ControlDomain, EvidenceBundleV1, HardeningProfile, ProductProvenance, RegulationId, Severity,
+    SourceKind, SystemSnapshot, WorkloadTag,
 };
 use shearwall_emit::{emit_artifact, EmitContext, EmitTarget};
 use shearwall_kb::{KnowledgeBase, SearchQuery};
@@ -43,8 +47,8 @@ use shearwall_txn::{
 #[command(
     name = "shearwall",
     version,
-    about = "SHEARWALL: Silicon-to-Supercluster Dynamic Hardening Engine, Read-Only Probe, Target Bridge & 55-Regulation Oracle",
-    long_about = "100% offline, deterministic Pure-Rust (#![forbid(unsafe_code)]) hardening solver spanning Tier 0 bare-metal MCUs to Tier 5 frontier AI GPU superclusters with a #![no_std] Conflict-Resolving DAG, 250-control / 55-regulation Knowledge Base, 33 native emitters, atomic anti-lockout rollback, offline Merkle evidence verification, and stdio MCP 2025-06-18 server."
+    about = "SHEARWALL: Silicon-to-Supercluster Dynamic Hardening Engine, Exploit-Chain Kill Graph, Target Bridge & 55-Regulation Oracle",
+    long_about = "100% offline, deterministic Pure-Rust (#![forbid(unsafe_code)]) hardening solver spanning Tier 0 bare-metal MCUs to Tier 5 frontier AI GPU superclusters with a #![no_std] Conflict-Resolving DAG, #![no_std] Exploit-Chain Kill Graph & Exact Minimum Control Cut, 312-control / 22-domain / 55-regulation Knowledge Base, 35 native emitters, atomic anti-lockout rollback, offline Merkle evidence verification, and stdio MCP 2025-06-18 server."
 )]
 struct Cli {
     /// Emit machine-readable JSON output across any subcommand.
@@ -166,6 +170,64 @@ enum Commands {
         /// Fail with non-zero exit code if overall posture score percentage is below threshold.
         #[arg(long, value_name = "0..100")]
         fail_under: Option<u8>,
+        /// Optional filter restricting assessment output to one or more comma-separated control IDs (P1-7).
+        #[arg(long, value_name = "CONTROL_ID[,ID2...]")]
+        control: Option<String>,
+    },
+
+    /// Simulate real-world multi-step exploit chains & compute the Exact Minimum Control Cut (ROI).
+    #[command(visible_alias = "kill-graph")]
+    AttackSim {
+        #[command(flatten)]
+        target: TargetInputArgs,
+        #[command(flatten)]
+        provenance: ProvenanceArgs,
+        /// Treat ONLY Fail/Partial verdicts as open hops (default fail-closed treats ManualVerify as open).
+        #[arg(long)]
+        confirmed_only: bool,
+        /// Maximum permitted operational blast radius (`0..=100`) for candidate minimum-cut controls.
+        #[arg(long, value_name = "0..100")]
+        max_blast_radius: Option<u8>,
+        /// Hard ceiling on the number of controls recommended in the cut.
+        #[arg(long, value_name = "N")]
+        cut_budget: Option<usize>,
+        /// Import offline BORESIGHT KEV CVE list (JSON/text) to boost risk weights on active KEVs.
+        #[arg(long, value_name = "FILE")]
+        boresight_kev: Option<PathBuf>,
+        /// Export standalone zero-JS inline-SVG Kill-Graph & ROI HTML report to file.
+        #[arg(long, value_name = "FILE")]
+        out_html: Option<PathBuf>,
+        /// Export reachable chains as METAMORPH PoV verification targets JSON.
+        #[arg(long, value_name = "FILE")]
+        export_metamorph_targets: Option<PathBuf>,
+        /// Fail with exit code 4 if any exploit chain at or above this severity is reachable ('critical', 'high', 'medium').
+        #[arg(long, value_name = "critical|high|medium")]
+        fail_on_reachable: Option<String>,
+    },
+
+    /// Scaffold ready-to-commit shearwall.toml, SHA-40 pinned GitHub Actions CI gate, and AGENTS.md.
+    Init {
+        /// Repository directory to scaffold (defaults to current directory).
+        #[arg(long, default_value = ".", value_name = "DIR")]
+        dir: PathBuf,
+        /// Explicit compute tier ('t0'..'t5' or 'auto' to auto-detect from repository files).
+        #[arg(long, default_value = "auto", value_name = "auto|t0..t5")]
+        tier: String,
+        /// Hardening intensity profile ('l1-baseline', 'l2-hardened', 'l3-paranoid', 'l4-airgapped').
+        #[arg(long, default_value = "l2-hardened", value_name = "L1..L4")]
+        profile: String,
+        /// Required regulation filter embedded in CI workflow ('all' or comma-separated slugs).
+        #[arg(long, default_value = "all", value_name = "SLUG|all")]
+        regulations: String,
+        /// Minimum posture score percentage enforced by generated CI gate.
+        #[arg(long, default_value_t = 80, value_name = "0..100")]
+        fail_under: u8,
+        /// Also generate starter 8-pillar xonoxitron suite policies under security/suite/.
+        #[arg(long)]
+        with_suite: bool,
+        /// Overwrite existing files if present.
+        #[arg(long)]
+        force: bool,
     },
 
     /// List all 55 supported global regulations or evaluate Covered/Partial/Uncovered/N/A coverage on a target.
@@ -192,8 +254,8 @@ enum Commands {
         /// Evaluate a built-in KB profile ID.
         #[arg(long, value_name = "PROFILE_ID")]
         profile: Option<String>,
-        /// Emit a zero-install target collector script or C99 MCU header ('sh', 'ps1', 'mcu-c').
-        #[arg(long, value_name = "sh|ps1|mcu-c")]
+        /// Emit a zero-install target collector script or C99 MCU header ('sh', 'macos-sh', 'ps1', 'mcu-c').
+        #[arg(long, value_name = "sh|macos-sh|ps1|mcu-c")]
         emit_collector: Option<String>,
         /// Filter regulations ('all' or comma-separated slugs).
         #[arg(long, default_value = "all", value_name = "SLUG|all")]
@@ -216,6 +278,21 @@ enum Commands {
         /// Disable automatic privacy redaction.
         #[arg(long)]
         no_redact: bool,
+        /// Exit with code 2 if posture score is below threshold.
+        #[arg(long, value_name = "PCT")]
+        fail_under: Option<f64>,
+        /// Exit with code 3 if any listed regulation slug is NOT Covered.
+        #[arg(long, value_name = "SLUG[,SLUG2...]")]
+        require_regulation: Option<String>,
+        /// Exit with code 4 if any evaluated regulation has blocking criticals.
+        #[arg(long)]
+        fail_on_critical_blocker: bool,
+        /// Exit with code 4 if any exploit chain at or above this severity is reachable.
+        #[arg(long, value_name = "critical|high|medium")]
+        fail_on_reachable_chain: Option<String>,
+        /// Summary layout ('exec', 'table', or 'github-md').
+        #[arg(long, default_value = "exec", value_name = "exec|table|github-md")]
+        summary_format: String,
     },
 
     /// Compile a conflict-resolved, topologically ordered hardening playbook DAG.
@@ -229,6 +306,9 @@ enum Commands {
         /// Output format ('ansi', 'md', 'json', 'agent-json', 'llms-txt', 'ansible', or any EmitTarget slug).
         #[arg(long, default_value = "ansi", value_name = "FORMAT")]
         format: String,
+        /// Optional filter restricting plan output to one or more comma-separated control IDs (P1-7).
+        #[arg(long, value_name = "CONTROL_ID[,ID2...]")]
+        control: Option<String>,
         /// Write output to file instead of stdout.
         #[arg(long, value_name = "FILE")]
         out: Option<PathBuf>,
@@ -320,6 +400,12 @@ enum Commands {
         /// Path to a verified M-of-N human quorum IntentSeal/v1 JSON file for irreversible controls.
         #[arg(long, value_name = "FILE")]
         intent_seal: Option<PathBuf>,
+        /// File containing authorized operator Ed25519 verifying public keys (mandatory for RequiresHumanQuorum unless --insecure-dev-quorum is set; P0-2).
+        #[arg(long, env = "SHEARWALL_TRUSTED_QUORUM_KEYS", value_name = "FILE")]
+        trusted_quorum_keys: Option<PathBuf>,
+        /// Explicitly allow self-signed development quorum seals without --trusted-quorum-keys (stamps receipt as insecure_dev; NEVER use in production).
+        #[arg(long)]
+        insecure_dev_quorum: bool,
         /// Path to 64-hex-char (or 32-byte raw) Ed25519 signing seed file for receipt signing.
         #[arg(long, value_name = "FILE")]
         key: Option<PathBuf>,
@@ -377,7 +463,7 @@ enum Commands {
         control_id: String,
     },
 
-    /// Query the compile-time validated embedded Knowledge Base (250 controls, 18 domains, 202 sources).
+    /// Query the compile-time validated embedded Knowledge Base (312 controls, 22 domains, 247 sources, 14 exploit chains).
     Kb {
         #[command(subcommand)]
         action: KbCommands,
@@ -466,14 +552,14 @@ fn main() -> ExitCode {
     let as_json = cli.json;
 
     match dispatch(cli.command, as_json, color) {
-        Ok(Some(output)) => {
+        Ok((Some(output), code)) => {
             print!("{output}");
             if !output.ends_with('\n') {
                 println!();
             }
-            ExitCode::SUCCESS
+            ExitCode::from(code)
         }
-        Ok(None) => ExitCode::SUCCESS,
+        Ok((None, code)) => ExitCode::from(code),
         Err(err) => {
             eprintln!("shearwall error: {err}");
             ExitCode::FAILURE
@@ -481,7 +567,7 @@ fn main() -> ExitCode {
     }
 }
 
-fn dispatch(cmd: Commands, as_json: bool, color: bool) -> Result<Option<String>, String> {
+fn dispatch(cmd: Commands, as_json: bool, color: bool) -> Result<(Option<String>, u8), String> {
     if let Commands::Mcp {
         workspace_dir,
         max_frame_bytes,
@@ -493,11 +579,12 @@ fn dispatch(cmd: Commands, as_json: bool, color: bool) -> Result<Option<String>,
         })
         .map_err(|e| e.to_string())?;
         server.run_stdio().map_err(|e| e.to_string())?;
-        return Ok(None);
+        return Ok((None, BRIDGE_EXIT_OK));
     }
 
     let kb = KnowledgeBase::embedded().map_err(|e| format!("failed to load embedded KB: {e}"))?;
 
+    let mut exit_code: u8 = BRIDGE_EXIT_OK;
     let out = match cmd {
         Commands::Probe {
             target,
@@ -527,6 +614,7 @@ fn dispatch(cmd: Commands, as_json: bool, color: bool) -> Result<Option<String>,
             rtm_json,
             evidence_out,
             fail_under,
+            control,
         } => cmd_assess(
             kb,
             &target,
@@ -543,9 +631,83 @@ fn dispatch(cmd: Commands, as_json: bool, color: bool) -> Result<Option<String>,
                 evidence_out,
             },
             fail_under,
+            control.as_deref(),
             as_json,
             color,
         )?,
+
+        Commands::AttackSim {
+            target,
+            provenance,
+            confirmed_only,
+            max_blast_radius,
+            cut_budget,
+            boresight_kev,
+            out_html,
+            export_metamorph_targets,
+            fail_on_reachable,
+        } => {
+            let load_args = to_load_args(&target, &provenance, None)?;
+            let snap = load_or_probe_snapshot(kb, &load_args)?;
+            let solver_opts = build_solver_options(None, target.tier_profile.as_deref())?;
+            let fail_thresh = match fail_on_reachable.as_deref() {
+                Some(raw) => Some(ReachableFailThreshold::parse(raw)?),
+                None => None,
+            };
+            let outcome = run_attack_sim(
+                kb,
+                &AttackSimCliParams {
+                    snapshot: &snap,
+                    solver_opts: &solver_opts,
+                    strict_unverified: !confirmed_only,
+                    max_blast_radius,
+                    cut_budget,
+                    boresight_kev_path: boresight_kev.as_deref(),
+                    out_html: out_html.as_deref(),
+                    export_metamorph_targets: export_metamorph_targets.as_deref(),
+                    fail_on_reachable: fail_thresh,
+                    as_json,
+                    color,
+                },
+            )?;
+            if outcome.gate_violated {
+                exit_code = BRIDGE_EXIT_CRITICAL_OR_CHAIN;
+            }
+            outcome.rendered
+        }
+
+        Commands::Init {
+            dir,
+            tier,
+            profile,
+            regulations,
+            fail_under,
+            with_suite,
+            force,
+        } => {
+            let parsed_tier = if tier.trim().eq_ignore_ascii_case("auto") || tier.trim().is_empty()
+            {
+                None
+            } else {
+                Some(ComputeTier::from_slug(&tier).map_err(|e| e.to_string())?)
+            };
+            let parsed_profile =
+                HardeningProfile::from_slug(&profile).map_err(|e| e.to_string())?;
+            run_init(
+                kb,
+                &InitParams {
+                    dir,
+                    tier: parsed_tier,
+                    profile: parsed_profile,
+                    regulations,
+                    fail_under,
+                    with_suite,
+                    force,
+                    as_json,
+                    color,
+                },
+            )?
+        }
 
         Commands::Regulations { target, regulation } => {
             cmd_regulations(kb, &target, &regulation, as_json, color)?
@@ -564,19 +726,32 @@ fn dispatch(cmd: Commands, as_json: bool, color: bool) -> Result<Option<String>,
             snapshot_only,
             out,
             no_redact,
+            fail_under,
+            require_regulation,
+            fail_on_critical_blocker,
+            fail_on_reachable_chain,
+            summary_format,
         } => {
             if let Some(kind) = emit_collector {
                 let script = render_collector(&kind)?;
                 if let Some(ref p) = out {
                     write_text_file(p, &script)?;
-                    return Ok(Some(format!(
-                        "Wrote bridge collector ({kind}) to {}",
-                        p.display()
-                    )));
+                    return Ok((
+                        Some(format!(
+                            "Wrote bridge collector ({kind}) to {}",
+                            p.display()
+                        )),
+                        BRIDGE_EXIT_OK,
+                    ));
                 }
-                return Ok(Some(script));
+                return Ok((Some(script), BRIDGE_EXIT_OK));
             }
             let tier_override = parse_opt_tier(tier.as_deref())?;
+            let chain_thresh = match fail_on_reachable_chain.as_deref() {
+                Some(s) => Some(ReachableFailThreshold::parse(s)?),
+                None => None,
+            };
+            let parsed_summary = BridgeSummaryFormat::parse(&summary_format)?;
             let source = if let Some(path) = from_snapshot {
                 BridgeSource::FromSnapshot(path)
             } else if let Some(dir) = target_dir {
@@ -587,7 +762,7 @@ fn dispatch(cmd: Commands, as_json: bool, color: bool) -> Result<Option<String>,
                 let _ = live;
                 BridgeSource::Live
             };
-            execute_bridge(
+            let outcome = execute_bridge_with_gates(
                 kb,
                 &BridgeOptions {
                     source,
@@ -599,20 +774,32 @@ fn dispatch(cmd: Commands, as_json: bool, color: bool) -> Result<Option<String>,
                     snapshot_only,
                     json: as_json,
                     use_color: color,
+                    fail_under,
+                    require_regulation,
+                    fail_on_critical_blocker,
+                    fail_on_reachable_chain: chain_thresh,
+                    summary_format: parsed_summary,
                 },
-            )?
+            )?;
+            exit_code = outcome.exit_code;
+            for reason in &outcome.gate_failures {
+                eprintln!("shearwall bridge gate failed: {reason}");
+            }
+            outcome.output
         }
 
         Commands::Plan {
             target,
             regulation,
             format,
+            control,
             out,
         } => cmd_plan(
             kb,
             &target,
             &regulation,
             &format,
+            control.as_deref(),
             out.as_deref(),
             as_json,
             color,
@@ -676,6 +863,8 @@ fn dispatch(cmd: Commands, as_json: bool, color: bool) -> Result<Option<String>,
             backup_ssh_port,
             authorized_keys,
             intent_seal,
+            trusted_quorum_keys,
+            insecure_dev_quorum,
             key,
             receipt_out,
         } => cmd_apply(
@@ -692,6 +881,8 @@ fn dispatch(cmd: Commands, as_json: bool, color: bool) -> Result<Option<String>,
                 backup_ssh_port,
                 authorized_keys,
                 intent_seal,
+                trusted_quorum_keys,
+                insecure_dev_quorum,
                 key,
                 receipt_out,
             },
@@ -741,10 +932,10 @@ fn dispatch(cmd: Commands, as_json: bool, color: bool) -> Result<Option<String>,
 
         Commands::Doctor => run_doctor(kb, as_json, color)?,
 
-        Commands::Mcp { .. } => return Ok(None),
+        Commands::Mcp { .. } => return Ok((None, BRIDGE_EXIT_OK)),
     };
 
-    Ok(Some(out))
+    Ok((Some(out), exit_code))
 }
 
 fn to_load_args(
@@ -859,13 +1050,40 @@ fn cmd_assess(
     regulation: &str,
     exports: AssessExports,
     fail_under: Option<u8>,
+    control_filter: Option<&str>,
     as_json: bool,
     color: bool,
 ) -> Result<String, String> {
     let load_args = to_load_args(target, prov, None)?;
     let snap = load_or_probe_snapshot(kb, &load_args)?;
     let solver_opts = build_solver_options(Some(regulation), target.tier_profile.as_deref())?;
-    let report = assess_snapshot(&snap, kb.controls(), &solver_opts).map_err(|e| e.to_string())?;
+    let selected_controls: Vec<shearwall_core::Control> = if let Some(raw_ids) = control_filter {
+        let wanted: BTreeSet<String> = raw_ids
+            .split(',')
+            .map(|s| s.trim().to_ascii_uppercase())
+            .filter(|s| !s.is_empty())
+            .collect();
+        let filtered: Vec<_> = kb
+            .controls()
+            .iter()
+            .filter(|c| wanted.contains(&c.id.to_ascii_uppercase()))
+            .cloned()
+            .collect();
+        if filtered.is_empty() {
+            return Err(format!("no KB controls matched --control '{raw_ids}'"));
+        }
+        filtered
+    } else {
+        kb.controls().to_vec()
+    };
+    let report =
+        assess_snapshot(&snap, &selected_controls, &solver_opts).map_err(|e| e.to_string())?;
+    let sim = simulate_attack_paths(
+        &report,
+        kb.controls(),
+        kb.attack_chains(),
+        &AttackSimOptions::default(),
+    );
 
     let needs_bundle = exports.dossier_html.is_some() || exports.evidence_out.is_some();
     let bundle = if needs_bundle {
@@ -877,8 +1095,9 @@ fn cmd_assess(
         None
     };
 
-    let mut ctx = EmitContext::new(&snap, &report, kb.controls())
+    let mut ctx = EmitContext::new(&snap, &report, &selected_controls)
         .with_kb_corpus_blake3(kb.corpus_blake3())
+        .with_attack_sim(&sim)
         .with_ansi_color(color);
     if let Some(ref b) = bundle {
         ctx = ctx.with_evidence_bundle(b);
@@ -1084,11 +1303,13 @@ fn cmd_regulations(
     Ok(out)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn cmd_plan(
     kb: &KnowledgeBase,
     target: &TargetInputArgs,
     regulation: &str,
     format: &str,
+    control_filter: Option<&str>,
     out_path: Option<&Path>,
     as_json: bool,
     color: bool,
@@ -1097,20 +1318,50 @@ fn cmd_plan(
     let snap = load_or_probe_snapshot(kb, &load_args)?;
     let solver_opts = build_solver_options(Some(regulation), target.tier_profile.as_deref())?;
 
+    let selected_controls: Vec<shearwall_core::Control> = if let Some(raw_ids) = control_filter {
+        let wanted: BTreeSet<String> = raw_ids
+            .split(',')
+            .map(|s| s.trim().to_ascii_uppercase())
+            .filter(|s| !s.is_empty())
+            .collect();
+        let filtered: Vec<_> = kb
+            .controls()
+            .iter()
+            .filter(|c| wanted.contains(&c.id.to_ascii_uppercase()))
+            .cloned()
+            .collect();
+        if filtered.is_empty() {
+            return Err(format!("no KB controls matched --control '{raw_ids}'"));
+        }
+        filtered
+    } else {
+        kb.controls().to_vec()
+    };
+
     let fmt_lower = format.trim().to_ascii_lowercase();
     let output = if as_json || fmt_lower == "json" {
-        let playbook = solve_playbook(&snap.footprint, &snap.facts, kb.controls(), &solver_opts)
-            .map_err(|e| e.to_string())?;
+        let playbook = solve_playbook(
+            &snap.footprint,
+            &snap.facts,
+            &selected_controls,
+            &solver_opts,
+        )
+        .map_err(|e| e.to_string())?;
         serde_json::to_string_pretty(&playbook)
             .map_err(|e| format!("failed to serialize playbook JSON: {e}"))?
     } else if fmt_lower == "ansi" {
-        let playbook = solve_playbook(&snap.footprint, &snap.facts, kb.controls(), &solver_opts)
-            .map_err(|e| e.to_string())?;
+        let playbook = solve_playbook(
+            &snap.footprint,
+            &snap.facts,
+            &selected_controls,
+            &solver_opts,
+        )
+        .map_err(|e| e.to_string())?;
         render_playbook_ansi(&snap, &playbook, color)
     } else if fmt_lower == "md" || fmt_lower == "markdown" {
         let assessment =
-            assess_snapshot(&snap, kb.controls(), &solver_opts).map_err(|e| e.to_string())?;
-        let ctx = EmitContext::new(&snap, &assessment, kb.controls())
+            assess_snapshot(&snap, &selected_controls, &solver_opts).map_err(|e| e.to_string())?;
+        let ctx = EmitContext::new(&snap, &assessment, &selected_controls)
             .with_kb_corpus_blake3(kb.corpus_blake3())
             .with_ansi_color(color);
         emit_artifact(EmitTarget::HardeningPlanMd, &ctx)
@@ -1119,8 +1370,8 @@ fn cmd_plan(
     } else {
         let emit_target = EmitTarget::from_slug(&fmt_lower).map_err(|e| e.to_string())?;
         let assessment =
-            assess_snapshot(&snap, kb.controls(), &solver_opts).map_err(|e| e.to_string())?;
-        let ctx = EmitContext::new(&snap, &assessment, kb.controls())
+            assess_snapshot(&snap, &selected_controls, &solver_opts).map_err(|e| e.to_string())?;
+        let ctx = EmitContext::new(&snap, &assessment, &selected_controls)
             .with_kb_corpus_blake3(kb.corpus_blake3())
             .with_ansi_color(color);
         emit_artifact(emit_target, &ctx)
@@ -1289,6 +1540,26 @@ fn cmd_export(
         None
     };
 
+    let needs_sim = targets.iter().any(|t| {
+        matches!(
+            t,
+            EmitTarget::AttackSimHtml
+                | EmitTarget::AttackSimJson
+                | EmitTarget::DashboardHtml
+                | EmitTarget::DossierHtml
+        )
+    });
+    let sim = if needs_sim {
+        Some(simulate_attack_paths(
+            &assessment,
+            kb.controls(),
+            kb.attack_chains(),
+            &AttackSimOptions::default(),
+        ))
+    } else {
+        None
+    };
+
     let mut ctx = EmitContext::new(&snap, &assessment, kb.controls())
         .with_kb_corpus_blake3(kb.corpus_blake3())
         .with_ansi_color(color);
@@ -1300,6 +1571,9 @@ fn cmd_export(
     }
     if let Some(ref b) = bundle {
         ctx = ctx.with_evidence_bundle(b);
+    }
+    if let Some(ref s) = sim {
+        ctx = ctx.with_attack_sim(s);
     }
 
     let mut artifacts = Vec::with_capacity(targets.len());
@@ -1519,6 +1793,8 @@ struct ApplyParams {
     backup_ssh_port: Option<u16>,
     authorized_keys: Option<String>,
     intent_seal: Option<PathBuf>,
+    trusted_quorum_keys: Option<PathBuf>,
+    insecure_dev_quorum: bool,
     key: Option<PathBuf>,
     receipt_out: Option<PathBuf>,
 }
@@ -1630,6 +1906,13 @@ fn cmd_apply(
         None => generate_ephemeral_signing_key()?,
     };
 
+    // P0-2: Load trusted operator Ed25519 quorum keyset; fail closed when omitted unless
+    // --insecure-dev-quorum is explicitly requested.
+    let trusted_quorum_keys = match params.trusted_quorum_keys {
+        Some(ref keys_path) => Some(load_trusted_quorum_keys_file(keys_path)?),
+        None => None,
+    };
+
     let commit_opts = CommitOptions {
         ssh_canary: SshCanaryConfig {
             confirm_canary: params.confirm_canary,
@@ -1638,7 +1921,8 @@ fn cmd_apply(
             authorized_keys_rel_path: params.authorized_keys,
         },
         intent_seal,
-        trusted_quorum_keys: None,
+        trusted_quorum_keys,
+        allow_insecure_dev_quorum: params.insecure_dev_quorum,
         explicit_writes: None,
         committed_at_unix: None,
     };

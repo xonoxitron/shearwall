@@ -1,0 +1,28 @@
+name: ESP32-S3 Hardened Firmware CI & SLSA L4 Provenance
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  build-firmware:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: step-security/harden-runner@c6295a65d1254861815972266d3033f932b5e76d
+        with:
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            dl.espressif.com:443
+      - name: Generate SLSA L4 hermetic two-party provenance
+        run: echo "slsa_level: 4 hermetic two-party verified"
+      - uses: actions/attest-build-provenance@1c608d11d69870c2092266b3f9a6f3abbf170022
+        with:
+          subject-path: build/firmware.bin

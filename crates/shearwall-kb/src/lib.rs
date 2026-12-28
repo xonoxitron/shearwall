@@ -21,7 +21,9 @@ pub use profile::{BuiltinProfile, DEFAULT_PROFILE_SNAPSHOT_EPOCH};
 pub use query::{KbStats, SearchQuery};
 pub use shearwall_core;
 
-use shearwall_core::{ComputeTier, Control, ControlDomain, RegulationId, SourceRef};
+use shearwall_core::{
+    AttackChainSpec, ComputeTier, Control, ControlDomain, RegulationId, SourceRef,
+};
 
 include!(concat!(env!("OUT_DIR"), "/embedded_kb.rs"));
 
@@ -37,6 +39,8 @@ pub struct KnowledgeBase {
     source_meta: BTreeMap<String, SourceMetadata>,
     profiles: Vec<BuiltinProfile>,
     profile_index: BTreeMap<String, usize>,
+    attack_chains: Vec<AttackChainSpec>,
+    attack_chain_index: BTreeMap<String, usize>,
 }
 
 impl KnowledgeBase {
@@ -50,9 +54,10 @@ impl KnowledgeBase {
     /// use shearwall_kb::{KnowledgeBase, SearchQuery};
     ///
     /// let kb = KnowledgeBase::embedded()?;
-    /// assert_eq!(kb.controls().len(), 250);
-    /// assert_eq!(kb.sources().len(), 202);
+    /// assert_eq!(kb.controls().len(), 312);
+    /// assert!(kb.sources().len() >= 245);
     /// assert_eq!(kb.profiles().len(), 10);
+    /// assert!(kb.attack_chains().len() >= 13);
     /// assert!(!kb.search(&SearchQuery::new().with_text("ESP32")).is_empty());
     /// # Ok::<(), shearwall_kb::KbError>(())
     /// ```
@@ -69,6 +74,7 @@ impl KnowledgeBase {
             KB_DOMAIN_FILES,
             KB_PROFILE_FILES,
             KB_SOURCES_TOML,
+            KB_ATTACK_CHAINS_TOML,
             KB_CORPUS_BLAKE3,
             KB_CORPUS_SHA256,
         )?;
@@ -81,7 +87,28 @@ impl KnowledgeBase {
             source_meta: loaded.source_meta,
             profiles: loaded.profiles,
             profile_index: loaded.profile_index,
+            attack_chains: loaded.attack_chains,
+            attack_chain_index: loaded.attack_chain_index,
         })
+    }
+
+    /// Returns all compile-time validated real-world exploit chains (`knowledge/attack_chains.toml`).
+    #[must_use]
+    pub fn attack_chains(&self) -> &[AttackChainSpec] {
+        &self.attack_chains
+    }
+
+    /// Looks up a single exploit chain by identifier (exact or case-insensitive).
+    #[must_use]
+    pub fn attack_chain_by_id(&self, id: &str) -> Option<&AttackChainSpec> {
+        let trimmed = id.trim();
+        if let Some(&idx) = self.attack_chain_index.get(trimmed) {
+            return self.attack_chains.get(idx);
+        }
+        let upper = trimmed.to_ascii_uppercase();
+        self.attack_chain_index
+            .get(&upper)
+            .and_then(|&idx| self.attack_chains.get(idx))
     }
 
     /// Returns the complete ordered slice of validated hardening controls.

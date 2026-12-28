@@ -45,10 +45,12 @@ pub fn run_doctor(kb: &KnowledgeBase, as_json: bool, color: bool) -> Result<Stri
         };
 
     let overall_ok = dag_cycles == 0
-        && stats.total_controls >= 250
-        && stats.total_sources >= 200
-        && stats.total_domains == 18
+        && stats.total_controls >= 312
+        && stats.total_sources >= 240
+        && stats.total_domains == 22
         && stats.total_profiles == 10
+        && stats.total_attack_chains >= 13
+        && stats.total_regulations_covered == RegulationId::ALL.len()
         && live_probe_ok;
 
     if as_json {
@@ -67,6 +69,7 @@ pub fn run_doctor(kb: &KnowledgeBase, as_json: bool, color: bool) -> Result<Stri
                 "total_domains": stats.total_domains,
                 "total_sources": stats.total_sources,
                 "total_profiles": stats.total_profiles,
+                "total_attack_chains": stats.total_attack_chains,
                 "regulations_supported": RegulationId::ALL.len(),
                 "regulations_mapped": stats.total_regulations_covered,
                 "clause_mappings": stats.total_clause_mappings,
@@ -127,11 +130,16 @@ pub fn run_doctor(kb: &KnowledgeBase, as_json: bool, color: bool) -> Result<Stri
     };
     let _ = writeln!(
         out,
-        "  {} Embedded KB Integrity  : {} controls | {} domains | {} sources | {} profiles",
-        badge(stats.total_controls >= 250 && stats.total_domains == 18),
+        "  {} Embedded KB Integrity  : {} controls | {} domains | {} sources | {} chains | {} profiles",
+        badge(
+            stats.total_controls >= 312
+                && stats.total_domains == 22
+                && stats.total_attack_chains >= 13
+        ),
         stats.total_controls,
         stats.total_domains,
         stats.total_sources,
+        stats.total_attack_chains,
         stats.total_profiles
     );
     let _ = writeln!(
@@ -164,8 +172,8 @@ pub fn run_doctor(kb: &KnowledgeBase, as_json: bool, color: bool) -> Result<Stri
     );
     let _ = writeln!(
         out,
-        "  {} Native Emitters & MCP  : {} EmitTargets | MCP {} (stdio, read-only)",
-        badge(EmitTarget::ALL.len() == 33),
+        "  {} Native Emitters & MCP  : {} EmitTargets | MCP {} (stdio, 17 tools, read-only)",
+        badge(EmitTarget::ALL.len() == 35),
         EmitTarget::ALL.len(),
         shearwall_mcp::MCP_PROTOCOL_VERSION
     );

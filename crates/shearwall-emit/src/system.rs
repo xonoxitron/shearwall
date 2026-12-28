@@ -108,9 +108,11 @@ pub fn emit_sysctl_conf(ctx: &EmitContext<'_>) -> Result<EmittedArtifact, EmitEr
             "# with bounded namespace quota and AppArmor/Landlock unprivileged userns confinement."
         );
         let _ = writeln!(out, "kernel.unprivileged_userns_clone = 1");
+        let _ = writeln!(out, "kernel.apparmor_restrict_unprivileged_userns = 1");
         let _ = writeln!(out, "user.max_user_namespaces = 15000");
     } else {
         let _ = writeln!(out, "kernel.unprivileged_userns_clone = 0");
+        let _ = writeln!(out, "kernel.apparmor_restrict_unprivileged_userns = 1");
         if paranoid {
             let _ = writeln!(out, "user.max_user_namespaces = 0");
         }
@@ -309,6 +311,7 @@ pub fn emit_sshd_config(ctx: &EmitContext<'_>) -> Result<EmittedArtifact, EmitEr
     let _ = writeln!(out, "GatewayPorts no");
     let _ = writeln!(out, "PermitUserEnvironment no");
     let _ = writeln!(out, "DisableForwarding yes");
+    let _ = writeln!(out, "AllowGroups ssh-users wheel");
     let _ = writeln!(out, "LogLevel VERBOSE");
     let _ = writeln!(out, "Subsystem sftp internal-sftp -f AUTHPRIV -l INFO");
 
@@ -475,6 +478,17 @@ pub fn emit_nftables_rules(ctx: &EmitContext<'_>) -> Result<EmittedArtifact, Emi
     ]);
     let has_ssh = fp.has_workload(WorkloadTag::SshServer) || fp.constraints.preserve_ssh_session;
     let ssh_cidr = fp.constraints.active_ssh_cidr.as_deref();
+    let mut warnings = Vec::new();
+    let validated_ssh_cidr = match ssh_cidr {
+        Some(raw) if is_valid_nft_ipv4_cidr(raw) => Some(raw),
+        Some(raw) => {
+            warnings.push(format!(
+                "Active SSH CIDR '{raw}' was privacy-redacted or non-CIDR; substituted safe RFC 1918 variable `define SSH_ADMIN_CIDR = 10.0.0.0/8` for valid `nft -c -f` syntax. Update SSH_ADMIN_CIDR before production load."
+            ));
+            None
+        }
+        None => None,
+    };
 
     let mut out = String::with_capacity(3072);
     let _ = writeln!(out, "#!/usr/sbin/nft -f");
@@ -494,6 +508,13 @@ pub fn emit_nftables_rules(ctx: &EmitContext<'_>) -> Result<EmittedArtifact, Emi
         out,
         "# Syntax check prior to load: nft -c -f /etc/nftables.conf"
     );
+    if has_ssh && validated_ssh_cidr.is_none() && ssh_cidr.is_some() {
+        let _ = writeln!(
+            out,
+            "# [PRIVACY-REDACTED CIDR] Replace SSH_ADMIN_CIDR with your actual admin management subnet:"
+        );
+        let _ = writeln!(out, "define SSH_ADMIN_CIDR = 10.0.0.0/8");
+    }
     let _ = writeln!(out);
     let _ = writeln!(out, "table inet shearwall_guard");
     let _ = writeln!(out, "delete table inet shearwall_guard");
@@ -529,7 +550,7 @@ pub fn emit_nftables_rules(ctx: &EmitContext<'_>) -> Result<EmittedArtifact, Emi
         "        ip6 nexthdr icmpv6 icmpv6 type {{ echo-request, nd-neighbor-solicit, nd-neighbor-advert, nd-router-advert }} limit rate 10/second accept"
     );
     if has_ssh {
-        if let Some(cidr) = ssh_cidr {
+        if let Some(cidr) = validated_ssh_cidr {
             let _ = writeln!(
                 out,
                 "        # [ANTI-LOCKOUT] Permit active administrator SSH CIDR"
@@ -537,6 +558,15 @@ pub fn emit_nftables_rules(ctx: &EmitContext<'_>) -> Result<EmittedArtifact, Emi
             let _ = writeln!(
                 out,
                 "        ip saddr {cidr} tcp dport 22 ct state new accept"
+            );
+        } else if ssh_cidr.is_some() {
+            let _ = writeln!(
+                out,
+                "        # [ANTI-LOCKOUT] Snapshot SSH CIDR was privacy-redacted; using $SSH_ADMIN_CIDR placeholder"
+            );
+            let _ = writeln!(
+                out,
+                "        ip saddr $SSH_ADMIN_CIDR tcp dport 22 ct state new accept"
             );
         } else {
             let _ = writeln!(
@@ -634,7 +664,26 @@ pub fn emit_nftables_rules(ctx: &EmitContext<'_>) -> Result<EmittedArtifact, Emi
         Some(String::from("/etc/nftables.conf")),
         "text/plain",
         out,
-    ))
+    )
+    .with_warnings(warnings))
+}
+
+fn is_valid_nft_ipv4_cidr(raw: &str) -> bool {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || trimmed.starts_with("redacted") {
+        return false;
+    }
+    let (ip_part, prefix_opt) = match trimmed.split_once('/') {
+        Some((ip, pfx)) => (ip, Some(pfx)),
+        None => (trimmed, None),
+    };
+    if ip_part.parse::<std::net::Ipv4Addr>().is_err() {
+        return false;
+    }
+    if let Some(pfx) = prefix_opt {
+        return pfx.parse::<u8>().is_ok_and(|n| n <= 32);
+    }
+    true
 }
 
 /// Target 10: Emits an idempotent, tagged, check-mode-safe Ansible playbook (`shearwall-playbook.yml`).

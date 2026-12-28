@@ -119,6 +119,10 @@ pub enum OsKind {
     Windows,
     /// FreeBSD.
     FreeBsd,
+    /// Android mobile OS (AOSP / GrapheneOS).
+    Android,
+    /// Apple iOS / iPadOS mobile OS.
+    Ios,
     /// Unidentified operating system.
     Unknown,
 }
@@ -136,6 +140,8 @@ impl OsKind {
             "macos" | "darwin" | "osx" => Self::MacOs,
             "windows" | "win32" | "win64" => Self::Windows,
             "freebsd" | "bsd" => Self::FreeBsd,
+            "android" | "aosp" | "grapheneos" => Self::Android,
+            "ios" | "ipados" | "iphoneos" => Self::Ios,
             _ => Self::Unknown,
         }
     }

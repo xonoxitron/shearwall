@@ -399,7 +399,7 @@ impl fmt::Display for BlastRadius {
     }
 }
 
-/// All 18 technical control domains spanning the Silicon-to-Supercluster catalog.
+/// All 22 technical control domains spanning the Silicon-to-Supercluster catalog.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum ControlDomain {
@@ -439,10 +439,18 @@ pub enum ControlDomain {
     FrontierBmcCcHw,
     /// 18: Frontier GPU partitioning, InfiniBand/RoCEv2 fabric isolation, and weight vaults.
     FrontierGpuFabricVault,
+    /// 19: Mobile hardened endpoints (Android AVB2/StrongBox/MTE, iOS Lockdown/Secure Enclave, MDM).
+    MobileEndpoints,
+    /// 20: Internet infrastructure (BGP RPKI, DNSSEC/DoT, Email DMARC/MTA-STS, PKI, HSM, Vault, PQC).
+    InfraBgpDnsEmailPki,
+    /// 21: CI/CD pipeline hardening, SLSA Build L4 hermetic attestation, and Sigstore/PkgGate supply chain.
+    CicdSlsaSupplyChain,
+    /// 22: WebAssembly/WASI capability sandboxing and modern datastores, streaming & API runtimes.
+    WasmWasiDatastores,
 }
 
 impl ControlDomain {
-    /// Complete ordered list of all 18 control domains.
+    /// Complete ordered list of all 22 control domains.
     pub const ALL: &'static [Self] = &[
         Self::McuHardwareRoot,
         Self::McuRtosWifiWeb,
@@ -462,6 +470,10 @@ impl ControlDomain {
         Self::AiAgentLlmMcp,
         Self::FrontierBmcCcHw,
         Self::FrontierGpuFabricVault,
+        Self::MobileEndpoints,
+        Self::InfraBgpDnsEmailPki,
+        Self::CicdSlsaSupplyChain,
+        Self::WasmWasiDatastores,
     ];
 
     /// Canonical kebab-case slug matching `knowledge/*.toml` domain identifiers.
@@ -486,6 +498,10 @@ impl ControlDomain {
             Self::AiAgentLlmMcp => "ai-agent-llm-mcp",
             Self::FrontierBmcCcHw => "frontier-bmc-cc-hw",
             Self::FrontierGpuFabricVault => "frontier-gpu-fabric-vault",
+            Self::MobileEndpoints => "mobile-endpoints",
+            Self::InfraBgpDnsEmailPki => "infra-bgp-dns-email-pki",
+            Self::CicdSlsaSupplyChain => "cicd-slsa-supply-chain",
+            Self::WasmWasiDatastores => "wasm-wasi-datastores",
         }
     }
 
@@ -511,6 +527,10 @@ impl ControlDomain {
             Self::AiAgentLlmMcp => "AIH",
             Self::FrontierBmcCcHw => "BMC",
             Self::FrontierGpuFabricVault => "HPC",
+            Self::MobileEndpoints => "MOB",
+            Self::InfraBgpDnsEmailPki => "INF",
+            Self::CicdSlsaSupplyChain => "CICD",
+            Self::WasmWasiDatastores => "WASM",
         }
     }
 
@@ -536,6 +556,10 @@ impl ControlDomain {
             Self::AiAgentLlmMcp => "AI-Agent, LLM & MCP Hosts",
             Self::FrontierBmcCcHw => "Frontier BMC, Silicon RoT & CC",
             Self::FrontierGpuFabricVault => "Frontier GPU Fabric & Weight Vault",
+            Self::MobileEndpoints => "Mobile Endpoints (Android & iOS)",
+            Self::InfraBgpDnsEmailPki => "BGP, DNS, Email, PKI, HSM & Vault",
+            Self::CicdSlsaSupplyChain => "CI/CD Pipelines, SLSA L4 & Attestation",
+            Self::WasmWasiDatastores => "WebAssembly/WASI & Modern Datastores",
         }
     }
 
@@ -573,6 +597,26 @@ impl ControlDomain {
             "frontier-gpu-fabric-vault" | "frontier-farms-rand-sl5" | "hpc" | "gpu" => {
                 Ok(Self::FrontierGpuFabricVault)
             }
+            "mobile-endpoints" | "mobile-android-ios" | "mob" | "mobile" => {
+                Ok(Self::MobileEndpoints)
+            }
+            "infra-bgp-dns-email-pki"
+            | "bgp-dns-email-pki-hsm"
+            | "infra"
+            | "inf"
+            | "pki"
+            | "bgp"
+            | "email" => Ok(Self::InfraBgpDnsEmailPki),
+            "cicd-slsa-supply-chain" | "cicd-slsa-l4-attestation" | "cicd" | "slsa" => {
+                Ok(Self::CicdSlsaSupplyChain)
+            }
+            "wasm-wasi-datastores"
+            | "wasm-wasi-and-datastores"
+            | "wasm-wasi-modern-datastores"
+            | "wasm"
+            | "wasi"
+            | "datastores"
+            | "data" => Ok(Self::WasmWasiDatastores),
             _ => Err(CoreError::UnknownDomain(input.to_string())),
         }
     }
@@ -733,6 +777,42 @@ pub enum WorkloadTag {
     SpiffeSpire,
     /// High-assurance frontier model weight storage vault.
     ModelWeightVault,
+
+    // Domains 19-22: Mobile, Internet Infra/PKI, CI/CD, Wasm/Datastores
+    /// Android mobile endpoint (AOSP/GrapheneOS/MDM).
+    MobileAndroid,
+    /// Apple iOS/iPadOS mobile endpoint.
+    MobileIos,
+    /// BGP border router (FRR/BIRD).
+    BgpRouter,
+    /// Authoritative or recursive DNS resolver (BIND/Unbound/systemd-resolved).
+    DnsResolver,
+    /// Internet mail server (Postfix/Exim/MTA).
+    MailServer,
+    /// Private PKI, HSM, or HashiCorp Vault / OpenBao secrets engine.
+    PkiHsmVault,
+    /// GitLab CI/CD runner or pipeline environment.
+    GitLabCi,
+    /// MySQL / MariaDB relational database server.
+    MySql,
+    /// MongoDB document database server.
+    MongoDb,
+    /// Apache Kafka event streaming broker.
+    Kafka,
+    /// Elasticsearch / OpenSearch search cluster.
+    Elasticsearch,
+    /// ClickHouse analytical datastore.
+    ClickHouse,
+    /// Valkey or Memcached in-memory store.
+    ValkeyMemcached,
+    /// RabbitMQ AMQP or NATS message broker.
+    AmqpNats,
+    /// MinIO / S3-compatible object storage service.
+    ObjectStoreS3,
+    /// Vector database (Qdrant, Milvus, pgvector) backing RAG pipelines.
+    VectorDb,
+    /// Production GraphQL or gRPC API gateway.
+    GraphQlGrpc,
 }
 
 impl WorkloadTag {
@@ -803,6 +883,23 @@ impl WorkloadTag {
             Self::OpenBmcRedfish => "open_bmc_redfish",
             Self::SpiffeSpire => "spiffe_spire",
             Self::ModelWeightVault => "model_weight_vault",
+            Self::MobileAndroid => "mobile_android",
+            Self::MobileIos => "mobile_ios",
+            Self::BgpRouter => "bgp_router",
+            Self::DnsResolver => "dns_resolver",
+            Self::MailServer => "mail_server",
+            Self::PkiHsmVault => "pki_hsm_vault",
+            Self::GitLabCi => "gitlab_ci",
+            Self::MySql => "mysql",
+            Self::MongoDb => "mongodb",
+            Self::Kafka => "kafka",
+            Self::Elasticsearch => "elasticsearch",
+            Self::ClickHouse => "clickhouse",
+            Self::ValkeyMemcached => "valkey_memcached",
+            Self::AmqpNats => "amqp_nats",
+            Self::ObjectStoreS3 => "object_store_s3",
+            Self::VectorDb => "vector_db",
+            Self::GraphQlGrpc => "graphql_grpc",
         }
     }
 
@@ -873,6 +970,23 @@ impl WorkloadTag {
             "open_bmc_redfish" | "openbmc" | "redfish" => Ok(Self::OpenBmcRedfish),
             "spiffe_spire" | "spiffe" | "spire" => Ok(Self::SpiffeSpire),
             "model_weight_vault" => Ok(Self::ModelWeightVault),
+            "mobile_android" | "android" => Ok(Self::MobileAndroid),
+            "mobile_ios" | "ios" => Ok(Self::MobileIos),
+            "bgp_router" | "bgp" => Ok(Self::BgpRouter),
+            "dns_resolver" | "dns" => Ok(Self::DnsResolver),
+            "mail_server" | "smtp" | "email" => Ok(Self::MailServer),
+            "pki_hsm_vault" | "vault" | "hsm" | "pki" => Ok(Self::PkiHsmVault),
+            "gitlab_ci" | "gitlab" => Ok(Self::GitLabCi),
+            "mysql" | "mariadb" => Ok(Self::MySql),
+            "mongodb" | "mongo" => Ok(Self::MongoDb),
+            "kafka" => Ok(Self::Kafka),
+            "elasticsearch" | "opensearch" => Ok(Self::Elasticsearch),
+            "clickhouse" => Ok(Self::ClickHouse),
+            "valkey_memcached" | "valkey" | "memcached" => Ok(Self::ValkeyMemcached),
+            "amqp_nats" | "rabbitmq" | "nats" => Ok(Self::AmqpNats),
+            "object_store_s3" | "minio" | "s3" => Ok(Self::ObjectStoreS3),
+            "vector_db" | "qdrant" | "milvus" => Ok(Self::VectorDb),
+            "graphql_grpc" | "graphql" | "grpc" => Ok(Self::GraphQlGrpc),
             _ => Err(CoreError::UnknownWorkload(input.to_string())),
         }
     }
@@ -1037,6 +1151,173 @@ pub enum ControlDisposition {
     NotApplicable,
 }
 
+/// Typed, exhaustive remediation artifact format validated across `shearwall-kb` and `shearwall-txn`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ArtifactFormat {
+    /// Linux `sysctl` drop-in (`/etc/sysctl.d/99-shearwall.conf`).
+    Sysctl,
+    /// OpenSSH daemon drop-in (`/etc/ssh/sshd_config.d/99-shearwall.conf`).
+    Sshd,
+    /// Linux `nftables` firewall ruleset.
+    Nftables,
+    /// `systemd` service drop-in.
+    Systemd,
+    /// ESP-IDF `sdkconfig.defaults`.
+    EspSdkconfig,
+    /// Zephyr RTOS `prj.conf`.
+    ZephyrPrjConf,
+    /// lwIP `lwipopts.h` C header.
+    LwipOptsH,
+    /// mbedTLS `mbedtls_config.h` C header.
+    MbedtlsConfigH,
+    /// Embedded C99 hardening policy header (`hardening_policy.h`).
+    CHeader,
+    /// Kubernetes YAML security manifest.
+    K8sManifest,
+    /// Cilium eBPF NetworkPolicy / Tetragon TracingPolicy YAML.
+    CiliumPolicy,
+    /// Hardened OCI `Dockerfile`.
+    Dockerfile,
+    /// Terraform HCL cloud guardrail module.
+    Terraform,
+    /// OpenBMC / Redfish JSON hardening policy.
+    RedfishJson,
+    /// Slurm HPC workload manager configuration.
+    SlurmConf,
+    /// InfiniBand OpenSM partition configuration.
+    IbOpensm,
+    /// CAPLOCK L7 proxy policy (`caplock.toml`).
+    CaplockToml,
+    /// BULKHEAD eBPF daemon policy (`bulkhead-hardening.toml`).
+    BulkheadToml,
+    /// CAISSON LangSec parser guard specification (`caisson-guard.csn`).
+    CaissonCsn,
+    /// Ansible task/playbook YAML snippet.
+    Ansible,
+    /// Linux kernel boot command-line parameters (`grub`/`cmdline`).
+    KernelCmdline,
+    /// GRUB2 bootloader configuration.
+    Grub,
+    /// CI/CD workflow YAML (GitHub Actions / GitLab CI).
+    CiWorkflow,
+    /// Compiler/linker hardening flags (`CMakeLists.txt`/`Makefile`).
+    CompilerFlags,
+    /// macOS `defaults` / MDM configuration profile.
+    MacosDefaults,
+    /// Filesystem `/etc/fstab` mount hardening configuration.
+    Mount,
+    /// Linux PAM / `faillock` / `pwquality` configuration.
+    Pam,
+    /// Windows / Active Directory PowerShell hardening script.
+    Powershell,
+    /// SELinux / AppArmor MAC policy configuration.
+    Selinux,
+    /// Linux `auditd` immutable ruleset (`/etc/audit/rules.d/99-shearwall.rules`).
+    Auditd,
+    /// Mobile MDM / Android / iOS configuration profile.
+    MobileMdm,
+    /// BGP/RPKI, DNSSEC, and Email DMARC/MTA-STS infrastructure policy.
+    BgpDnsEmail,
+    /// PKI, HSM, and Vault/OpenBao configuration.
+    VaultPki,
+    /// WebAssembly / WASI runtime host sandbox configuration.
+    WasmPolicy,
+    /// Extended datastore / streaming / API runtime configuration.
+    DatastoreConf,
+}
+
+impl ArtifactFormat {
+    /// Parses any canonical KB `artifact_kind` slug or legacy emitter alias.
+    pub fn from_slug(input: &str) -> Result<Self, CoreError> {
+        let norm = input.trim().to_ascii_lowercase().replace('-', "_");
+        match norm.as_str() {
+            "sysctl" | "sysctl_conf" => Ok(Self::Sysctl),
+            "sshd" | "sshd_config" => Ok(Self::Sshd),
+            "nftables" | "nftables_rules" => Ok(Self::Nftables),
+            "systemd" | "systemd_dropin" | "systemd_drop_in" => Ok(Self::Systemd),
+            "sdkconfig" | "esp_sdkconfig" => Ok(Self::EspSdkconfig),
+            "zephyr" | "zephyr_prj_conf" | "prj_conf" => Ok(Self::ZephyrPrjConf),
+            "lwip" | "lwipopts" | "lwipopts_h" | "lwip_opts_h" => Ok(Self::LwipOptsH),
+            "mbedtls" | "mbedtls_config" | "mbedtls_config_h" => Ok(Self::MbedtlsConfigH),
+            "c_header" | "c_headers" | "hardening_policy" | "mcu_hardening_policy_h" => {
+                Ok(Self::CHeader)
+            }
+            "k8s" | "k8s_manifest" | "kubernetes" | "kubernetes_manifest" => Ok(Self::K8sManifest),
+            "cilium_policy" | "cilium" => Ok(Self::CiliumPolicy),
+            "dockerfile" | "dockerfile_diff" => Ok(Self::Dockerfile),
+            "terraform" | "terraform_hcl" | "tf" => Ok(Self::Terraform),
+            "redfish" | "redfish_json" => Ok(Self::RedfishJson),
+            "slurm" | "slurm_conf" => Ok(Self::SlurmConf),
+            "opensm" | "infiniband" | "ib_opensm" => Ok(Self::IbOpensm),
+            "caplock" | "caplock_toml" => Ok(Self::CaplockToml),
+            "bulkhead" | "bulkhead_toml" => Ok(Self::BulkheadToml),
+            "caisson" | "caisson_csn" => Ok(Self::CaissonCsn),
+            "ansible" | "ansible_playbook" => Ok(Self::Ansible),
+            "kernel_cmdline" | "cmdline" => Ok(Self::KernelCmdline),
+            "grub" => Ok(Self::Grub),
+            "ci_workflow" | "github_actions" | "gitlab_ci" => Ok(Self::CiWorkflow),
+            "compiler_flags" | "cmake" => Ok(Self::CompilerFlags),
+            "macos_defaults" | "macos" => Ok(Self::MacosDefaults),
+            "mount" | "fstab" => Ok(Self::Mount),
+            "pam" => Ok(Self::Pam),
+            "powershell" | "ps1" => Ok(Self::Powershell),
+            "selinux" | "apparmor" => Ok(Self::Selinux),
+            "auditd" | "audit_rules" => Ok(Self::Auditd),
+            "mobile_mdm" | "mobile_policy" => Ok(Self::MobileMdm),
+            "bgp_dns_email" | "infra_conf" => Ok(Self::BgpDnsEmail),
+            "vault_pki" | "pki_hsm" => Ok(Self::VaultPki),
+            "wasm_policy" | "wasm" => Ok(Self::WasmPolicy),
+            "datastore_conf" | "datastore" => Ok(Self::DatastoreConf),
+            _ => Err(CoreError::InvalidInput(alloc::format!(
+                "unknown artifact_kind '{input}'"
+            ))),
+        }
+    }
+
+    /// Returns the deterministic canonical relative path inside a scoped transaction root.
+    #[must_use]
+    pub const fn canonical_relative_path(self) -> &'static str {
+        match self {
+            Self::Sysctl => "etc/sysctl.d/99-shearwall.conf",
+            Self::Sshd => "etc/ssh/sshd_config.d/99-shearwall.conf",
+            Self::Nftables => "etc/nftables.d/99-shearwall.conf",
+            Self::Systemd => "etc/systemd/system/99-shearwall.conf",
+            Self::EspSdkconfig => "firmware/sdkconfig.defaults",
+            Self::ZephyrPrjConf => "firmware/prj.conf",
+            Self::LwipOptsH => "firmware/lwipopts.h",
+            Self::MbedtlsConfigH => "firmware/mbedtls_config.h",
+            Self::CHeader => "firmware/hardening_policy.h",
+            Self::K8sManifest => "k8s/99-shearwall-policy.yaml",
+            Self::CiliumPolicy => "k8s/99-shearwall-cilium-netpol.yaml",
+            Self::Dockerfile => "container/Dockerfile.shearwall",
+            Self::Terraform => "cloud/99-shearwall.tf",
+            Self::RedfishJson => "hpc/redfish-hardening.json",
+            Self::SlurmConf => "hpc/slurm-shearwall.conf",
+            Self::IbOpensm => "hpc/opensm-partitions.conf",
+            Self::CaplockToml => "suite/caplock.toml",
+            Self::BulkheadToml => "suite/bulkhead-hardening.toml",
+            Self::CaissonCsn => "suite/caisson-guard.csn",
+            Self::Ansible => "ansible/99-shearwall-tasks.yml",
+            Self::KernelCmdline => "etc/default/grub.d/99-shearwall-cmdline.cfg",
+            Self::Grub => "etc/grub.d/99-shearwall.cfg",
+            Self::CiWorkflow => ".github/workflows/shearwall-hardening.yml",
+            Self::CompilerFlags => "build/shearwall-hardening-flags.cmake",
+            Self::MacosDefaults => "macos/99-shearwall-defaults.sh",
+            Self::Mount => "etc/fstab.d/99-shearwall.fstab",
+            Self::Pam => "etc/security/99-shearwall-pam.conf",
+            Self::Powershell => "windows/99-shearwall-hardening.ps1",
+            Self::Selinux => "etc/selinux/99-shearwall-policy.conf",
+            Self::Auditd => "etc/audit/rules.d/99-shearwall.rules",
+            Self::MobileMdm => "mobile/99-shearwall-mdm-policy.json",
+            Self::BgpDnsEmail => "infra/99-shearwall-bgp-dns-email.conf",
+            Self::VaultPki => "infra/99-shearwall-vault-pki.hcl",
+            Self::WasmPolicy => "wasm/99-shearwall-wasm-sandbox.toml",
+            Self::DatastoreConf => "datastore/99-shearwall-datastore.conf",
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1056,7 +1337,7 @@ mod tests {
         assert!(HardeningProfile::L4Airgapped.includes(HardeningProfile::L1Baseline));
         assert!(!HardeningProfile::L1Baseline.includes(HardeningProfile::L3Paranoid));
 
-        assert_eq!(ControlDomain::ALL.len(), 18);
+        assert_eq!(ControlDomain::ALL.len(), 22);
         for &domain in ControlDomain::ALL {
             assert_eq!(ControlDomain::from_slug(domain.slug()).unwrap(), domain);
             assert!(!domain.id_prefix().is_empty());

@@ -1,0 +1,4 @@
+version = 4
+[[package]]
+name = "frontier-gpu-hardened"
+version = "2.0.0"

@@ -1,0 +1,6 @@
+# Pinned deterministic dependency lockfile (fixture)
+version = 4
+
+[[package]]
+name = "esp32s3-wifi-web-hardened"
+version = "2.0.0"

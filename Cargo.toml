@@ -11,7 +11,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 rust-version = "1.86"
 license = "Apache-2.0"
@@ -23,12 +23,12 @@ categories = ["command-line-utilities", "development-tools", "cryptography"]
 
 [workspace.dependencies]
 # Internal workspace crates
-shearwall-core = { path = "crates/shearwall-core", version = "0.1.0", default-features = false }
-shearwall-kb = { path = "crates/shearwall-kb", version = "0.1.0" }
-shearwall-probe = { path = "crates/shearwall-probe", version = "0.1.0" }
-shearwall-txn = { path = "crates/shearwall-txn", version = "0.1.0" }
-shearwall-emit = { path = "crates/shearwall-emit", version = "0.1.0" }
-shearwall-mcp = { path = "crates/shearwall-mcp", version = "0.1.0" }
+shearwall-core = { path = "crates/shearwall-core", version = "0.2.0", default-features = false }
+shearwall-kb = { path = "crates/shearwall-kb", version = "0.2.0" }
+shearwall-probe = { path = "crates/shearwall-probe", version = "0.2.0" }
+shearwall-txn = { path = "crates/shearwall-txn", version = "0.2.0" }
+shearwall-emit = { path = "crates/shearwall-emit", version = "0.2.0" }
+shearwall-mcp = { path = "crates/shearwall-mcp", version = "0.2.0" }
 
 # Core Serialization & RFC 8785 JCS (no_std + alloc compatible by default)
 serde = { version = "1.0", default-features = false, features = ["derive", "alloc"] }

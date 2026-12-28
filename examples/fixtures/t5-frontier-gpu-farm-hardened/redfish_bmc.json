@@ -1,0 +1,9 @@
+{
+  "OOBNetworkAirgapped": true,
+  "MutualTLS": true,
+  "KcsInterfaceEnabled": false,
+  "IpmiOverLanEnabled": false,
+  "SpdmAttestationVerified": true,
+  "SiliconRootOfTrust": "OpenTitan",
+  "HsmQuorumMofN": true
+}

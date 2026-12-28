@@ -25,7 +25,9 @@ pub use agent_reports::{
 pub use compliance::{emit_evidence_bundle_json, emit_oscal_112, emit_sarif_210};
 pub use diff_report::{emit_diff_ansi, emit_diff_json, emit_diff_markdown};
 pub use error::EmitError;
-pub use html_reports::{emit_dashboard_html, emit_dossier_html};
+pub use html_reports::{
+    emit_attack_sim_html, emit_attack_sim_json, emit_dashboard_html, emit_dossier_html,
+};
 pub use human_reports::{
     emit_ansi_terminal_report, emit_markdown_audit_report, emit_rtm_csv, emit_rtm_json,
 };
@@ -113,6 +115,22 @@ pub fn emit_artifact(
                 field: "diff",
             })?;
             emit_diff_json(diff)
+        }
+
+        // C5. Exploit-Chain Kill Graph & Exact Minimum Control Cut Reports
+        EmitTarget::AttackSimHtml => {
+            let sim = ctx.attack_sim.ok_or(EmitError::MissingRequiredContext {
+                target: target.slug(),
+                field: "attack_sim",
+            })?;
+            emit_attack_sim_html(ctx, sim)
+        }
+        EmitTarget::AttackSimJson => {
+            let sim = ctx.attack_sim.ok_or(EmitError::MissingRequiredContext {
+                target: target.slug(),
+                field: "attack_sim",
+            })?;
+            emit_attack_sim_json(sim)
         }
     }
 }

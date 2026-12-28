@@ -1,0 +1,20 @@
+{
+  "mcpServers": {
+    "hardened-tools": {
+      "command": "node",
+      "args": [
+        "server.js"
+      ],
+      "bind": "127.0.0.1",
+      "url": "http://127.0.0.1:8788",
+      "tool_schema_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "allowed_roots": [
+        "/srv/workspace"
+      ],
+      "trust_zone": "restricted-worker",
+      "env": {
+        "API_TOKEN": "${CAPLOCK_BROKER_TOKEN}"
+      }
+    }
+  }
+}

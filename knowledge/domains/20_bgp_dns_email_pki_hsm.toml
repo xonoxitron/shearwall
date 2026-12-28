@@ -1,0 +1,612 @@
+domain = "infra_bgp_dns_email_pki"
+
+[[controls]]
+id = "SW-INF-001"
+title = "Publish Minimal-MaxLength RPKI ROAs and Enforce Strict BGP Route Origin Validation"
+domain = "infra_bgp_dns_email_pki"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "critical"
+blast_radius = "medium"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["bgp_router"]
+workloads_excluded = []
+probe_key = "infra.bgp_rpki_roa_rov"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Cryptographically prevents unauthorized autonomous systems from hijacking IP prefixes or forging sub-prefix BGP announcements."
+attack_primitive = "BGP prefix/sub-prefix hijacking used to intercept TLS ACME validation, traffic, or cryptocurrency/API flows."
+remediation_summary = "Publish minimal-maxLength RPKI ROAs per RFC 9319 and configure FRR/BIRD edge routers to drop all RPKI-Invalid prefixes via RTR."
+artifact_kind = "bgp_dns_email"
+artifact_snippet = "rpki\n rpki cache 127.0.0.1 3323 preference 1\nroute-map RPKI-IN deny 10\n match rpki invalid"
+verify_cmd = "vtysh -c 'show rpki prefix-table' && vtysh -c 'show ip bgp route-map RPKI-IN'"
+rollback_cmd = "Temporarily switch RPKI route-map from deny to local-preference deprioritize during RTR cache recovery."
+source_refs = ["SRC-RFC-6811-RPKI", "SRC-RFC-9319-BGP", "SRC-NIST-800-189"]
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.20 Networks security"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nis2"
+  clause = "Art. 21(2)(a)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "SC-7"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-INF-002"
+title = "Enforce BGP GTSM TTL Security, TCP-AO Authentication, and Max-Prefix Session Limits"
+domain = "infra_bgp_dns_email_pki"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "medium"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-INF-001"]
+workloads_required = ["bgp_router"]
+workloads_excluded = []
+probe_key = "infra.bgp_gtsm_tcp_ao_maxprefix"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Stops off-path TCP reset/injection attacks on eBGP peerings and prevents peer route-leak floods from exhausting router FIB memory."
+attack_primitive = "Remote BGP session hijacking, spoofed TCP RST DoS, and catastrophic full-table route-leak outages."
+remediation_summary = "Enable neighbor ttl-security hops 1 (RFC 5082), TCP-AO or MD5 session auth (RFC 5925), and explicit maximum-prefix limits on all eBGP neighbors."
+artifact_kind = "bgp_dns_email"
+artifact_snippet = "neighbor PEERS ttl-security hops 1\nneighbor PEERS tcp-ao key-chain BGP_KEYS\nneighbor PEERS maximum-prefix 10000 80 restart 15"
+verify_cmd = "vtysh -c 'show bgp neighbors' | grep -E 'Minimum incoming TTL|Maximum prefixes'"
+rollback_cmd = "Adjust max-prefix ceiling or key-chain rotation window with peer NOC coordination."
+source_refs = ["SRC-RFC-5082-GTSM", "SRC-NIST-800-189"]
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.20 Networks security"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "dora"
+  clause = "Art. 9(2)"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-INF-003"
+title = "Enforce DNSSEC Signing/Validation, QNAME Minimization, and Encrypted DoT/DoH Transport"
+domain = "infra_bgp_dns_email_pki"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["dns_resolver"]
+workloads_excluded = []
+probe_key = "infra.dns_dnssec_qname_min"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Prevents DNS cache poisoning, off-path response spoofing, and plaintext DNS metadata leakage to upstream network observers."
+attack_primitive = "Kaminsky-style DNS cache poisoning, rogue resolver MITM, and plaintext DNS query surveillance."
+remediation_summary = "Enable DNSSEC validation (ECDSA P-256/Ed25519), qname-minimisation: yes (RFC 9156), and strict DoT/DoH upstream forwarding in Unbound/BIND/systemd-resolved."
+artifact_kind = "bgp_dns_email"
+artifact_snippet = "server:\n  auto-trust-anchor-file: \"/var/lib/unbound/root.key\"\n  qname-minimisation: yes\n  tls-upstream: yes"
+verify_cmd = "unbound-checkconf && dig +dnssec example.com"
+rollback_cmd = "Restore prior /etc/unbound/unbound.conf and reload unbound."
+source_refs = ["SRC-RFC-9156-QNAME", "SRC-RFC-7858-DOT"]
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.20 Networks security"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_171"
+  clause = "03.13.08 Data in Transit Protection"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-INF-004"
+title = "Enforce SPF Hard-Fail (-all), 2048-bit/Ed25519 DKIM Signing, and DMARC p=reject"
+domain = "infra_bgp_dns_email_pki"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "medium"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["mail_server"]
+workloads_excluded = []
+probe_key = "infra.email_spf_dkim_dmarc_reject"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Cryptographically blocks exact-domain email impersonation used in business email compromise, invoice fraud, and credential phishing."
+attack_primitive = "Direct domain email spoofing bypassing weak SPF ~all or monitor-only DMARC p=none policies."
+remediation_summary = "Publish SPF with -all, sign outbound mail with 2048-bit RSA or Ed25519 DKIM keys, and enforce DMARC v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s."
+artifact_kind = "bgp_dns_email"
+artifact_snippet = "_dmarc.example.com. IN TXT \"v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s; rua=mailto:dmarc@example.com\"\nexample.com. IN TXT \"v=spf1 include:_spf.example.com -all\""
+verify_cmd = "dig +short TXT _dmarc.example.com && dig +short TXT example.com"
+rollback_cmd = "Temporarily transition DMARC p=quarantine while auditing unaligned legitimate SaaS mailers."
+source_refs = ["SRC-RFC-7489-DMARC"]
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.20 Networks security"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nis2"
+  clause = "Art. 21(2)(h)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "cis_controls_v8"
+  clause = "Control 9.5"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-INF-005"
+title = "Enforce SMTP MTA-STS (mode: enforce), DANE TLSA, and TLS Reporting"
+domain = "infra_bgp_dns_email_pki"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-INF-004"]
+workloads_required = ["mail_server"]
+workloads_excluded = []
+probe_key = "infra.email_mta_sts_dane_tlsrpt"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Eliminates passive eavesdropping and active STARTTLS stripping attacks on inter-domain SMTP mail exchange."
+attack_primitive = "Network-level STARTTLS stripping forcing cleartext SMTP transmission of sensitive corporate email."
+remediation_summary = "Publish DNSSEC-backed DANE TLSA records, serve HTTPS /.well-known/mta-sts.txt with mode: enforce, and publish _smtp._tls TLS-RPT TXT records."
+artifact_kind = "bgp_dns_email"
+artifact_snippet = "version: STSv1\nmode: enforce\nmx: mail.example.com\nmax_age: 604800"
+verify_cmd = "curl -fsS https://mta-sts.example.com/.well-known/mta-sts.txt && dig +short TXT _smtp._tls.example.com"
+rollback_cmd = "Switch mode: testing in mta-sts.txt during MX certificate rollover diagnostics."
+source_refs = ["SRC-RFC-8461-MTASTS"]
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.24 Use of cryptography"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "gdpr"
+  clause = "Art. 32(1)(a)"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-INF-006"
+title = "Block Open SMTP Relays and Mandate Implicit TLS Submission (Port 465/587)"
+domain = "infra_bgp_dns_email_pki"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["mail_server"]
+workloads_excluded = []
+probe_key = "infra.smtp_open_relay_and_bimi"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Prevents unauthenticated spam/phishing relay abuse and cleartext mail credential capture on legacy submission ports."
+attack_primitive = "Open SMTP relay hijacking and cleartext SASL PLAIN/LOGIN credential sniffing."
+remediation_summary = "Configure Postfix smtpd_relay_restrictions = permit_sasl_authenticated, reject_unauth_destination and smtpd_tls_auth_only = yes with TLS 1.3."
+artifact_kind = "bgp_dns_email"
+artifact_snippet = "smtpd_relay_restrictions = permit_mynetworks, permit_sasl_authenticated, reject_unauth_destination\nsmtpd_tls_auth_only = yes\nsmtpd_tls_mandatory_protocols = >=TLSv1.3"
+verify_cmd = "postconf smtpd_relay_restrictions smtpd_tls_auth_only"
+rollback_cmd = "Restore backed-up /etc/postfix/main.cf and reload postfix."
+source_refs = ["SRC-RFC-8314-EMAILTLS"]
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.20 Networks security"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_171"
+  clause = "03.13.08 Data in Transit Protection"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-INF-007"
+title = "Automate Short-Lived Public TLS Certificates (<= 47 Days) with DNS CAA accounturi"
+domain = "infra_bgp_dns_email_pki"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["pki_hsm_vault"]
+workloads_excluded = []
+probe_key = "infra.acme_short_lived_caa"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Limits stolen-certificate blast window and prevents unauthorized CAs or BGP-hijacking attackers from issuing fraudulent domain certificates."
+attack_primitive = "Unauthorized CA issuance via BGP/DNS hijack or prolonged abuse of compromised long-lived TLS keys."
+remediation_summary = "Publish DNS CAA records pinned with accounturi and validationmethods=dns-01/tls-alpn-01 and automate <= 47-day ACME renewal."
+artifact_kind = "vault_pki"
+artifact_snippet = "example.com. IN CAA 0 issue \"letsencrypt.org; accounturi=https://acme-v02.api.letsencrypt.org/acme/acct/123456; validationmethods=tls-alpn-01\""
+verify_cmd = "dig +short CAA example.com"
+rollback_cmd = "Update CAA record prior to switching ACME provider or account key."
+source_refs = ["SRC-RFC-8659-CAA", "SRC-RFC-9162-CT"]
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.24 Use of cryptography"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "pci_dss_4"
+  clause = "Req. 4.2.1"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-INF-008"
+title = "Isolate Private Enterprise PKI Root CA Offline with Path-Length Sub-CA Constraints"
+domain = "infra_bgp_dns_email_pki"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "critical"
+blast_radius = "high"
+effort = "high"
+requires_quorum = true
+anti_lockout = false
+depends_on = []
+workloads_required = ["pki_hsm_vault"]
+workloads_excluded = []
+probe_key = "infra.pki_offline_root_ca"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Prevents online compromise of the enterprise Root CA private key, limiting blast radius to revocable Name-Constrained issuing Sub-CAs."
+attack_primitive = "Online Root CA key theft enabling undetectable forgery of arbitrary internal TLS, SVID, and code-signing certificates."
+remediation_summary = "Keep the Root CA air-gapped offline, sign issuing Sub-CAs with basicConstraints pathlen:0 and X.509 Name Constraints."
+artifact_kind = "vault_pki"
+artifact_snippet = "root_ca_offline = true\nsub_ca_pathlen = 0\nname_constraints_permitted_dns = [\".corp.internal\"]"
+verify_cmd = "openssl x509 -in sub-ca.pem -noout -text | grep -E 'pathlen:0|Name Constraints'"
+rollback_cmd = "Revoke compromised Sub-CA via offline Root CA CRL ceremony without replacing Root trust anchor."
+source_refs = ["SRC-RFC-5280-PKI", "SRC-NIST-FIPS-140-3"]
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.24 Use of cryptography"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_171"
+  clause = "03.13.10 Cryptographic Key Management"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "dora"
+  clause = "Art. 9(4)(d)"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-INF-009"
+title = "Store Root CA, Code-Signing, and KEK Master Keys in Non-Exportable FIPS 140-3 Level 3 HSMs"
+domain = "infra_bgp_dns_email_pki"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t5_frontier_supercluster"]
+profile = "l3_paranoid"
+severity = "critical"
+blast_radius = "high"
+effort = "high"
+requires_quorum = true
+anti_lockout = false
+depends_on = ["SW-INF-008"]
+workloads_required = ["pki_hsm_vault"]
+workloads_excluded = []
+probe_key = "infra.hsm_fips140_3_l3_keys"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Hardware tamper-responsive HSM boundaries guarantee master private keys never exist in host RAM or plaintext disk storage."
+attack_primitive = "Host memory scraping or disk snapshot exfiltration of software-stored signing and master encryption keys."
+remediation_summary = "Generate and retain all Root CA, firmware-signing, and KMS KEK keys inside FIPS 140-3 Level 3 HSMs with CKA_EXTRACTABLE=FALSE and M-of-N activation."
+artifact_kind = "vault_pki"
+artifact_snippet = "hsm_fips_level = \"140-3-L3\"\ncka_extractable = false\nm_of_n_quorum = \"2-of-3\""
+verify_cmd = "pkcs11-tool --list-objects --type privkey | grep -E 'extractable.*false|sensitive.*true'"
+rollback_cmd = "Restore HSM domain keys only via audited M-of-N split-knowledge recovery ceremony."
+source_refs = ["SRC-NIST-FIPS-140-3", "SRC-ISO-27002-2022"]
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.24 Use of cryptography"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_171"
+  clause = "03.13.11 FIPS-Validated Cryptography"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "pci_dss_4"
+  clause = "Req. 3.6.1"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-INF-010"
+title = "Harden Vault / OpenBao with HSM Auto-Unseal, Dynamic Secrets, and Zero Prod Root Tokens"
+domain = "infra_bgp_dns_email_pki"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "critical"
+blast_radius = "medium"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["pki_hsm_vault"]
+workloads_excluded = []
+probe_key = "infra.vault_auto_unseal_dynamic_secrets"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Eliminates static long-lived secrets and standing root tokens while preventing memory swapping of unsealed secret material."
+attack_primitive = "Standing Vault root token theft or swap-file memory scraping leading to enterprise-wide secret compromise."
+remediation_summary = "Set disable_mlock=false, enable HSM/KMS auto-unseal, revoke all root tokens post-bootstrap, enforce TLS 1.3 mTLS, and issue short-lived dynamic DB/cloud secrets."
+artifact_kind = "vault_pki"
+artifact_snippet = "disable_mlock = false\nui = false\nlistener \"tcp\" {\n  tls_min_version = \"tls13\"\n  tls_require_and_verify_client_cert = true\n}\nseal \"pkcs11\" { ... }"
+verify_cmd = "bao status -format=json && bao token lookup (confirm zero active root tokens)"
+rollback_cmd = "Generate temporary root token exclusively via M-of-N recovery key quorum."
+source_refs = ["SRC-VAULT-OPENBAO-HARDENING", "SRC-NIST-FIPS-140-3"]
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.5 Secure authentication"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_171"
+  clause = "03.05.10 Cryptographic Authentication Protection"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "soc2"
+  clause = "CC6.1"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-INF-011"
+title = "Enforce Vault / OpenBao Multi-Sink Fail-Closed Audit Logging and Strict Lease TTLs"
+domain = "infra_bgp_dns_email_pki"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-INF-010"]
+workloads_required = ["pki_hsm_vault"]
+workloads_excluded = []
+probe_key = "infra.vault_audit_fail_closed"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Guarantees every secret access is logged fail-closed to independent sinks and bounds stolen lease lifetime to <= 24 hours."
+attack_primitive = "Unlogged secret exfiltration or multi-week persistence via unbounded credential leases."
+remediation_summary = "Enable >= 2 independent audit devices (file + syslog/socket) with HMAC-masked secrets and enforce max_lease_ttl = \"24h\" globally."
+artifact_kind = "vault_pki"
+artifact_snippet = "default_lease_ttl = \"1h\"\nmax_lease_ttl = \"24h\"\naudit_devices = [\"file\", \"socket\"]"
+verify_cmd = "bao audit list -detailed && bao read sys/config/state/sanitized"
+rollback_cmd = "Add redundant secondary audit sink before removing degraded sink."
+source_refs = ["SRC-VAULT-OPENBAO-HARDENING", "SRC-ISO-27002-2022"]
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.15 Logging"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_171"
+  clause = "03.03.01 System Auditing"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "dora"
+  clause = "Art. 10"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-INF-012"
+title = "Monitor Certificate Transparency Logs and Enforce Automated Revocation"
+domain = "infra_bgp_dns_email_pki"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud"]
+profile = "l2_hardened"
+severity = "medium"
+blast_radius = "minimal"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["pki_hsm_vault"]
+workloads_excluded = []
+probe_key = "infra.ct_monitoring_revocation"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Detects unauthorized or misissued TLS certificates in near real time via public RFC 9162 CT logs and enforces CRL/short-lived revocation."
+attack_primitive = "Silent domain impersonation via rogue CA certificate issuance."
+remediation_summary = "Subscribe corporate domains to automated CT log alerting and enforce CRLite/short-lived cert revocation workflows."
+artifact_kind = "vault_pki"
+artifact_snippet = "ct_log_monitoring = true\nrevocation_sla_hours = 4"
+verify_cmd = "Verify CT alert monitor configuration and automated revocation runbook"
+rollback_cmd = "Purely observational alerting; zero service rollback risk."
+source_refs = ["SRC-RFC-9162-CT", "SRC-RFC-5280-PKI"]
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.16 Monitoring activities"
+  level = "recommended"
+
+  [[controls.regulations]]
+  id = "nist_csf_2"
+  clause = "DE.CM-01"
+  level = "recommended"
+
+[[controls]]
+id = "SW-INF-013"
+title = "Rotate Workload SPIFFE X.509-SVIDs Automatically (<= 24h) via Attested SPIRE Agents"
+domain = "infra_bgp_dns_email_pki"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "low"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["spiffe_spire"]
+workloads_excluded = []
+probe_key = "infra.spiffe_short_lived_svid"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Eliminates static service-to-service API keys by issuing platform-attested cryptographic workload identities with automatic short TTL rotation."
+attack_primitive = "Lateral movement using stolen long-lived static service tokens or unauthenticated internal microservices."
+remediation_summary = "Configure SPIRE server default_x509_svid_ttl <= 24h (recommended 1h) with TPM/K8s/AWS node attestation."
+artifact_kind = "vault_pki"
+artifact_snippet = "server {\n  default_x509_svid_ttl = \"1h\"\n  ca_ttl = \"24h\"\n}"
+verify_cmd = "spire-server healthcheck && grep default_x509_svid_ttl /etc/spire/server/server.conf"
+rollback_cmd = "Extend SVID TTL temporarily only during upstream CA failover."
+source_refs = ["SRC-SPIFFE-SPIRE", "SRC-RFC-5280-PKI"]
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.5 Secure authentication"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_207"
+  clause = "ZTA Cryptographic Workload Identity"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-INF-014"
+title = "Enforce Network Time Security (RFC 8915) Authenticated Time Synchronization"
+domain = "infra_bgp_dns_email_pki"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "medium"
+blast_radius = "low"
+effort = "trivial"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["pki_hsm_vault"]
+workloads_excluded = []
+probe_key = "infra.ntp_nts_authenticated"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Prevents spoofed unauthenticated NTP packets from rewinding system clocks to revive expired certificates, Kerberos tickets, or IntentSeals."
+attack_primitive = "NTP clock-skew spoofing defeating X.509 expiration, TOTP/Kerberos replay windows, and audit log forensics."
+remediation_summary = "Configure chrony with NTS-authenticated servers (`server time.cloudflare.com iburst nts`) and disable unauthenticated NTP peers."
+artifact_kind = "bgp_dns_email"
+artifact_snippet = "server time.cloudflare.com iburst nts\nserver nts.netnod.se iburst nts\nntsdumpdir /var/lib/chrony"
+verify_cmd = "chronyc -N authdata"
+rollback_cmd = "Restore /etc/chrony/chrony.conf and restart chronyd."
+source_refs = ["SRC-RFC-8915-NTS"]
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.17 Clock synchronization"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_171"
+  clause = "03.03.07 System Time Synchronization"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "pci_dss_4"
+  clause = "Req. 10.6.1"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-INF-015"
+title = "Enable Hybrid Post-Quantum TLS 1.3 Key Exchange (X25519MLKEM768 / FIPS 203)"
+domain = "infra_bgp_dns_email_pki"
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["pki_hsm_vault"]
+workloads_excluded = []
+probe_key = "infra.pqc_hybrid_tls_mlkem"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Protects long-lived confidential communications against Harvest-Now-Decrypt-Later quantum cryptanalysis while retaining classical X25519 security."
+attack_primitive = "Passive nation-state TLS traffic recording for future cryptographically relevant quantum computer decryption."
+remediation_summary = "Configure TLS 1.3 listeners (OpenSSL 3.5+/BoringSSL/rustls/NGINX) to prefer X25519MLKEM768 ahead of classical X25519."
+artifact_kind = "vault_pki"
+artifact_snippet = "ssl_protocols TLSv1.3;\nssl_ecdh_curve X25519MLKEM768:X25519:prime256v1;"
+verify_cmd = "openssl s_client -connect 127.0.0.1:443 -groups X25519MLKEM768 </dev/null 2>&1 | grep 'Server Temp Key'"
+rollback_cmd = "Retain X25519 fallback in ssl_ecdh_curve for legacy TLS 1.3 clients."
+source_refs = ["SRC-NIST-FIPS-203-MLKEM", "SRC-RFC-8446-TLS13"]
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.24 Use of cryptography"
+  level = "recommended"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "SC-13"
+  level = "recommended"
+
+[[controls]]
+id = "SW-INF-016"
+title = "Enable Quantum-Resistant Dual-Signature / ML-DSA or LMS/XMSS Code-Signing Readiness"
+domain = "infra_bgp_dns_email_pki"
+tiers = ["t0_bare_metal_mcu", "t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t5_frontier_supercluster"]
+profile = "l3_paranoid"
+severity = "high"
+blast_radius = "medium"
+effort = "high"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["pki_hsm_vault"]
+workloads_excluded = []
+probe_key = "infra.pqc_mldsa_code_signing_ready"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Prepares long-lived silicon, firmware, and software update roots of trust for CNSA 2.0 quantum-resistant verification timelines."
+attack_primitive = "Future quantum forgery of classical ECDSA/RSA firmware and software signing keys embedded in long-lifecycle hardware."
+remediation_summary = "Adopt dual-signature signing (Ed25519/ECDSA + NIST FIPS 204 ML-DSA-65/87 or SP 800-208 LMS/XMSS) in release and firmware pipelines."
+artifact_kind = "vault_pki"
+artifact_snippet = "code_signing_pqc_algorithm = \"ML-DSA-65\"\nhybrid_classical_algorithm = \"Ed25519\""
+verify_cmd = "Verify firmware/release manifest includes ML-DSA or LMS/XMSS detached signature"
+rollback_cmd = "Keep classical Ed25519/ECDSA co-signature during migration window."
+source_refs = ["SRC-NIST-FIPS-204-MLDSA", "SRC-ISO-27002-2022"]
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.24 Use of cryptography"
+  level = "recommended"
+
+  [[controls.regulations]]
+  id = "eu_cra"
+  clause = "Annex I Part I §2(e)"
+  level = "recommended"

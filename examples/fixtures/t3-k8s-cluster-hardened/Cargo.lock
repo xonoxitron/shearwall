@@ -1,0 +1,4 @@
+version = 4
+[[package]]
+name = "k8s-cluster-hardened"
+version = "2.0.0"

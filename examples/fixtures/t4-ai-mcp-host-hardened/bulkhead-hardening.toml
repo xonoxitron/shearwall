@@ -1,0 +1,3 @@
+[daemon]
+mode = "enforce"
+ebpf_mode = "strict"

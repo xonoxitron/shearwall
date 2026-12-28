@@ -10,8 +10,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
 use serde::{Deserialize, Serialize};
 use shearwall_core::{
-    blake3_hex, canonical_json, domain_digest, sha256_hex, BlastRadius, ControlDisposition,
-    HardeningPlaybook,
+    blake3_hex, canonical_json, domain_digest, sha256_hex, ArtifactFormat, BlastRadius,
+    ControlDisposition, HardeningPlaybook,
 };
 
 use crate::canary::{quorum_required_controls, IntentSeal, SshCanaryConfig, SshCanaryGuard};
@@ -106,8 +106,12 @@ pub struct CommitOptions {
     pub ssh_canary: SshCanaryConfig,
     /// Optional human quorum [`IntentSeal`] authorizing irreversible or SL5 controls.
     pub intent_seal: Option<IntentSeal>,
-    /// Optional allowlist of trusted Ed25519 verifying keys for [`IntentSeal`] verification.
+    /// Mandatory pinned allowlist of trusted Ed25519 verifying keys for [`IntentSeal`] verification
+    /// whenever irreversible or quorum-gated controls are committed (fail-closed P0-2 invariant).
     pub trusted_quorum_keys: Option<Vec<VerifyingKey>>,
+    /// Explicitly permits self-embedded quorum keys ONLY for non-production sandbox testing;
+    /// stamped visibly as `"insecure_dev"` inside the signed receipt.
+    pub allow_insecure_dev_quorum: bool,
     /// Optional explicit planned writes overriding default remediation artifact path mapping.
     pub explicit_writes: Option<Vec<PlannedFileWrite>>,
     /// Optional deterministic commit timestamp (UNIX epoch seconds).
@@ -124,6 +128,8 @@ struct ReceiptSigningPayload<'a> {
     applied_control_ids: &'a [String],
     anti_lockout_guard_status: &'a str,
     quorum_seal_blake3: &'a Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    quorum_trust_mode: Option<&'a str>,
     file_records: &'a [FileJournalRecord],
 }
 
@@ -145,6 +151,9 @@ pub struct SignedReceipt {
     /// Optional canonical `BLAKE3` digest of the verified [`IntentSeal`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub quorum_seal_blake3: Option<String>,
+    /// Optional quorum trust verification mode (`"trusted_keyset"` or `"insecure_dev"`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quorum_trust_mode: Option<String>,
     /// Per-file pre-state and post-state cryptographic hashes and backup blob references.
     pub file_records: Vec<FileJournalRecord>,
     /// Canonical RFC 8785 JCS `BLAKE3` digest over the unsigned receipt payload.
@@ -256,25 +265,38 @@ impl TransactionEngine {
         // 1. Enforce SSH anti-lockout canary guard.
         let canary_status = SshCanaryGuard::evaluate(playbook, &opts.ssh_canary, root_dir)?;
 
-        // 2. Enforce irreversible hardware / SL5 human quorum gate.
+        // 2. Enforce irreversible hardware / SL5 human quorum gate (P0-2 fail-closed!).
         let required_quorum = quorum_required_controls(playbook);
-        let quorum_seal_blake3 = if !required_quorum.is_empty() {
+        let (quorum_seal_blake3, quorum_trust_mode) = if !required_quorum.is_empty() {
             let Some(seal) = &opts.intent_seal else {
                 return Err(TxnError::QuorumRequired {
                     controls: required_quorum,
                     reason: String::from(
-                        "playbook contains irreversible or SL5 quorum controls; supply verified IntentSeal",
+                        "playbook contains irreversible or SL5 quorum controls; supply verified IntentSeal/v1",
                     ),
                 });
             };
-            seal.verify(
-                &playbook_blake3,
-                &required_quorum,
-                opts.trusted_quorum_keys.as_deref(),
-            )?;
-            Some(seal.canonical_blake3()?)
+            let trusted_keys = opts
+                .trusted_quorum_keys
+                .as_deref()
+                .filter(|keys| !keys.is_empty());
+            if trusted_keys.is_none() && !opts.allow_insecure_dev_quorum {
+                return Err(TxnError::QuorumRequired {
+                    controls: required_quorum,
+                    reason: String::from(
+                        "refusing untrusted self-signed IntentSeal: supply --trusted-quorum-keys <FILE> (or explicit --insecure-dev-quorum for local sandbox tests)",
+                    ),
+                });
+            }
+            seal.verify(&playbook_blake3, &required_quorum, trusted_keys)?;
+            let mode = if trusted_keys.is_some() {
+                String::from("trusted_keyset")
+            } else {
+                String::from("insecure_dev")
+            };
+            (Some(seal.canonical_blake3()?), Some(mode))
         } else {
-            None
+            (None, None)
         };
 
         // 3. Resolve all planned writes and pre-validate scoped paths before mutating disk.
@@ -353,6 +375,7 @@ impl TransactionEngine {
             applied_control_ids: &applied_controls,
             anti_lockout_guard_status: &canary_status.status_summary,
             quorum_seal_blake3: &quorum_seal_blake3,
+            quorum_trust_mode: quorum_trust_mode.as_deref(),
             file_records: &file_records,
         };
         let canon = canonical_json(&unsigned)?;
@@ -371,6 +394,7 @@ impl TransactionEngine {
             applied_control_ids: applied_controls,
             anti_lockout_guard_status: canary_status.status_summary,
             quorum_seal_blake3,
+            quorum_trust_mode,
             file_records,
             payload_blake3,
             payload_sha256,
@@ -407,6 +431,7 @@ impl TransactionEngine {
             applied_control_ids: &receipt.applied_control_ids,
             anti_lockout_guard_status: &receipt.anti_lockout_guard_status,
             quorum_seal_blake3: &receipt.quorum_seal_blake3,
+            quorum_trust_mode: receipt.quorum_trust_mode.as_deref(),
             file_records: &receipt.file_records,
         };
         let canon = canonical_json(&unsigned)?;
@@ -628,43 +653,27 @@ pub fn derive_planned_writes(playbook: &HardeningPlaybook) -> Vec<PlannedFileWri
 }
 
 fn map_format_to_relative_path(target_format: &str) -> String {
-    match target_format.trim().to_ascii_lowercase().as_str() {
-        "sysctl" | "sysctl_conf" => String::from("etc/sysctl.d/99-shearwall.conf"),
-        "sshd" | "sshd_config" => String::from("etc/ssh/sshd_config.d/99-shearwall.conf"),
-        "nftables" | "nftables_rules" => String::from("etc/nftables.d/99-shearwall.conf"),
-        "systemd" | "systemd_dropin" => String::from("etc/systemd/system/99-shearwall.conf"),
-        "sdkconfig" | "esp_sdkconfig" => String::from("firmware/sdkconfig.defaults"),
-        "zephyr" | "zephyr_prj_conf" => String::from("firmware/prj.conf"),
-        "lwip" | "lwipopts" => String::from("firmware/lwipopts.h"),
-        "mbedtls" | "mbedtls_config" => String::from("firmware/mbedtls_config.h"),
-        "hardening_policy" | "c_headers" => String::from("firmware/hardening_policy.h"),
-        "k8s" | "kubernetes" => String::from("k8s/99-shearwall-policy.yaml"),
-        "dockerfile" => String::from("container/Dockerfile.shearwall"),
-        "terraform" => String::from("cloud/99-shearwall.tf"),
-        "redfish" => String::from("hpc/redfish-hardening.json"),
-        "slurm" => String::from("hpc/slurm-shearwall.conf"),
-        "opensm" | "infiniband" => String::from("hpc/opensm-partitions.conf"),
-        "caplock" => String::from("suite/caplock.toml"),
-        "bulkhead" => String::from("suite/bulkhead-hardening.toml"),
-        other => {
-            let safe: String = other
-                .chars()
-                .map(|c| {
-                    if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
-                        c
-                    } else {
-                        '_'
-                    }
-                })
-                .collect();
-            let slug = if safe.is_empty() {
-                String::from("policy")
-            } else {
-                safe
-            };
-            format!("etc/shearwall/{slug}.conf")
-        }
+    if let Ok(fmt) = ArtifactFormat::from_slug(target_format) {
+        return fmt.canonical_relative_path().to_string();
     }
+    let safe: String = target_format
+        .trim()
+        .to_ascii_lowercase()
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    let slug = if safe.is_empty() {
+        String::from("policy")
+    } else {
+        safe
+    };
+    format!("etc/shearwall/{slug}.conf")
 }
 
 fn receipt_signing_message(payload_blake3: &str, payload_sha256: &str) -> Vec<u8> {

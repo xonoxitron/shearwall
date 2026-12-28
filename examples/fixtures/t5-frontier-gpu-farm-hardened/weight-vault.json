@@ -1,0 +1,11 @@
+{
+  "weight_vault_centralized": true,
+  "m_of_n_hsm_tpi_enforced": true,
+  "egress_bandwidth_shaped": true,
+  "sl5_airgap_supply_chain_verified": true,
+  "spiffe_hardware_attested": true,
+  "worm_insider_telemetry_active": true,
+  "lustre_ssk_fscrypt_enabled": true,
+  "nvmeof_tls13_dhchap": true,
+  "ceph_msgr2_secure_dmcrypt": true
+}

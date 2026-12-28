@@ -1,14 +1,17 @@
-//! Target 17 (Standalone Air-Gapped HTML+SVG Artifacts):
+//! Target 17 & 20 (Standalone Air-Gapped HTML+SVG Artifacts):
 //! - `DashboardHtml`: Zero-JS, zero-CDN Dark/Light Responsive Executive & Engineering Dashboard.
 //! - `DossierHtml`: Archival Print-Ready `@media print` Technical Assurance Dossier with Product
 //!   Provenance, Chain-of-Custody Merkle Digests, Clause-Level RTM, Justification Ledger, and
 //!   Temporal Hardening Velocity (`SnapshotDiff`).
+//! - `AttackSimHtml` / `AttackSimJson`: Standalone Zero-JS Inline-SVG Exploit-Chain Kill Graph
+//!   and Exact Minimum Control Cut ROI Report.
 
+use std::collections::BTreeSet;
 use std::fmt::Write;
 
 use shearwall_core::{
-    build_evidence_bundle, ClauseVerdict, ControlDisposition, ControlVerdict, CoverageStatus,
-    PostureGrade, SnapshotDiff,
+    build_evidence_bundle, AttackSimReport, ClauseVerdict, ControlDisposition, ControlVerdict,
+    CoverageStatus, EvaluatedChain, PostureGrade, Severity, SnapshotDiff,
 };
 
 use crate::error::EmitError;
@@ -291,6 +294,15 @@ pub fn emit_dashboard_html(ctx: &EmitContext<'_>) -> Result<EmittedArtifact, Emi
     let _ = writeln!(out, "<div class=\"svg-wrap\">");
     out.push_str(&render_domain_bars_svg(ctx));
     let _ = writeln!(out, "</div>");
+
+    // Optional Embedded Exploit-Chain Kill Graph & Exact Min-Cut Summary Card
+    if let Some(sim) = ctx.attack_sim {
+        let _ = writeln!(
+            out,
+            "<h2>Exploit-Chain Kill Graph &amp; Exact Minimum Control Cut</h2>"
+        );
+        render_attack_sim_summary_card(&mut out, sim);
+    }
 
     // Regulatory Coverage Heatmap
     let _ = writeln!(out, "<h2>Global Regulatory Coverage Heatmap</h2>");
@@ -746,6 +758,15 @@ pub fn emit_dossier_html(ctx: &EmitContext<'_>) -> Result<EmittedArtifact, EmitE
         );
     }
 
+    // Optional Section 5b: Exploit-Chain Reachability & Minimum Control Cut Evidence
+    if let Some(sim) = ctx.attack_sim {
+        let _ = writeln!(
+            out,
+            "<h2>5b. Exploit-Chain Kill Graph &amp; Exact Minimum Control Cut</h2>"
+        );
+        render_attack_sim_summary_card(&mut out, sim);
+    }
+
     // Section 6: Primary Technical Literature & Normative References
     let sources = collect_unique_sources(ctx);
     if !sources.is_empty() {
@@ -981,5 +1002,610 @@ const fn verdict_badge_class(v: ControlVerdict) -> &'static str {
         ControlVerdict::Partial | ControlVerdict::ManualVerify => "b-warn",
         ControlVerdict::Fail => "b-fail",
         ControlVerdict::NotApplicable => "b-na",
+    }
+}
+
+const fn severity_badge_class(sev: Severity) -> &'static str {
+    match sev {
+        Severity::Critical => "b-fail",
+        Severity::High => "b-warn",
+        Severity::Medium => "b-mint",
+        Severity::Low | Severity::Info => "b-na",
+    }
+}
+
+/// 20a. Emits a standalone, zero-JS, zero-CDN Dark/Light Responsive HTML + Inline Vector SVG
+/// Exploit-Chain Kill Graph & Exact Minimum Control Cut report (`shearwall-attack-sim.html`).
+pub fn emit_attack_sim_html(
+    ctx: &EmitContext<'_>,
+    sim: &AttackSimReport,
+) -> Result<EmittedArtifact, EmitError> {
+    let min_cut_set: BTreeSet<&str> = sim
+        .min_cut
+        .selected_controls
+        .iter()
+        .map(|a| a.control_id.as_str())
+        .collect();
+
+    let mut out = String::with_capacity(24_576);
+    let _ = writeln!(out, "<!DOCTYPE html>");
+    let _ = writeln!(out, "<html lang=\"en\">");
+    let _ = writeln!(out, "<head>");
+    let _ = writeln!(out, "<meta charset=\"utf-8\">");
+    let _ = writeln!(
+        out,
+        "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+    );
+    let _ = writeln!(
+        out,
+        "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:;\">"
+    );
+    let _ = writeln!(
+        out,
+        "<title>SHEARWALL Exploit-Chain Kill Graph - {}</title>",
+        html_escape(&ctx.snapshot.collector.target_label)
+    );
+    let _ = writeln!(out, "<style>{SHARED_THEME_CSS}{PRINT_DOSSIER_CSS}</style>");
+    let _ = writeln!(out, "</head>");
+    let _ = writeln!(out, "<body><div class=\"container\">");
+
+    let _ = writeln!(out, "<header class=\"hero\">");
+    let _ = writeln!(out, "<div>");
+    let _ = writeln!(
+        out,
+        "<div class=\"eyebrow\">SHEARWALL EXPLOIT-CHAIN KILL GRAPH &amp; EXACT MINIMUM CONTROL CUT</div>"
+    );
+    let _ = writeln!(
+        out,
+        "<h1>{}</h1>",
+        html_escape(&ctx.snapshot.collector.target_label)
+    );
+    let _ = writeln!(out, "<div class=\"meta-row\">");
+    let _ = writeln!(
+        out,
+        "<span class=\"chip\">{}</span>",
+        html_escape(sim.tier.display_name())
+    );
+    let _ = writeln!(
+        out,
+        "<span class=\"chip\">Mode: {}</span>",
+        if sim.strict_unverified {
+            "strict-unverified (fail-closed)"
+        } else {
+            "confirmed-only"
+        }
+    );
+    let _ = writeln!(
+        out,
+        "<span class=\"chip\">Solver: {}</span>",
+        html_escape(&sim.min_cut.solver_mode)
+    );
+    let _ = writeln!(
+        out,
+        "<span class=\"chip\">BLAKE3: {}</span>",
+        html_escape(&short_digest(&sim.snapshot_blake3, 16))
+    );
+    let _ = writeln!(
+        out,
+        "<span class=\"chip\">UTC: {}</span>",
+        html_escape(&format_unix_iso8601(ctx.effective_timestamp()))
+    );
+    let _ = writeln!(out, "</div></div>");
+    out.push_str(&render_attack_risk_badge_svg(sim));
+    let _ = writeln!(out, "</header>");
+
+    // KPI Cards
+    let _ = writeln!(out, "<section class=\"kpi-grid\">");
+    render_kpi_card(
+        &mut out,
+        "Reachable Kill Chains",
+        &format!("{} / {}", sim.reachable_chains_count, sim.applicable_chains),
+        if sim.reachable_chains_count > 0 {
+            "b-fail"
+        } else {
+            "b-ok"
+        },
+    );
+    render_kpi_card(
+        &mut out,
+        "Critical / High Reachable",
+        &format!(
+            "{} Crit / {} High",
+            sim.reachable_critical_count, sim.reachable_high_count
+        ),
+        if sim.reachable_critical_count > 0 {
+            "b-fail"
+        } else if sim.reachable_high_count > 0 {
+            "b-warn"
+        } else {
+            "b-ok"
+        },
+    );
+    render_kpi_card(
+        &mut out,
+        "CISA KEV Reachable",
+        &format!("{} chains", sim.reachable_kev_count),
+        if sim.reachable_kev_count > 0 {
+            "b-fail"
+        } else {
+            "b-ok"
+        },
+    );
+    render_kpi_card(
+        &mut out,
+        "Exact Min-Cut Size",
+        &format!(
+            "{} controls -> severs {}/{}",
+            sim.min_cut.selected_controls.len(),
+            sim.min_cut.chains_severed,
+            sim.min_cut.chains_total_reachable
+        ),
+        "b-mint",
+    );
+    render_kpi_card(
+        &mut out,
+        "Clauses Unlocked by Cut",
+        &format!("{} reg clauses", sim.min_cut.regulatory_clauses_unlocked),
+        "b-ok",
+    );
+    let _ = writeln!(out, "</section>");
+
+    // Inline SVG Stepwise ROI Risk-Collapse Curve
+    let _ = writeln!(
+        out,
+        "<h2>1. Stepwise Minimum-Cut Risk-Collapse Curve (ROI)</h2>"
+    );
+    let _ = writeln!(out, "<div class=\"svg-wrap\">");
+    out.push_str(&render_roi_curve_svg(sim));
+    let _ = writeln!(out, "</div>");
+
+    // Exact Minimum Control Cut Table
+    let _ = writeln!(out, "<h2>2. Exact Minimum Control Cut Plan</h2>");
+    if sim.min_cut.selected_controls.is_empty() {
+        let _ = writeln!(
+            out,
+            "<div class=\"card\"><span class=\"badge b-ok\">ZERO REACHABLE PATHS</span> Every applicable exploit chain for this compute tier is already blocked by active verified controls.</div>"
+        );
+    } else {
+        let _ = writeln!(
+            out,
+            "<table><thead><tr><th>Rank</th><th>Control ID</th><th>Title</th><th>Severity</th><th>Blast / Effort</th><th>Chains Severed</th><th>Risk Cut</th><th>Remaining</th><th>Regulations Advanced</th></tr></thead><tbody>"
+        );
+        for act in &sim.min_cut.selected_controls {
+            let sev_cls = severity_badge_class(act.severity);
+            let _ = writeln!(
+                out,
+                "<tr><td class=\"mono\">#{}</td><td class=\"mono\"><strong>{}</strong></td><td>{}</td><td><span class=\"badge {sev_cls}\">{}</span></td><td class=\"mono\">{} / {}</td><td class=\"mono\">{}</td><td class=\"mono\">-{} bps</td><td class=\"mono\">{} chains ({} bps)</td><td class=\"mono\">{}</td></tr>",
+                act.rank,
+                html_escape(&act.control_id),
+                html_escape(&act.title),
+                html_escape(&act.severity.slug().to_ascii_uppercase()),
+                act.blast_radius.score(),
+                act.effort_score,
+                html_escape(&act.chains_severed_incrementally.join(", ")),
+                act.risk_reduction_bps,
+                act.cumulative_chains_remaining,
+                act.cumulative_residual_risk_bps,
+                html_escape(&if act.regulations_advanced.is_empty() {
+                    String::from("-")
+                } else {
+                    act.regulations_advanced.join(", ")
+                }),
+            );
+        }
+        let _ = writeln!(out, "</tbody></table>");
+    }
+
+    // Per-Chain Inline SVG Kill Graphs
+    let _ = writeln!(
+        out,
+        "<h2>3. Exploit-Chain Kill Graphs (Crimson = Open Hop, Emerald Dashed = Min-Cut Barrier)</h2>"
+    );
+    if sim.chains.is_empty() {
+        let _ = writeln!(
+            out,
+            "<div class=\"card\">No exploit chains apply to tier {}.</div>",
+            html_escape(sim.tier.display_name())
+        );
+    } else {
+        for chain in &sim.chains {
+            let status_badge = if chain.reachable {
+                "<span class=\"badge b-fail\">REACHABLE</span>"
+            } else {
+                "<span class=\"badge b-ok\">BLOCKED</span>"
+            };
+            let sev_cls = severity_badge_class(chain.severity);
+            let kev_badge = if chain.cisa_kev {
+                " <span class=\"badge b-fail\">CISA KEV</span>"
+            } else {
+                ""
+            };
+            let _ = writeln!(out, "<div class=\"card\" style=\"margin-bottom:14px;\">");
+            let _ = writeln!(
+                out,
+                "<div style=\"display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center;\">\
+                 <div><strong class=\"mono\">{}</strong> {} {} <span class=\"badge {sev_cls}\">{}</span>{kev_badge}</div>\
+                 <div class=\"mono\" style=\"font-size:12px;color:var(--ink2);\">Risk: {} bps | CVEs: {}</div>\
+                 </div>",
+                html_escape(&chain.chain_id),
+                html_escape(&chain.name),
+                status_badge,
+                html_escape(&chain.severity.slug().to_ascii_uppercase()),
+                chain.risk_bps,
+                html_escape(&if chain.cve_refs.is_empty() {
+                    String::from("none")
+                } else {
+                    chain.cve_refs.join(", ")
+                })
+            );
+            let _ = writeln!(
+                out,
+                "<p style=\"margin:6px 0 10px 0;color:var(--ink2);font-size:12.5px;\">{} <strong>Terminal Impact:</strong> {}</p>",
+                html_escape(&chain.summary),
+                html_escape(&chain.terminal_impact)
+            );
+            let _ = writeln!(out, "<div class=\"svg-wrap\">");
+            out.push_str(&render_chain_kill_graph_svg(chain, &min_cut_set));
+            let _ = writeln!(out, "</div>");
+            if !chain.blocked_by_controls.is_empty() {
+                let _ = writeln!(
+                    out,
+                    "<div style=\"margin-top:8px;font-size:11.5px;color:var(--emerald);\"><strong>Active Blocking Controls:</strong> <code>{}</code></div>",
+                    html_escape(&chain.blocked_by_controls.join(", "))
+                );
+            } else if !chain.candidate_cuts.is_empty() {
+                let _ = writeln!(
+                    out,
+                    "<div style=\"margin-top:8px;font-size:11.5px;color:var(--mint);\"><strong>Single-Control Cut Candidates:</strong> <code>{}</code></div>",
+                    html_escape(&chain.candidate_cuts.join(", "))
+                );
+            }
+            let _ = writeln!(out, "</div>");
+        }
+    }
+
+    let _ = writeln!(
+        out,
+        "<footer>Generated offline by SHEARWALL v{} | Exploit-Chain Kill Graph &amp; Exact Minimum Control Cut | Zero JavaScript | Zero External CDN Requests | Snapshot BLAKE3: <span class=\"mono\">{}</span></footer>",
+        html_escape(&ctx.tool_version),
+        html_escape(&sim.snapshot_blake3)
+    );
+    let _ = writeln!(out, "</div></body></html>");
+
+    Ok(EmittedArtifact::new(
+        EmitTarget::AttackSimHtml,
+        "shearwall-attack-sim.html",
+        None,
+        "text/html",
+        out,
+    ))
+}
+
+/// 20b. Emits the canonical machine-readable [`AttackSimReport`] JSON artifact
+/// (`shearwall-attack-sim.json`).
+pub fn emit_attack_sim_json(sim: &AttackSimReport) -> Result<EmittedArtifact, EmitError> {
+    let json = serde_json::to_string_pretty(sim)?;
+    Ok(EmittedArtifact::new(
+        EmitTarget::AttackSimJson,
+        "shearwall-attack-sim.json",
+        None,
+        "application/json",
+        json,
+    ))
+}
+
+fn render_attack_sim_summary_card(out: &mut String, sim: &AttackSimReport) {
+    let min_cut_set: BTreeSet<&str> = sim
+        .min_cut
+        .selected_controls
+        .iter()
+        .map(|a| a.control_id.as_str())
+        .collect();
+    let badge_cls = if sim.reachable_chains_count == 0 {
+        "b-ok"
+    } else if sim.reachable_critical_count > 0 {
+        "b-fail"
+    } else {
+        "b-warn"
+    };
+    let _ = writeln!(out, "<div class=\"card\">");
+    let _ = writeln!(
+        out,
+        "<div style=\"display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px;\">\
+         <span class=\"badge {badge_cls}\">{} / {} REACHABLE CHAINS</span>\
+         <span class=\"chip\">{} Critical / {} High / {} KEV</span>\
+         <span class=\"chip\">Exact Min-Cut: {} controls sever {}/{} chains</span>\
+         <span class=\"chip\">Solver: {}</span>\
+         </div>",
+        sim.reachable_chains_count,
+        sim.applicable_chains,
+        sim.reachable_critical_count,
+        sim.reachable_high_count,
+        sim.reachable_kev_count,
+        sim.min_cut.selected_controls.len(),
+        sim.min_cut.chains_severed,
+        sim.min_cut.chains_total_reachable,
+        html_escape(&sim.min_cut.solver_mode)
+    );
+    if !sim.min_cut.selected_controls.is_empty() {
+        let _ = writeln!(
+            out,
+            "<div class=\"svg-wrap\" style=\"margin-bottom:10px;\">"
+        );
+        out.push_str(&render_roi_curve_svg(sim));
+        let _ = writeln!(out, "</div>");
+    }
+    for chain in sim.chains.iter().filter(|c| c.reachable).take(3) {
+        let _ = writeln!(
+            out,
+            "<div style=\"margin-top:8px;\"><strong class=\"mono\">{}</strong> {} <span class=\"badge b-fail\">REACHABLE</span></div>",
+            html_escape(&chain.chain_id),
+            html_escape(&chain.name)
+        );
+        let _ = writeln!(out, "<div class=\"svg-wrap\" style=\"margin-top:4px;\">");
+        out.push_str(&render_chain_kill_graph_svg(chain, &min_cut_set));
+        let _ = writeln!(out, "</div>");
+    }
+    let _ = writeln!(out, "</div>");
+}
+
+fn render_attack_risk_badge_svg(sim: &AttackSimReport) -> String {
+    let (stroke, label, sub) = if sim.reachable_chains_count == 0 {
+        ("#34D399", "0 PATHS", "ALL BLOCKED")
+    } else if sim.reachable_critical_count > 0 {
+        ("#F87171", "CRITICAL", "KILL PATH OPEN")
+    } else {
+        ("#F59E0B", "EXPOSED", "PATH OPEN")
+    };
+    format!(
+        "<svg width=\"164\" height=\"164\" viewBox=\"0 0 164 164\" role=\"img\" aria-label=\"Reachable exploit chains {} of {}\">\
+         <title>Exploit-Chain Reachability: {} of {}</title>\
+         <circle cx=\"82\" cy=\"82\" r=\"64\" fill=\"none\" stroke=\"var(--bg2)\" stroke-width=\"14\"/>\
+         <circle cx=\"82\" cy=\"82\" r=\"64\" fill=\"none\" stroke=\"{stroke}\" stroke-width=\"14\"/>\
+         <text x=\"82\" y=\"72\" text-anchor=\"middle\" fill=\"var(--ink)\" font-size=\"28\" font-weight=\"700\" font-family=\"var(--font-mono)\">{}/{}</text>\
+         <text x=\"82\" y=\"96\" text-anchor=\"middle\" fill=\"{stroke}\" font-size=\"12\" font-weight=\"700\" font-family=\"var(--font-mono)\">{label}</text>\
+         <text x=\"82\" y=\"114\" text-anchor=\"middle\" fill=\"var(--ink2)\" font-size=\"10\" font-family=\"var(--font-mono)\">{sub}</text>\
+         </svg>",
+        sim.reachable_chains_count,
+        sim.applicable_chains,
+        sim.reachable_chains_count,
+        sim.applicable_chains,
+        sim.reachable_chains_count,
+        sim.applicable_chains
+    )
+}
+
+fn render_roi_curve_svg(sim: &AttackSimReport) -> String {
+    let pts = &sim.min_cut.stepwise_roi_curve;
+    if pts.len() <= 1 {
+        return String::from(
+            "<svg width=\"680\" height=\"64\" viewBox=\"0 0 680 64\" role=\"img\"><title>Zero Reachable Risk</title><text x=\"12\" y=\"36\" fill=\"#34D399\" font-size=\"13\" font-family=\"var(--font-mono)\">0 reachable exploit chains - residual risk is already 0 bps.</text></svg>",
+        );
+    }
+
+    let w = 740.0_f64;
+    let h = 190.0_f64;
+    let left = 64.0_f64;
+    let right = 708.0_f64;
+    let top = 24.0_f64;
+    let bottom = 148.0_f64;
+    let plot_w = right - left;
+    let plot_h = bottom - top;
+    let max_risk = f64::from(sim.total_reachable_risk_bps.max(1));
+    let max_step = (pts.len() - 1).max(1) as f64;
+
+    let mut poly_points = String::new();
+    let mut svg = String::with_capacity(2048);
+    let _ = writeln!(
+        svg,
+        "<svg width=\"100%\" viewBox=\"0 0 {w:.0} {h:.0}\" role=\"img\" aria-label=\"Stepwise minimum-cut risk-collapse curve\">"
+    );
+    let _ = writeln!(
+        svg,
+        "<title>Stepwise Minimum-Cut Risk-Collapse Curve</title>"
+    );
+    // Axes
+    let _ = writeln!(
+        svg,
+        "<line x1=\"{left:.1}\" y1=\"{top:.1}\" x2=\"{left:.1}\" y2=\"{bottom:.1}\" stroke=\"var(--border-strong)\" stroke-width=\"1.5\"/>"
+    );
+    let _ = writeln!(
+        svg,
+        "<line x1=\"{left:.1}\" y1=\"{bottom:.1}\" x2=\"{right:.1}\" y2=\"{bottom:.1}\" stroke=\"var(--border-strong)\" stroke-width=\"1.5\"/>"
+    );
+    let _ = writeln!(
+        svg,
+        "<text x=\"8\" y=\"{:.1}\" fill=\"var(--ink2)\" font-size=\"10.5\" font-family=\"var(--font-mono)\">{} bps</text>",
+        top + 4.0,
+        sim.total_reachable_risk_bps
+    );
+    let _ = writeln!(
+        svg,
+        "<text x=\"28\" y=\"{:.1}\" fill=\"var(--ink2)\" font-size=\"10.5\" font-family=\"var(--font-mono)\">0 bps</text>",
+        bottom + 4.0
+    );
+
+    let mut coords: Vec<(f64, f64)> = Vec::with_capacity(pts.len());
+    for pt in pts {
+        let x = left + (pt.step as f64 / max_step) * plot_w;
+        let y = bottom - (f64::from(pt.residual_risk_bps) / max_risk) * plot_h;
+        coords.push((x, y));
+        let _ = write!(poly_points, "{x:.1},{y:.1} ");
+    }
+
+    let _ = writeln!(
+        svg,
+        "<polyline fill=\"none\" stroke=\"#2DD4BF\" stroke-width=\"3\" points=\"{}\"/>",
+        poly_points.trim()
+    );
+
+    for (pt, (x, y)) in pts.iter().zip(coords.iter()) {
+        let dot_fill = if pt.reachable_chains == 0 {
+            "#34D399"
+        } else if pt.step == 0 {
+            "#F87171"
+        } else {
+            "#2DD4BF"
+        };
+        let _ = writeln!(
+            svg,
+            "<circle cx=\"{x:.1}\" cy=\"{y:.1}\" r=\"5\" fill=\"{dot_fill}\" stroke=\"var(--bg0)\" stroke-width=\"1.5\"/>"
+        );
+        let label = pt.applied_control_id.as_deref().unwrap_or("Start");
+        let _ = writeln!(
+            svg,
+            "<text x=\"{x:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"var(--ink2)\" font-size=\"10\" font-family=\"var(--font-mono)\">{}</text>",
+            bottom + 18.0,
+            html_escape(label)
+        );
+        let _ = writeln!(
+            svg,
+            "<text x=\"{x:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"var(--ink)\" font-size=\"10\" font-family=\"var(--font-mono)\">{}c ({}%)</text>",
+            (y - 10.0).max(12.0),
+            pt.reachable_chains,
+            pt.risk_eliminated_pct
+        );
+    }
+
+    let _ = writeln!(svg, "</svg>");
+    svg
+}
+
+fn render_chain_kill_graph_svg(chain: &EvaluatedChain, min_cut_set: &BTreeSet<&str>) -> String {
+    let stage_count = chain.stages.len().max(1);
+    let box_w = 186usize;
+    let gap = 36usize;
+    let margin = 16usize;
+    let total_w = margin * 2 + stage_count * box_w + stage_count.saturating_sub(1) * gap;
+    let total_h = 116usize;
+
+    let mut svg = String::with_capacity(2048);
+    let _ = writeln!(
+        svg,
+        "<svg width=\"100%\" viewBox=\"0 0 {total_w} {total_h}\" role=\"img\" aria-label=\"Kill graph for {}\">",
+        html_escape(&chain.chain_id)
+    );
+    let _ = writeln!(
+        svg,
+        "<title>{}: {}</title>",
+        html_escape(&chain.chain_id),
+        html_escape(&chain.name)
+    );
+
+    for (idx, st) in chain.stages.iter().enumerate() {
+        let x = margin + idx * (box_w + gap);
+        let y = 16usize;
+        let box_h = 84usize;
+
+        let cut_here: Vec<&str> = st
+            .single_control_cuts
+            .iter()
+            .filter(|id| min_cut_set.contains(id.as_str()))
+            .map(String::as_str)
+            .collect();
+
+        let (stroke, fill, status_txt) = if !st.open {
+            ("#34D399", "rgba(52,211,153,0.10)", "BLOCKED")
+        } else if !cut_here.is_empty() {
+            ("#2DD4BF", "rgba(248,113,113,0.12)", "OPEN (MIN-CUT)")
+        } else {
+            ("#F87171", "rgba(248,113,113,0.12)", "OPEN")
+        };
+
+        // Stage node
+        let _ = writeln!(
+            svg,
+            "<rect x=\"{x}\" y=\"{y}\" width=\"{box_w}\" height=\"{box_h}\" rx=\"8\" fill=\"{fill}\" stroke=\"{stroke}\" stroke-width=\"2\"/>"
+        );
+        let _ = writeln!(
+            svg,
+            "<text x=\"{}\" y=\"{}\" fill=\"{stroke}\" font-size=\"10.5\" font-weight=\"700\" font-family=\"var(--font-mono)\">{} {} [{}]</text>",
+            x + 8,
+            y + 18,
+            html_escape(&st.stage_id),
+            html_escape(&st.technique_id),
+            status_txt
+        );
+        let title_trunc = truncate_svg_label(&st.title, 26);
+        let _ = writeln!(
+            svg,
+            "<text x=\"{}\" y=\"{}\" fill=\"var(--ink)\" font-size=\"11\" font-weight=\"600\" font-family=\"var(--font-sans)\">{}</text>",
+            x + 8,
+            y + 38,
+            html_escape(&title_trunc)
+        );
+        let ctrls_line = if !st.open && !st.mitigating_controls.is_empty() {
+            format!("OK: {}", st.mitigating_controls.join(","))
+        } else if !cut_here.is_empty() {
+            format!("CUT: {}", cut_here.join(","))
+        } else {
+            format!("GAP: {}", st.unmitigated_controls.join(","))
+        };
+        let ctrls_trunc = truncate_svg_label(&ctrls_line, 28);
+        let _ = writeln!(
+            svg,
+            "<text x=\"{}\" y=\"{}\" fill=\"var(--ink2)\" font-size=\"10\" font-family=\"var(--font-mono)\">{}</text>",
+            x + 8,
+            y + 58,
+            html_escape(&ctrls_trunc)
+        );
+        let prim_trunc = truncate_svg_label(&st.exploit_primitive, 28);
+        let _ = writeln!(
+            svg,
+            "<text x=\"{}\" y=\"{}\" fill=\"var(--muted)\" font-size=\"9.5\" font-family=\"var(--font-sans)\">{}</text>",
+            x + 8,
+            y + 74,
+            html_escape(&prim_trunc)
+        );
+
+        // Emerald dashed Min-Cut barrier vertical line if this stage is severed by the Min-Cut
+        if st.open && !cut_here.is_empty() {
+            let bx = x + box_w - 6;
+            let _ = writeln!(
+                svg,
+                "<line x1=\"{bx}\" y1=\"8\" x2=\"{bx}\" y2=\"{}\" stroke=\"#34D399\" stroke-width=\"3\" stroke-dasharray=\"5 4\"/>",
+                total_h - 8
+            );
+        }
+
+        // Edge arrow to next stage
+        if idx + 1 < chain.stages.len() {
+            let x1 = x + box_w + 2;
+            let x2 = x + box_w + gap - 4;
+            let mid_y = y + box_h / 2;
+            let edge_color = if chain.reachable {
+                "#F87171"
+            } else if st.open {
+                "#F59E0B"
+            } else {
+                "#34D399"
+            };
+            let _ = writeln!(
+                svg,
+                "<line x1=\"{x1}\" y1=\"{mid_y}\" x2=\"{x2}\" y2=\"{mid_y}\" stroke=\"{edge_color}\" stroke-width=\"2.5\"/>"
+            );
+            let _ = writeln!(
+                svg,
+                "<polygon points=\"{x2},{mid_y} {},{} {},{}\" fill=\"{edge_color}\"/>",
+                x2 - 7,
+                mid_y - 5,
+                x2 - 7,
+                mid_y + 5
+            );
+        }
+    }
+
+    let _ = writeln!(svg, "</svg>");
+    svg
+}
+
+fn truncate_svg_label(s: &str, max_chars: usize) -> String {
+    let count = s.chars().count();
+    if count <= max_chars {
+        s.to_string()
+    } else {
+        let mut out: String = s.chars().take(max_chars.saturating_sub(3)).collect();
+        out.push_str("...");
+        out
     }
 }

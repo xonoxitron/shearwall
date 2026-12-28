@@ -53,6 +53,16 @@ source_refs = ["SRC-GOOGLE-IOURING", "SRC-KSPP-SETTINGS"]
   clause = "Privilege Escalation"
   level = "recommended"
 
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.9 Configuration management"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_171"
+  clause = "03.04.06 Least Functionality"
+  level = "mandatory"
+
 [[controls]]
 id = "SW-KRN-002"
 title = "Restrict Unprivileged User Namespaces via AppArmor or Kernel Limit"
@@ -106,6 +116,16 @@ source_refs = ["SRC-PZERO-USERNS", "SRC-MADAIDAN-LINUX", "SRC-KSPP-SETTINGS"]
   [[controls.regulations]]
   id = "anssi_bp028"
   clause = "R14 Kernel Surface Hardening"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.9 Configuration management"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_171"
+  clause = "03.04.06 Least Functionality"
   level = "mandatory"
 
 [[controls]]
@@ -359,6 +379,16 @@ source_refs = ["SRC-KSPP-SETTINGS", "SRC-ANSSI-BP028", "SRC-MADAIDAN-LINUX"]
   [[controls.regulations]]
   id = "disa_stig"
   clause = "RHEL-09-213030"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.9 Configuration management"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_171"
+  clause = "03.04.02 Security Configuration Settings"
   level = "mandatory"
 
 [[controls]]

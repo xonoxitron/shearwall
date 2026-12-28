@@ -31,11 +31,20 @@ const PT_GNU_PROPERTY: u32 = 0x6474_e553;
 const PF_X: u32 = 1;
 
 const DT_NULL: u64 = 0;
+const DT_NEEDED: u64 = 1;
 const DT_BIND_NOW: u64 = 24;
 const DT_FLAGS: u64 = 30;
 const DT_FLAGS_1: u64 = 0x6fff_fffb;
 const DF_BIND_NOW: u64 = 0x8;
 const DF_1_NOW: u64 = 0x1;
+
+const NT_GNU_PROPERTY_TYPE_0: u32 = 5;
+const GNU_PROPERTY_AARCH64_FEATURE_1_AND: u32 = 0xc000_0000;
+const GNU_PROPERTY_X86_FEATURE_1_AND: u32 = 0xc000_0002;
+const GNU_PROPERTY_X86_FEATURE_1_IBT: u32 = 0x1;
+const GNU_PROPERTY_X86_FEATURE_1_SHSTK: u32 = 0x2;
+const GNU_PROPERTY_AARCH64_FEATURE_1_BTI: u32 = 0x1;
+const GNU_PROPERTY_AARCH64_FEATURE_1_PAC: u32 = 0x2;
 
 /// RELRO hardening level detected in an ELF binary.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -78,8 +87,10 @@ pub struct ElfHardeningSummary {
     pub stack_canary: bool,
     /// FORTIFY_SOURCE checked libc symbols detected (`_chk`).
     pub fortify_source: bool,
-    /// Hardware CFI property note detected (`PT_GNU_PROPERTY` or `.note.gnu.property`).
+    /// Hardware CFI property note detected (`PT_GNU_PROPERTY` CET IBT/SHSTK or AArch64 BTI/PAC).
     pub hw_cfi_property: bool,
+    /// Number of dynamic shared library dependencies (`DT_NEEDED`) declared in `PT_DYNAMIC`.
+    pub dt_needed_count: u32,
 }
 
 /// Returns `true` if `bytes` begins with the 4-byte ELF magic header `\x7fELF`.
@@ -155,7 +166,8 @@ pub fn inspect_elf_bytes(source: &str, bytes: &[u8]) -> Result<ElfHardeningSumma
     let mut nx_stack = false;
     let mut has_relro = false;
     let mut has_bind_now = false;
-    let mut hw_cfi_property = contains_ascii_slice(bytes, b".note.gnu.property");
+    let mut dt_needed_count: u32 = 0;
+    let mut hw_cfi_property = false;
 
     let ph_base = usize::try_from(phoff).unwrap_or(usize::MAX);
     let capped_phnum = phnum.min(1024);
@@ -195,18 +207,19 @@ pub fn inspect_elf_bytes(source: &str, bytes: &[u8]) -> Result<ElfHardeningSumma
                     has_relro = true;
                 }
                 PT_GNU_PROPERTY => {
-                    hw_cfi_property = true;
+                    if inspect_gnu_property_cfi(bytes, bits, little_endian, seg_offset, seg_filesz)
+                        || seg_filesz == 0
+                    {
+                        hw_cfi_property = true;
+                    }
                 }
-                PT_DYNAMIC
-                    if inspect_dynamic_bind_now(
-                        bytes,
-                        bits,
-                        little_endian,
-                        seg_offset,
-                        seg_filesz,
-                    ) =>
-                {
-                    has_bind_now = true;
+                PT_DYNAMIC => {
+                    let (bind_now, needed) =
+                        inspect_dynamic_segment(bytes, bits, little_endian, seg_offset, seg_filesz);
+                    if bind_now {
+                        has_bind_now = true;
+                    }
+                    dt_needed_count = dt_needed_count.saturating_add(needed);
                 }
                 _ => {}
             }
@@ -235,10 +248,11 @@ pub fn inspect_elf_bytes(source: &str, bytes: &[u8]) -> Result<ElfHardeningSumma
         stack_canary,
         fortify_source,
         hw_cfi_property,
+        dt_needed_count,
     })
 }
 
-fn inspect_dynamic_bind_now(
+fn inspect_gnu_property_cfi(
     bytes: &[u8],
     bits: u8,
     little_endian: bool,
@@ -254,13 +268,106 @@ fn inspect_dynamic_bind_now(
     let Some(end) = start.checked_add(size) else {
         return false;
     };
-    if end > bytes.len() {
+    if size < 16 || end > bytes.len() {
         return false;
+    }
+
+    let align = if bits == 64 { 8usize } else { 4usize };
+    let align_up = |v: usize, a: usize| (v + (a - 1)) & !(a - 1);
+
+    let mut pos = start;
+    while pos + 12 <= end {
+        let Ok(namesz) = read_u32(bytes, pos, little_endian).map(|v| v as usize) else {
+            break;
+        };
+        let Ok(descsz) = read_u32(bytes, pos + 4, little_endian).map(|v| v as usize) else {
+            break;
+        };
+        let Ok(n_type) = read_u32(bytes, pos + 8, little_endian) else {
+            break;
+        };
+        let name_start = pos + 12;
+        let Some(name_end) = name_start.checked_add(namesz) else {
+            break;
+        };
+        let desc_start = align_up(name_end, align);
+        let Some(desc_end) = desc_start.checked_add(descsz) else {
+            break;
+        };
+        if desc_end > end {
+            break;
+        }
+        let is_gnu = bytes.get(name_start..name_end) == Some(b"GNU\0");
+        if n_type == NT_GNU_PROPERTY_TYPE_0 && is_gnu {
+            let mut p = desc_start;
+            while p + 8 <= desc_end {
+                let Ok(pr_type) = read_u32(bytes, p, little_endian) else {
+                    break;
+                };
+                let Ok(pr_datasz) = read_u32(bytes, p + 4, little_endian).map(|v| v as usize)
+                else {
+                    break;
+                };
+                let data_start = p + 8;
+                let Some(data_end) = data_start.checked_add(pr_datasz) else {
+                    break;
+                };
+                if data_end > desc_end {
+                    break;
+                }
+                if pr_datasz >= 4 {
+                    if let Ok(mask) = read_u32(bytes, data_start, little_endian) {
+                        if pr_type == GNU_PROPERTY_X86_FEATURE_1_AND
+                            && (mask
+                                & (GNU_PROPERTY_X86_FEATURE_1_IBT
+                                    | GNU_PROPERTY_X86_FEATURE_1_SHSTK))
+                                != 0
+                        {
+                            return true;
+                        }
+                        if pr_type == GNU_PROPERTY_AARCH64_FEATURE_1_AND
+                            && (mask
+                                & (GNU_PROPERTY_AARCH64_FEATURE_1_BTI
+                                    | GNU_PROPERTY_AARCH64_FEATURE_1_PAC))
+                                != 0
+                        {
+                            return true;
+                        }
+                    }
+                }
+                p = align_up(data_end, align);
+            }
+        }
+        pos = align_up(desc_end, align);
+    }
+    false
+}
+
+fn inspect_dynamic_segment(
+    bytes: &[u8],
+    bits: u8,
+    little_endian: bool,
+    seg_offset: u64,
+    seg_filesz: u64,
+) -> (bool, u32) {
+    let Ok(start) = usize::try_from(seg_offset) else {
+        return (false, 0);
+    };
+    let Ok(size) = usize::try_from(seg_filesz) else {
+        return (false, 0);
+    };
+    let Some(end) = start.checked_add(size) else {
+        return (false, 0);
+    };
+    if end > bytes.len() {
+        return (false, 0);
     }
 
     let entry_size = if bits == 64 { 16usize } else { 8usize };
     let mut pos = start;
     let mut steps = 0usize;
+    let mut bind_now = false;
+    let mut needed: u32 = 0;
     while pos + entry_size <= end && steps < 4096 {
         steps += 1;
         let (tag, val) = if bits == 64 {
@@ -284,15 +391,18 @@ fn inspect_dynamic_bind_now(
         if tag == DT_NULL {
             break;
         }
+        if tag == DT_NEEDED {
+            needed = needed.saturating_add(1);
+        }
         if tag == DT_BIND_NOW
             || (tag == DT_FLAGS && (val & DF_BIND_NOW) != 0)
             || (tag == DT_FLAGS_1 && (val & DF_1_NOW) != 0)
         {
-            return true;
+            bind_now = true;
         }
         pos += entry_size;
     }
-    false
+    (bind_now, needed)
 }
 
 fn contains_ascii_slice(haystack: &[u8], needle: &[u8]) -> bool {

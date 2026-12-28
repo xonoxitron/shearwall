@@ -1,7 +1,7 @@
 //! End-to-end integration tests for `shearwall-mcp`:
 //! - JSON-RPC 2.0 NDJSON & LSP `Content-Length:` wire framing
 //! - MCP `2025-06-18` lifecycle (`initialize`, `notifications/initialized`, `ping`)
-//! - All 16 tools + aliases across `T0` MCU fixtures and `T5` Frontier GPU fixtures
+//! - All 17 tools + aliases across `T0` MCU fixtures and `T5` Frontier GPU fixtures
 //! - Resources, resource templates, and all 5 agent prompts
 //! - Security guards: frame cap, JSON nesting depth cap, NUL/escaped-NUL ban, path traversal guard
 
@@ -135,7 +135,7 @@ fn ndjson_lifecycle_tools_resources_prompts() {
         .and_then(|r| r.get("tools"))
         .and_then(Value::as_array)
         .expect("tools array");
-    assert_eq!(tools.len(), 16);
+    assert_eq!(tools.len(), 17);
 
     let resources = lines[3]
         .result
@@ -143,7 +143,7 @@ fn ndjson_lifecycle_tools_resources_prompts() {
         .and_then(|r| r.get("resources"))
         .and_then(Value::as_array)
         .expect("resources array");
-    assert!(resources.len() >= 30); // 4 base + 18 domains + 10 profiles
+    assert!(resources.len() >= 36); // 4 base + 22 domains + 10 profiles
 
     let prompts = lines[4]
         .result
@@ -192,7 +192,7 @@ fn content_length_lsp_framing_roundtrip() {
     assert!(out_str.contains("\"cl-1\""));
     assert!(out_str.contains("\"cl-2\""));
     assert!(
-        out_str.contains("\"total_controls\": 250") || out_str.contains("\"total_controls\":250")
+        out_str.contains("\"total_controls\": 312") || out_str.contains("\"total_controls\":312")
     );
 }
 
@@ -207,9 +207,44 @@ fn all_sixteen_tools_end_to_end() {
 
     // 1. kb_stats & list_profiles
     let stats = call_tool_ok(&server, "kb_stats", json!({}));
-    assert_eq!(stats["total_controls"].as_u64(), Some(250));
-    assert_eq!(stats["total_sources"].as_u64(), Some(202));
+    assert_eq!(stats["total_controls"].as_u64(), Some(312));
+    assert_eq!(stats["total_sources"].as_u64(), Some(247));
     assert_eq!(stats["total_profiles"].as_u64(), Some(10));
+    assert_eq!(stats["total_attack_chains"].as_u64(), Some(14));
+
+    // 17. simulate_attack_paths (Exploit-Chain Kill Graph + Exact Minimum Control Cut)
+    let sim_res = call_tool_ok(
+        &server,
+        "simulate_attack_paths",
+        json!({
+            "target_dir": "examples/fixtures/t0-esp32s3-wifi-web",
+            "boresight_kev_cves": ["CVE-2023-48795"]
+        }),
+    );
+    assert!(
+        sim_res["attack_sim"]["reachable_chains_count"]
+            .as_u64()
+            .unwrap_or(0)
+            >= 1
+    );
+    assert!(!sim_res["attack_sim"]["min_cut"]["selected_controls"]
+        .as_array()
+        .expect("selected_controls")
+        .is_empty());
+    assert_eq!(
+        sim_res["metamorph_targets"]["schema_version"].as_str(),
+        Some("shearwall.metamorph-targets/v1")
+    );
+
+    let mac_bridge = call_tool_ok(
+        &server,
+        "emit_bridge_collector",
+        json!({ "kind": "macos-sh" }),
+    );
+    assert!(mac_bridge["content"]
+        .as_str()
+        .expect("macos script")
+        .contains("csrutil status"));
 
     let profiles = call_tool_ok(&server, "list_profiles", json!({}));
     assert_eq!(profiles["total_profiles"].as_u64(), Some(10));

@@ -15,11 +15,18 @@ use shearwall_core::{
 use crate::error::TxnError;
 use crate::path_guard::resolve_scoped_path;
 
-/// Schema version for cryptographic human quorum approval tokens.
-pub const INTENT_SEAL_SCHEMA_VERSION: &str = "shearwall.intent-seal/v1";
+/// Canonical suite-wide schema version for cryptographic human quorum approval tokens
+/// aligned with `IRONFORGE`, `CAISSON`, and `CAPLOCK` (`Protocol #1: IntentSeal/v1`).
+pub const INTENT_SEAL_SCHEMA_VERSION: &str = "intentseal/v1";
 
-/// Domain separator bound into every [`IntentSeal`] Ed25519 approval signature.
-pub const INTENT_SEAL_DOMAIN: &[u8] = b"shearwall.intent-seal/v1\0";
+/// Canonical domain separator bound into every [`IntentSeal`] Ed25519 / FROST approval signature.
+pub const INTENT_SEAL_DOMAIN: &[u8] = b"intentseal/v1\0";
+
+/// Legacy v0.1 schema version accepted only for backward-compatible verification of archived seals.
+pub const LEGACY_INTENT_SEAL_SCHEMA_VERSION: &str = "shearwall.intent-seal/v1";
+
+/// Legacy v0.1 domain separator for backward-compatible verification of archived v0.1 seals.
+pub const LEGACY_INTENT_SEAL_DOMAIN: &[u8] = b"shearwall.intent-seal/v1\0";
 
 /// Minimum safe recovery window (seconds) for an active SSH dead-man rollback canary.
 pub const MIN_CANARY_RECOVERY_WINDOW_SECS: u64 = 30;
@@ -260,11 +267,12 @@ struct IntentSealSigningPayload<'a> {
     justification: &'a str,
 }
 
-/// Cryptographic M-of-N human quorum approval token (`shearwall.intent-seal/v1`)
+/// Cryptographic M-of-N human quorum approval token (`intentseal/v1`)
 /// required before committing irreversible hardware fuses, JTAG/RDP2 lockouts, or SL5 locks.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct IntentSeal {
-    /// Schema identifier (`"shearwall.intent-seal/v1"`).
+    /// Schema identifier (`"intentseal/v1"`; accepts `"schema"` alias for suite interop).
+    #[serde(alias = "schema")]
     pub schema_version: String,
     /// Canonical `BLAKE3` digest of the exact [`HardeningPlaybook`] being approved.
     pub playbook_blake3: String,
@@ -278,6 +286,12 @@ pub struct IntentSeal {
     pub issued_at_unix: u64,
     /// Operator audit rationale for authorizing irreversible execution.
     pub justification: String,
+    /// Optional suite `IntentSeal/v1` action type (`"SHEARWALL_IRREVERSIBLE_HARDENING"`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub action_type: Option<String>,
+    /// Optional suite `IntentSeal/v1` Rekor transparency log index (invariant to signing payload).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rekor_log_index: Option<u64>,
     /// Collected Ed25519 approver signatures.
     pub approvals: Vec<QuorumApproval>,
 }
@@ -310,6 +324,8 @@ impl IntentSeal {
             total_n,
             issued_at_unix,
             justification: justification.into(),
+            action_type: Some(String::from("SHEARWALL_IRREVERSIBLE_HARDENING")),
+            rekor_log_index: None,
             approvals: Vec::with_capacity(signers.len()),
         };
 
@@ -341,15 +357,18 @@ impl IntentSeal {
         required_controls: &[String],
         trusted_approver_keys: Option<&[VerifyingKey]>,
     ) -> Result<(), TxnError> {
-        if self.schema_version != INTENT_SEAL_SCHEMA_VERSION {
-            return Err(TxnError::QuorumRequired {
-                controls: required_controls.to_vec(),
-                reason: format!(
-                    "invalid IntentSeal schema_version '{}', expected '{INTENT_SEAL_SCHEMA_VERSION}'",
-                    self.schema_version
-                ),
-            });
-        }
+        let domain = match self.schema_version.as_str() {
+            INTENT_SEAL_SCHEMA_VERSION => INTENT_SEAL_DOMAIN,
+            LEGACY_INTENT_SEAL_SCHEMA_VERSION => LEGACY_INTENT_SEAL_DOMAIN,
+            other => {
+                return Err(TxnError::QuorumRequired {
+                    controls: required_controls.to_vec(),
+                    reason: format!(
+                        "invalid IntentSeal schema_version '{other}', expected '{INTENT_SEAL_SCHEMA_VERSION}'"
+                    ),
+                });
+            }
+        };
         if self.playbook_blake3 != expected_playbook_blake3 {
             return Err(TxnError::QuorumRequired {
                 controls: required_controls.to_vec(),
@@ -389,7 +408,7 @@ impl IntentSeal {
                 .collect::<BTreeSet<String>>()
         });
 
-        let msg = self.signing_message()?;
+        let msg = self.signing_message_for_domain(domain)?;
         let mut distinct_valid_signers: BTreeSet<String> = BTreeSet::new();
 
         for approval in &self.approvals {
@@ -452,6 +471,15 @@ impl IntentSeal {
     }
 
     fn signing_message(&self) -> Result<Vec<u8>, TxnError> {
+        let domain = if self.schema_version == LEGACY_INTENT_SEAL_SCHEMA_VERSION {
+            LEGACY_INTENT_SEAL_DOMAIN
+        } else {
+            INTENT_SEAL_DOMAIN
+        };
+        self.signing_message_for_domain(domain)
+    }
+
+    fn signing_message_for_domain(&self, domain: &[u8]) -> Result<Vec<u8>, TxnError> {
         let payload = IntentSealSigningPayload {
             schema_version: &self.schema_version,
             playbook_blake3: &self.playbook_blake3,
@@ -462,9 +490,9 @@ impl IntentSeal {
             justification: &self.justification,
         };
         let canon = canonical_json(&payload)?;
-        let digest = domain_digest(INTENT_SEAL_DOMAIN, &[canon.as_bytes()]);
-        let mut msg = Vec::with_capacity(INTENT_SEAL_DOMAIN.len() + 128);
-        msg.extend_from_slice(INTENT_SEAL_DOMAIN);
+        let digest = domain_digest(domain, &[canon.as_bytes()]);
+        let mut msg = Vec::with_capacity(domain.len() + 128);
+        msg.extend_from_slice(domain);
         msg.extend_from_slice(digest.blake3.as_bytes());
         msg.extend_from_slice(digest.sha256.as_bytes());
         Ok(msg)

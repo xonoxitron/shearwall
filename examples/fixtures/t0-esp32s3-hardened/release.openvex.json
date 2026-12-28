@@ -1,0 +1,15 @@
+{
+  "@context": "https://openvex.dev/ns/v0.2.0",
+  "@id": "https://example.invalid/vex/esp32s3-hardened-2.0.0",
+  "author": "Firmware Security Engineering",
+  "timestamp": "2026-12-28T00:00:00Z",
+  "version": 1,
+  "statements": [
+    {
+      "vulnerability": { "name": "CVE-2020-24588" },
+      "products": [{ "@id": "pkg:generic/esp32s3-wifi-web-hardened@2.0.0" }],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path"
+    }
+  ]
+}

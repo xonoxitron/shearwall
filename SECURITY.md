@@ -4,7 +4,8 @@
 
 | Version | Supported | Notes |
 |---|---|---|
-| `0.1.x` (`main`) | Yes | Active initial release security maintenance |
+| `0.2.x` (`main`) | Yes | Active current release security maintenance |
+| `0.1.x` | No | Upgraded to `0.2.x` (security & schema fixes) |
 
 ## Scope of the SHEARWALL Trusted Computing Base (TCB)
 

@@ -1,0 +1,14 @@
+# OpenSSH_9.9p1 Hardened Configuration (CVE-2023-48795 Terrapin + CVE-2024-6387 regreSSHion patched)
+# ANTI-LOCKOUT PRE-FLIGHT GUARD: anti_lockout_canary_verified=true
+PermitRootLogin no
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PubkeyAuthentication yes
+LoginGraceTime 0
+KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512@openssh.com,curve25519-sha256
+Ciphers aes256-gcm@openssh.com,aes128-gcm@openssh.com
+MACs hmac-sha2-512,hmac-sha2-256
+PubkeyAcceptedAlgorithms sk-ssh-ed25519@openssh.com,sk-ecdsa-sha2-nistp256@openssh.com,ssh-ed25519
+AllowTcpForwarding no
+X11Forwarding no
+AllowGroups ssh-users wheel

@@ -1,0 +1,1 @@
+{"payloadType": "application/vnd.in-toto+json", "signatures": [{"keyid": "kms-ed25519", "sig": "ok"}], "slsa_level": 4, "hermetic": true, "two_party": true}

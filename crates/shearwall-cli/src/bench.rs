@@ -61,7 +61,7 @@ pub fn run_bench(
     .map_err(|e| e.to_string())?;
 
     let rows = vec![
-        measure("kb_search_250_controls", iters, || {
+        measure("kb_search_312_controls", iters, || {
             let res = kb.search(&SearchQuery::new().with_text("ESP32"));
             std::hint::black_box(res.len());
             Ok(())

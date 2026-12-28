@@ -1,0 +1,578 @@
+# SHEARWALL Real-World Multi-Step Exploit-Chain Kill Graph Catalog (v0.2.0)
+# Every referenced SW-* control ID is validated at compile time by crates/shearwall-kb/build.rs.
+
+schema_version = "shearwall.attack-chains/v1"
+
+[[chains]]
+id = "ATK-T0-01"
+name = "ESP32 Voltage Glitch -> Flash Dump -> WiFi PSK & TLS Key Theft"
+summary = "Physical attacker faults ROM boot or reads unprotected SPI flash via JTAG/clip, extracting firmware IP, Wi-Fi PSKs, and device TLS private keys across an IoT fleet."
+applicable_tiers = ["t0_bare_metal_mcu"]
+severity = "critical"
+risk_bps = 9200
+cisa_kev = false
+cve_refs = ["CVE-2019-15894", "CVE-2019-17391"]
+terminal_impact = "Full IoT fleet firmware IP, Wi-Fi credential, and device private key compromise"
+
+  [[chains.stages]]
+  stage_id = "S1"
+  order = 1
+  title = "Physical Debug / Voltage Fault Entry"
+  technique_id = "EMB3D-TID-101"
+  exploit_primitive = "Open JTAG/UART bootloader or voltage glitch bypass (CVE-2019-17391)"
+  condition_op = "all_unmitigated"
+  controls = ["SW-MCU-003", "SW-MCU-008"]
+  cut_controls = ["SW-MCU-003", "SW-MCU-008"]
+
+  [[chains.stages]]
+  stage_id = "S2"
+  order = 2
+  title = "Unencrypted External SPI Flash Dump"
+  technique_id = "EMB3D-TID-204"
+  exploit_primitive = "Plaintext SPI NOR readout without AES-XTS release flash encryption or Secure Boot v2"
+  condition_op = "all_unmitigated"
+  controls = ["SW-MCU-001", "SW-MCU-002"]
+  cut_controls = ["SW-MCU-001", "SW-MCU-002"]
+
+  [[chains.stages]]
+  stage_id = "S3"
+  order = 3
+  title = "Wi-Fi PSK & NVS Secret Extraction"
+  technique_id = "T1552"
+  exploit_primitive = "Cleartext NVS credential storage and weak WPA2-PSK wireless recovery"
+  condition_op = "all_unmitigated"
+  controls = ["SW-MCU-013", "SW-IOT-001"]
+  cut_controls = ["SW-MCU-013", "SW-IOT-001"]
+
+[[chains]]
+id = "ATK-T0-02"
+name = "MCU SoftAP Default Admin -> HTTP Smuggling/RCE -> Persistent Unsigned OTA Implant"
+summary = "Nearby Wi-Fi adversary authenticates via default admin credentials or plaintext HTTP, exploits embedded web parser/CSRF flaws, and flashes a persistent unsigned OTA firmware implant."
+applicable_tiers = ["t0_bare_metal_mcu"]
+severity = "critical"
+risk_bps = 9600
+cisa_kev = true
+cve_refs = ["CVE-2020-24586", "CVE-2020-12638"]
+terminal_impact = "Persistent botnet firmware implant surviving device reboots across local Wi-Fi network"
+
+  [[chains.stages]]
+  stage_id = "S1"
+  order = 1
+  title = "Plaintext HTTP / Default Admin Access"
+  technique_id = "T1078"
+  exploit_primitive = "Plaintext embedded web UI with factory default credentials and no lockout"
+  condition_op = "all_unmitigated"
+  controls = ["SW-IOT-009", "SW-IOT-011"]
+  cut_controls = ["SW-IOT-009", "SW-IOT-011"]
+
+  [[chains.stages]]
+  stage_id = "S2"
+  order = 2
+  title = "Embedded HTTP Framing / CSRF / DNS Rebinding Exploit"
+  technique_id = "T1190"
+  exploit_primitive = "Missing Host pinning, ambiguous Content-Length framing, and missing CSRF/body caps"
+  condition_op = "all_unmitigated"
+  controls = ["SW-IOT-010", "SW-IOT-012"]
+  cut_controls = ["SW-IOT-010", "SW-IOT-012"]
+
+  [[chains.stages]]
+  stage_id = "S3"
+  order = 3
+  title = "Unsigned OTA Persistence & Firmware Downgrade"
+  technique_id = "T1542"
+  exploit_primitive = "Unsigned or rollback-vulnerable OTA firmware image flashing"
+  condition_op = "all_unmitigated"
+  controls = ["SW-MCU-006", "SW-MCU-007"]
+  cut_controls = ["SW-MCU-006", "SW-MCU-007"]
+
+[[chains]]
+id = "ATK-T1-01"
+name = "Edge Gateway UART/U-Boot Interrupt -> Unsigned FIT Kernel Swap -> Rootfs Persistence"
+summary = "Attacker interrupts U-Boot serial console, boots an unsigned kernel image, and writes a persistent backdoor onto a mutable root filesystem."
+applicable_tiers = ["t1_embedded_linux"]
+severity = "critical"
+risk_bps = 9300
+cisa_kev = false
+cve_refs = ["CVE-2022-30790", "CVE-2023-40217"]
+terminal_impact = "Unkillable industrial edge router / ICS gateway pivot implant"
+
+  [[chains.stages]]
+  stage_id = "S1"
+  order = 1
+  title = "Serial Console / U-Boot CLI Interrupt"
+  technique_id = "EMB3D-TID-104"
+  exploit_primitive = "Unlocked UART shell and nonzero U-Boot bootdelay interactive CLI"
+  condition_op = "all_unmitigated"
+  controls = ["SW-EMB-002", "SW-EMB-008"]
+  cut_controls = ["SW-EMB-002", "SW-EMB-008"]
+
+  [[chains.stages]]
+  stage_id = "S2"
+  order = 2
+  title = "Unsigned FIT Kernel & DTB Boot Swap"
+  technique_id = "T1542.003"
+  exploit_primitive = "U-Boot boots unverified kernel FIT image without RSA/ECDSA verification"
+  condition_op = "all_unmitigated"
+  controls = ["SW-EMB-001"]
+  cut_controls = ["SW-EMB-001"]
+
+  [[chains.stages]]
+  stage_id = "S3"
+  order = 3
+  title = "Writable Rootfs & Unsigned OTA Backdoor"
+  technique_id = "T1542"
+  exploit_primitive = "Mutable root partition without dm-verity or signed A/B RAUC rollback protection"
+  condition_op = "all_unmitigated"
+  controls = ["SW-EMB-003", "SW-EMB-004"]
+  cut_controls = ["SW-EMB-003", "SW-EMB-004"]
+
+[[chains]]
+id = "ATK-T2-01"
+name = "OpenSSH regreSSHion / Weak Auth -> io_uring & eBPF Kernel LPE -> Audit-Blinded Rootkit"
+summary = "Remote attacker compromises SSH via weak password auth or unpatched OpenSSH, escalates to ring-0 via io_uring/unprivileged eBPF, and silences mutable auditd logging."
+applicable_tiers = ["t2_workstation_server"]
+severity = "critical"
+risk_bps = 9700
+cisa_kev = true
+cve_refs = ["CVE-2024-6387", "CVE-2023-2598"]
+terminal_impact = "Silent kernel-level rootkit takeover with blinded forensic telemetry"
+
+  [[chains.stages]]
+  stage_id = "S1"
+  order = 1
+  title = "Remote SSH Initial Access"
+  technique_id = "T1190"
+  exploit_primitive = "Password/root SSH login or unpatched OpenSSH regreSSHion signal-handler race (CVE-2024-6387)"
+  condition_op = "all_unmitigated"
+  controls = ["SW-AUTH-003", "SW-AUTH-006", "SW-AUTH-007"]
+  cut_controls = ["SW-AUTH-003", "SW-AUTH-006", "SW-AUTH-007"]
+
+  [[chains.stages]]
+  stage_id = "S2"
+  order = 2
+  title = "io_uring / Unprivileged eBPF Kernel Privilege Escalation"
+  technique_id = "T1068"
+  exploit_primitive = "Unrestricted io_uring and unprivileged bpf() syscall kernel UAF/OOB exploitation"
+  condition_op = "all_unmitigated"
+  controls = ["SW-KRN-001", "SW-KRN-002"]
+  cut_controls = ["SW-KRN-001", "SW-KRN-002"]
+
+  [[chains.stages]]
+  stage_id = "S3"
+  order = 3
+  title = "Audit Trail Tampering & Persistence"
+  technique_id = "T1562.001"
+  exploit_primitive = "Mutable auditd rules (not locked with -e 2) allow rootkit stealth"
+  condition_op = "all_unmitigated"
+  controls = ["SW-MAC-013"]
+  cut_controls = ["SW-MAC-013"]
+
+[[chains]]
+id = "ATK-T2-02"
+name = "HTTP CL.TE Smuggling / Exposed Redis -> Unconfined Systemd Service -> DMZ Lateral Pivot"
+summary = "Remote adversary exploits HTTP request smuggling or unauthenticated Redis, executes inside an unconfined root systemd service, and pivots laterally through permissive host firewall rules."
+applicable_tiers = ["t2_workstation_server"]
+severity = "critical"
+risk_bps = 9100
+cisa_kev = true
+cve_refs = ["CVE-2023-44487", "CVE-2022-0543"]
+terminal_impact = "Database exfiltration, reverse-proxy hijacking, and internal DMZ lateral movement"
+
+  [[chains.stages]]
+  stage_id = "S1"
+  order = 1
+  title = "Ingress HTTP Smuggling or Exposed Datastore"
+  technique_id = "T1190"
+  exploit_primitive = "Ambiguous HTTP/1.1 framing without CAISSON LangSec guard or exposed Redis listener"
+  condition_op = "all_unmitigated"
+  controls = ["SW-APP-009", "SW-APP-012"]
+  cut_controls = ["SW-APP-009", "SW-APP-012"]
+
+  [[chains.stages]]
+  stage_id = "S2"
+  order = 2
+  title = "Unconfined Service Execution"
+  technique_id = "T1059"
+  exploit_primitive = "Service runs without ProtectSystem=strict, seccomp filter, or empty CapabilityBoundingSet"
+  condition_op = "all_unmitigated"
+  controls = ["SW-MAC-003", "SW-MAC-005", "SW-MAC-006"]
+  cut_controls = ["SW-MAC-003", "SW-MAC-005", "SW-MAC-006"]
+
+  [[chains.stages]]
+  stage_id = "S3"
+  order = 3
+  title = "Unrestricted Lateral Egress Pivot"
+  technique_id = "T1021"
+  exploit_primitive = "Missing default-drop nftables ingress/egress boundary permits DMZ scanning"
+  condition_op = "all_unmitigated"
+  controls = ["SW-NET-001", "SW-NET-002"]
+  cut_controls = ["SW-NET-001", "SW-NET-002"]
+
+[[chains]]
+id = "ATK-T2-03"
+name = "Active Directory ADCS ESC1 + NTLM Relay -> Kerberoast -> Tier-0 Domain Admin Takeover"
+summary = "Domain user relays NTLM or enrolls in vulnerable ADCS ESC1 certificate templates, extracts LSASS credentials without Credential Guard, and escalates to Enterprise Forest Admin."
+applicable_tiers = ["t2_workstation_server"]
+severity = "critical"
+risk_bps = 9500
+cisa_kev = true
+cve_refs = ["CVE-2022-26923", "CVE-2024-49019"]
+terminal_impact = "Complete Windows Active Directory forest and identity plane compromise"
+
+  [[chains.stages]]
+  stage_id = "S1"
+  order = 1
+  title = "NTLM Relay & Unsigned SMB/LDAP Coercion"
+  technique_id = "T1557.001"
+  exploit_primitive = "Missing SMB/LDAP signing, EPA, and NTLMv1 restriction allows authentication relay"
+  condition_op = "all_unmitigated"
+  controls = ["SW-OS-003"]
+  cut_controls = ["SW-OS-003"]
+
+  [[chains.stages]]
+  stage_id = "S2"
+  order = 2
+  title = "ADCS ESC1-ESC15 Certificate Privilege Escalation"
+  technique_id = "T1649"
+  exploit_primitive = "Vulnerable ADCS templates with weak certificate binding mint Domain Admin certs"
+  condition_op = "all_unmitigated"
+  controls = ["SW-OS-001", "SW-OS-002"]
+  cut_controls = ["SW-OS-001", "SW-OS-002"]
+
+  [[chains.stages]]
+  stage_id = "S3"
+  order = 3
+  title = "Tier-0 LSASS Credential Theft"
+  technique_id = "T1003.001"
+  exploit_primitive = "Missing VBS Credential Guard, RunAsPPL, and Tier-0 PAW isolation enables forest takeover"
+  condition_op = "all_unmitigated"
+  controls = ["SW-OS-004", "SW-OS-007"]
+  cut_controls = ["SW-OS-004", "SW-OS-007"]
+
+[[chains]]
+id = "ATK-T3-01"
+name = "runc Leaky Vessels -> Privileged Container Escape -> Node Root -> Cloud IMDSv1 Takeover"
+summary = "Compromised workload escapes root-privileged container via runc fd-leak (CVE-2024-21626), queries cloud IMDSv1 from node/pod network, and escalates IAM roles to full cloud account admin."
+applicable_tiers = ["t3_container_k8s_cloud"]
+severity = "critical"
+risk_bps = 9800
+cisa_kev = true
+cve_refs = ["CVE-2024-21626", "CVE-2025-31133"]
+terminal_impact = "Full AWS/GCP/Azure cloud account takeover originating from a single compromised container"
+
+  [[chains.stages]]
+  stage_id = "S1"
+  order = 1
+  title = "runc Leaky Vessels / Root Container Breakout"
+  technique_id = "T1611"
+  exploit_primitive = "Unpatched runc (< 1.2.8) combined with root container execution and retained Linux capabilities"
+  condition_op = "all_unmitigated"
+  controls = ["SW-OCI-001", "SW-OCI-003", "SW-OCI-004", "SW-OCI-005"]
+  cut_controls = ["SW-OCI-001", "SW-OCI-003", "SW-OCI-004", "SW-OCI-005"]
+
+  [[chains.stages]]
+  stage_id = "S2"
+  order = 2
+  title = "Host Namespace / PSS Unrestricted Pod Pivot"
+  technique_id = "T1610"
+  exploit_primitive = "Missing Pod Security Standards Restricted and privileged/hostPath pod admission blocks"
+  condition_op = "all_unmitigated"
+  controls = ["SW-OCI-007", "SW-K8S-009"]
+  cut_controls = ["SW-OCI-007", "SW-K8S-009"]
+
+  [[chains.stages]]
+  stage_id = "S3"
+  order = 3
+  title = "IMDSv1 Metadata Token Theft & IAM Privilege Escalation"
+  technique_id = "T1552.005"
+  exploit_primitive = "Unrestricted IMDSv1 hop limit and over-permissive cloud IAM PassRole/admin escalation paths"
+  condition_op = "all_unmitigated"
+  controls = ["SW-CLD-001", "SW-CLD-005"]
+  cut_controls = ["SW-CLD-001", "SW-CLD-005"]
+
+[[chains]]
+id = "ATK-T3-02"
+name = "IngressNightmare Webhook RCE -> Cluster-Admin Token Theft -> Cleartext etcd Secret Dump"
+summary = "Pod-network attacker exploits Ingress-NGINX admission webhook RCE (CVE-2025-1974), steals cluster-admin RBAC credentials, and dumps unencrypted Kubernetes secrets from etcd."
+applicable_tiers = ["t3_container_k8s_cloud"]
+severity = "critical"
+risk_bps = 9700
+cisa_kev = true
+cve_refs = ["CVE-2025-1974"]
+terminal_impact = "Complete Kubernetes cluster takeover and theft of all tenant secrets and TLS private keys"
+
+  [[chains.stages]]
+  stage_id = "S1"
+  order = 1
+  title = "Exposed Ingress-NGINX Admission Webhook RCE"
+  technique_id = "T1190"
+  exploit_primitive = "Unpatched/unisolated ingress admission webhook reachable from pod network (CVE-2025-1974)"
+  condition_op = "all_unmitigated"
+  controls = ["SW-K8S-001", "SW-K8S-010"]
+  cut_controls = ["SW-K8S-001", "SW-K8S-010"]
+
+  [[chains.stages]]
+  stage_id = "S2"
+  order = 2
+  title = "Wildcard RBAC / Anonymous API Escalation"
+  technique_id = "T1078.004"
+  exploit_primitive = "Over-privileged RBAC escalation paths, automounted SA tokens, or anonymous API auth"
+  condition_op = "all_unmitigated"
+  controls = ["SW-K8S-007", "SW-K8S-008"]
+  cut_controls = ["SW-K8S-007", "SW-K8S-008"]
+
+  [[chains.stages]]
+  stage_id = "S3"
+  order = 3
+  title = "Cleartext etcd Secret Extraction"
+  technique_id = "T1552.007"
+  exploit_primitive = "Missing etcd KMS v2 envelope encryption or unauthenticated etcd endpoints"
+  condition_op = "all_unmitigated"
+  controls = ["SW-K8S-004", "SW-K8S-005"]
+  cut_controls = ["SW-K8S-004", "SW-K8S-005"]
+
+[[chains]]
+id = "ATK-T3-03"
+name = "Mutable GitHub Action Tag -> CI Runner Secret Scrape -> Unsigned Release Poisoning"
+summary = "Compromised third-party GitHub Action tag (CVE-2025-30066 tj-actions pattern) dumps CI runner secrets via unrestricted egress and ships poisoned unsigned artifacts without SBOM/SLSA verification."
+applicable_tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host"]
+severity = "critical"
+risk_bps = 9400
+cisa_kev = true
+cve_refs = ["CVE-2025-30066"]
+terminal_impact = "Upstream supply-chain compromise poisoning every downstream customer deployment"
+
+  [[chains.stages]]
+  stage_id = "S1"
+  order = 1
+  title = "Mutable Action Tag Compromise"
+  technique_id = "T1195.002"
+  exploit_primitive = "GitHub Actions referenced by mutable branch/tag instead of immutable 40-char commit SHA"
+  condition_op = "all_unmitigated"
+  controls = ["SW-BLD-005"]
+  cut_controls = ["SW-BLD-005"]
+
+  [[chains.stages]]
+  stage_id = "S2"
+  order = 2
+  title = "Privileged CI Token & Runner Secret Exfiltration"
+  technique_id = "T1552.001"
+  exploit_primitive = "Broad GITHUB_TOKEN permissions, static credentials, and unrestricted runner egress"
+  condition_op = "all_unmitigated"
+  controls = ["SW-BLD-006"]
+  cut_controls = ["SW-BLD-006"]
+
+  [[chains.stages]]
+  stage_id = "S3"
+  order = 3
+  title = "Unsigned Unattested Artifact Publication"
+  technique_id = "T1554"
+  exploit_primitive = "Missing SLSA L3 provenance, Cosign signature verification, and SBOM/VEX attestation"
+  condition_op = "all_unmitigated"
+  controls = ["SW-BLD-008", "SW-BLD-009", "SW-BLD-010"]
+  cut_controls = ["SW-BLD-008", "SW-BLD-009", "SW-BLD-010"]
+
+[[chains]]
+id = "ATK-T3-04"
+name = "PR-Target Pwn Request -> Compromised Dependency Hook -> Unverified Release Takeover"
+summary = "Malicious external PR executes arbitrary code via pull_request_target or unquarantined install scripts on a persistent CI runner and publishes trojanized releases."
+applicable_tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host"]
+severity = "critical"
+risk_bps = 9200
+cisa_kev = false
+cve_refs = ["CVE-2025-30066"]
+terminal_impact = "Full CI/CD pipeline takeover and release signing key exfiltration"
+
+  [[chains.stages]]
+  stage_id = "S1"
+  order = 1
+  title = "Untrusted Fork Execution or Malicious Install Hook"
+  technique_id = "T1195.001"
+  exploit_primitive = "Privileged pull_request_target checkout or zero-day package install hook without 14-day PkgGate floor"
+  condition_op = "all_unmitigated"
+  controls = ["SW-CICD-001", "SW-CICD-007"]
+  cut_controls = ["SW-CICD-001", "SW-CICD-007"]
+
+  [[chains.stages]]
+  stage_id = "S2"
+  order = 2
+  title = "Unrestricted Runner Egress & Static Secret Scraping"
+  technique_id = "T1041"
+  exploit_primitive = "Persistent runner without egress allowlist or short-lived OIDC tokens"
+  condition_op = "all_unmitigated"
+  controls = ["SW-CICD-002", "SW-CICD-010", "SW-CICD-011"]
+  cut_controls = ["SW-CICD-002", "SW-CICD-010", "SW-CICD-011"]
+
+  [[chains.stages]]
+  stage_id = "S3"
+  order = 3
+  title = "Unpinned Sigstore / Missing DSSE Provenance"
+  technique_id = "T1554"
+  exploit_primitive = "Unverified Sigstore OIDC issuer or missing hermetic SLSA L4 provenance"
+  condition_op = "all_unmitigated"
+  controls = ["SW-CICD-004", "SW-CICD-005", "SW-CICD-009"]
+  cut_controls = ["SW-CICD-004", "SW-CICD-005", "SW-CICD-009"]
+
+[[chains]]
+id = "ATK-T4-01"
+name = "MCP Tool Poisoning / Rug Pull -> Lethal Trifecta RCE -> ~/.ssh & ~/.aws Exfiltration"
+summary = "Untrusted external content or mutated MCP tool descriptions hijack an autonomous coding agent lacking CAPLOCK FIDES taint control and Landlock confinement, exfiltrating host SSH and cloud keys."
+applicable_tiers = ["t4_ai_agent_mcp_host"]
+severity = "critical"
+risk_bps = 9600
+cisa_kev = false
+cve_refs = ["CVE-2025-54135", "CVE-2025-6514"]
+terminal_impact = "Silent developer workstation compromise and theft of ~/.ssh, ~/.aws, and production credentials"
+
+  [[chains.stages]]
+  stage_id = "S1"
+  order = 1
+  title = "MCP Tool Poisoning / Rug Pull / Cross-Server Shadowing"
+  technique_id = "AML.T0051.001"
+  exploit_primitive = "Unpinned MCP tool schemas and unisolated cross-server trust zones"
+  condition_op = "all_unmitigated"
+  controls = ["SW-AIH-001", "SW-AIH-002"]
+  cut_controls = ["SW-AIH-001", "SW-AIH-002"]
+
+  [[chains.stages]]
+  stage_id = "S2"
+  order = 2
+  title = "Untrusted Data-to-Shell Flow (Lethal Trifecta)"
+  technique_id = "AML.T0054"
+  exploit_primitive = "Missing CAPLOCK FIDES (C,I) taint enforcement and Landlock ABI v6 sandboxing"
+  condition_op = "all_unmitigated"
+  controls = ["SW-AIH-008", "SW-AIH-014"]
+  cut_controls = ["SW-AIH-008", "SW-AIH-014"]
+
+  [[chains.stages]]
+  stage_id = "S3"
+  order = 3
+  title = "Host Credential Access & Direct Egress Exfiltration"
+  technique_id = "T1552.004"
+  exploit_primitive = "Readable ~/.ssh/~/.aws inside agent mount namespace and unrestricted cgroup egress"
+  condition_op = "all_unmitigated"
+  controls = ["SW-AIH-015", "SW-AIH-016"]
+  cut_controls = ["SW-AIH-015", "SW-AIH-016"]
+
+[[chains]]
+id = "ATK-T4-02"
+name = "Wildcard Ollama/vLLM Exposure -> Pickle IPC Deserialization -> Malicious Model & Key Theft"
+summary = "LAN/Internet attacker reaches wildcard-bound inference API, triggers ZeroMQ Pickle/Jinja2 RCE or loads a trojanized pickle model, and steals raw upstream LLM API keys."
+applicable_tiers = ["t4_ai_agent_mcp_host"]
+severity = "critical"
+risk_bps = 9500
+cisa_kev = true
+cve_refs = ["CVE-2025-30165", "CVE-2024-37032"]
+terminal_impact = "Full AI inference host takeover, poisoned model serving, and raw API key theft"
+
+  [[chains.stages]]
+  stage_id = "S1"
+  order = 1
+  title = "Unauthenticated Wildcard Inference API Exposure"
+  technique_id = "T1190"
+  exploit_primitive = "Ollama/vLLM bound to 0.0.0.0 without loopback/UDS mTLS proxy (Probllama)"
+  condition_op = "all_unmitigated"
+  controls = ["SW-AIH-011"]
+  cut_controls = ["SW-AIH-011"]
+
+  [[chains.stages]]
+  stage_id = "S2"
+  order = 2
+  title = "Pickle IPC / Unsafe Model Deserialization RCE"
+  technique_id = "AML.T0010"
+  exploit_primitive = "ZeroMQ pickle deserialization (CVE-2025-30165) or non-SafeTensors unpinned weights"
+  condition_op = "all_unmitigated"
+  controls = ["SW-AIH-012", "SW-AIH-013"]
+  cut_controls = ["SW-AIH-012", "SW-AIH-013"]
+
+  [[chains.stages]]
+  stage_id = "S3"
+  order = 3
+  title = "Uncontained Post-Exploitation & Raw LLM Key Theft"
+  technique_id = "T1552"
+  exploit_primitive = "Missing BULKHEAD eBPF containment and keyless CAPLOCK LLM credential broker"
+  condition_op = "all_unmitigated"
+  controls = ["SW-AIH-017", "SW-AIH-018"]
+  cut_controls = ["SW-AIH-017", "SW-AIH-018"]
+
+[[chains]]
+id = "ATK-T5-01"
+name = "NVIDIAScape Container Escape + LeftoverLocals VRAM Scrape -> Frontier Weight Exfiltration"
+summary = "Multi-tenant GPU job escapes via NVIDIAScape (CVE-2025-23266), scrapes unencrypted GPU HBM/NVLink or cleartext RoCEv2 fabric, and exfiltrates frontier model weights."
+applicable_tiers = ["t5_frontier_supercluster"]
+severity = "critical"
+risk_bps = 10000
+cisa_kev = true
+cve_refs = ["CVE-2025-23266", "CVE-2023-4969"]
+terminal_impact = "Multi-billion-dollar frontier model weight exfiltration (RAND SL4-SL5 catastrophic breach)"
+
+  [[chains.stages]]
+  stage_id = "S1"
+  order = 1
+  title = "NVIDIAScape Container Runtime Breakout"
+  technique_id = "T1611"
+  exploit_primitive = "Unpatched NVIDIA Container Toolkit (< 1.17.8) LD_PRELOAD hook breakout (CVE-2025-23266)"
+  condition_op = "all_unmitigated"
+  controls = ["SW-GPU-001", "SW-GPU-002"]
+  cut_controls = ["SW-GPU-001", "SW-GPU-002"]
+
+  [[chains.stages]]
+  stage_id = "S2"
+  order = 2
+  title = "Unencrypted GPU VRAM / Fabric Snooping"
+  technique_id = "T1005"
+  exploit_primitive = "LeftoverLocals HBM scraping (CVE-2023-4969) and missing H100/B200 CC or RoCEv2 MACsec"
+  condition_op = "all_unmitigated"
+  controls = ["SW-GPU-004", "SW-GPU-011", "SW-HPC-005"]
+  cut_controls = ["SW-GPU-004", "SW-GPU-011", "SW-HPC-005"]
+
+  [[chains.stages]]
+  stage_id = "S3"
+  order = 3
+  title = "High-Bandwidth Frontier Weight Exfiltration"
+  technique_id = "T1041"
+  exploit_primitive = "Unvaulted weight files and unshaped outbound supercluster bandwidth"
+  condition_op = "all_unmitigated"
+  controls = ["SW-HPC-009", "SW-HPC-010"]
+  cut_controls = ["SW-HPC-009", "SW-HPC-010"]
+
+[[chains]]
+id = "ATK-T5-02"
+name = "Exposed OpenBMC IPMI/Redfish -> Below-OS Implant -> Slurm MUNGE Forgery -> Vault Takeover"
+summary = "Adversary compromises un-airgapped OpenBMC/Redfish or KCS host interface, implants persistent below-OS firmware, forges Slurm/MUNGE tickets (CVE-2026-25506), and compromises the cluster vault."
+applicable_tiers = ["t5_frontier_supercluster"]
+severity = "critical"
+risk_bps = 9900
+cisa_kev = true
+cve_refs = ["CVE-2026-25506"]
+terminal_impact = "Persistent below-OS supercluster firmware subversion and cluster-wide vault takeover"
+
+  [[chains.stages]]
+  stage_id = "S1"
+  order = 1
+  title = "Exposed OpenBMC / IPMI / Host KCS Management Access"
+  technique_id = "T1190"
+  exploit_primitive = "Non-airgapped BMC VLAN, IPMI-over-LAN, or host KCS/USB-NIC without Redfish TLS 1.3 mTLS"
+  condition_op = "all_unmitigated"
+  controls = ["SW-HPC-001", "SW-HPC-002"]
+  cut_controls = ["SW-HPC-001", "SW-HPC-002"]
+
+  [[chains.stages]]
+  stage_id = "S2"
+  order = 2
+  title = "Unattested Below-OS Firmware Persistence"
+  technique_id = "T1542.001"
+  exploit_primitive = "Missing OpenTitan/Caliptra Silicon RoT and continuous DMTF SPDM attestation"
+  condition_op = "all_unmitigated"
+  controls = ["SW-HPC-003"]
+  cut_controls = ["SW-HPC-003"]
+
+  [[chains.stages]]
+  stage_id = "S3"
+  order = 3
+  title = "Slurm MUNGE Credential Forgery & Vault Unlock"
+  technique_id = "T1558"
+  exploit_primitive = "Unpatched MUNGE (< 0.5.18) credential forgery and missing M-of-N HSM Two-Person Integrity"
+  condition_op = "all_unmitigated"
+  controls = ["SW-GPU-007", "SW-HPC-011"]
+  cut_controls = ["SW-GPU-007", "SW-HPC-011"]

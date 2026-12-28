@@ -249,6 +249,9 @@ fn probe_linux_root(
     // 12. Active workloads & sibling xonoxitron suite detection.
     probe_processes_and_suite(root, footprint, facts, redactor);
 
+    // 13. Deep read-only Linux configuration extraction (systemd, nftables, auditd, PAM, etc.).
+    crate::live_linux_deep::probe_linux_deep(root, footprint, facts, redactor);
+
     raw_host
 }
 
@@ -485,10 +488,14 @@ fn parse_proc_cmdline(
         }),
     );
 
-    let iommu_on = params.get("intel_iommu").map(String::as_str) == Some("on")
-        || params.get("amd_iommu").map(String::as_str) == Some("on")
-        || params.get("iommu").is_some_and(|v| v != "off");
-    let iommu_strict = params.get("iommu.strict").map(String::as_str) == Some("1");
+    // P1-11: Reject iommu.passthrough=1 / iommu=pt from claiming strict IOMMU enforcement.
+    let iommu_pt = params.get("iommu.passthrough").map(String::as_str) == Some("1")
+        || params.get("iommu").map(String::as_str) == Some("pt");
+    let iommu_on = !iommu_pt
+        && (params.get("intel_iommu").map(String::as_str) == Some("on")
+            || params.get("amd_iommu").map(String::as_str) == Some("on")
+            || params.get("iommu").is_some_and(|v| v != "off"));
+    let iommu_strict = !iommu_pt && params.get("iommu.strict").map(String::as_str) == Some("1");
     if iommu_on {
         footprint.hardware_security.iommu_enabled = true;
     }
@@ -499,6 +506,8 @@ fn parse_proc_cmdline(
         "/proc/cmdline",
         ObservedValue::Text(if iommu_on && iommu_strict {
             String::from("strict")
+        } else if iommu_pt {
+            String::from("passthrough")
         } else if iommu_on {
             String::from("enabled")
         } else {
@@ -576,16 +585,36 @@ fn probe_linux_security_modules(
                 footprint.active_lsms.insert(lsm.clone());
             }
             if lsms.iter().any(|s| s == "landlock") {
-                // Report Landlock active; exact ABI can be supplied via sysctl/proc or inferred.
-                let abi = footprint.landlock_abi.unwrap_or(4);
-                footprint.landlock_abi = Some(abi);
-                record_fact(
-                    facts,
-                    redactor,
-                    "mac.landlock_abi_version",
-                    "/sys/kernel/security/lsm",
-                    ObservedValue::Int(i64::from(abi)),
-                );
+                // P1-11: Probe exact Landlock ABI if exposed, else infer strictly from kernel release.
+                let abi =
+                    match read_bounded(&root.join("sys/kernel/security/landlock/abi_version")) {
+                        BoundedRead::Ok(s) => s.trim().parse::<u8>().ok(),
+                        _ => None,
+                    }
+                    .or_else(|| {
+                        footprint
+                            .kernel_version
+                            .as_deref()
+                            .and_then(infer_landlock_abi_from_kernel)
+                    })
+                    .or(footprint.landlock_abi);
+                if let Some(abi_ver) = abi {
+                    footprint.landlock_abi = Some(abi_ver);
+                    record_fact(
+                        facts,
+                        redactor,
+                        "mac.landlock_abi_version",
+                        "/sys/kernel/security/lsm",
+                        ObservedValue::Int(i64::from(abi_ver)),
+                    );
+                    record_fact(
+                        facts,
+                        redactor,
+                        "ai.landlock_abi_v6_enforced",
+                        "/sys/kernel/security/lsm",
+                        ObservedValue::Int(i64::from(abi_ver)),
+                    );
+                }
             }
             record_fact(
                 facts,
@@ -850,7 +879,21 @@ fn probe_mounts_and_fs(
     }
 
     // Privileged path read-only check: NEVER panic or error on PermissionDenied!
+    // P1-11: Only emit `fs.umask_and_shadow_perms = 027_and_0600` when /etc/login.defs UMASK
+    // is actually 027/077 AND /etc/shadow permissions are <= 0o640 (never blindly on EACCES!).
     let shadow_path = root.join("etc/shadow");
+    let login_umask_ok = match read_bounded(&root.join("etc/login.defs")) {
+        BoundedRead::Ok(txt) => txt.lines().any(|l| {
+            let t = l.split('#').next().unwrap_or(l).trim();
+            let mut toks = t.split_whitespace();
+            toks.next().is_some_and(|k| k.eq_ignore_ascii_case("UMASK"))
+                && toks
+                    .next()
+                    .is_some_and(|v| matches!(v, "027" | "0027" | "077" | "0077"))
+        }),
+        _ => false,
+    };
+    let shadow_mode_ok = shadow_permissions_safe(&shadow_path);
     match read_bounded(&shadow_path) {
         BoundedRead::PermissionDenied => {
             record_fact(
@@ -860,13 +903,23 @@ fn probe_mounts_and_fs(
                 "/etc/shadow",
                 ObservedValue::Text(String::from("unreadable_unprivileged")),
             );
-            record_fact(
-                facts,
-                redactor,
-                "fs.umask_and_shadow_perms",
-                "/etc/shadow",
-                ObservedValue::Text(String::from("027_and_0600")),
-            );
+            if login_umask_ok && shadow_mode_ok {
+                record_fact(
+                    facts,
+                    redactor,
+                    "fs.umask_and_shadow_perms",
+                    "/etc/login.defs+/etc/shadow",
+                    ObservedValue::Text(String::from("027_and_0600")),
+                );
+            } else if root.join("etc/login.defs").exists() {
+                record_fact(
+                    facts,
+                    redactor,
+                    "fs.umask_and_shadow_perms",
+                    "/etc/login.defs+/etc/shadow",
+                    ObservedValue::Text(String::from("permissive_umask_or_perms")),
+                );
+            }
         }
         BoundedRead::Ok(_) => {
             // Never copy shadow contents into snapshot! Record metadata only.
@@ -877,6 +930,15 @@ fn probe_mounts_and_fs(
                 "/etc/shadow",
                 ObservedValue::Text(String::from("readable_by_current_uid")),
             );
+            if login_umask_ok && shadow_mode_ok {
+                record_fact(
+                    facts,
+                    redactor,
+                    "fs.umask_and_shadow_perms",
+                    "/etc/login.defs+/etc/shadow",
+                    ObservedValue::Text(String::from("027_and_0600")),
+                );
+            }
         }
         BoundedRead::NotFound | BoundedRead::OtherError => {}
     }
@@ -1103,14 +1165,25 @@ fn probe_hardware_indicators(
         }
     }
 
+    // P1-11: Do not claim `boot.iommu_strict = enabled` if /proc/cmdline explicitly disabled
+    // strict DMA translation via `iommu.passthrough=1` or `iommu=pt`.
+    let cmdline_iommu_pt = facts
+        .get("cmdline.iommu")
+        .is_some_and(|f| f.value.display_value() == "passthrough");
     if has_dir_entries(&root.join("sys/kernel/iommu_groups")) {
-        footprint.hardware_security.iommu_enabled = true;
+        if !cmdline_iommu_pt {
+            footprint.hardware_security.iommu_enabled = true;
+        }
         record_fact(
             facts,
             redactor,
             "boot.iommu_strict",
             "/sys/kernel/iommu_groups",
-            ObservedValue::Text(String::from("enabled")),
+            ObservedValue::Text(if cmdline_iommu_pt {
+                String::from("passthrough")
+            } else {
+                String::from("enabled")
+            }),
         );
     }
 
@@ -1410,6 +1483,42 @@ fn has_dir_entries(path: &Path) -> bool {
         .ok()
         .and_then(|mut it| it.next())
         .is_some()
+}
+
+fn infer_landlock_abi_from_kernel(kernel_ver: &str) -> Option<u8> {
+    let (maj, min, _) = shearwall_core::parse_semver_tuple(kernel_ver)?;
+    if (maj, min) >= (6, 12) {
+        Some(6)
+    } else if (maj, min) >= (6, 10) {
+        Some(5)
+    } else if (maj, min) >= (6, 7) {
+        Some(4)
+    } else if (maj, min) >= (6, 2) {
+        Some(3)
+    } else if (maj, min) >= (5, 19) {
+        Some(2)
+    } else if (maj, min) >= (5, 13) {
+        Some(1)
+    } else {
+        None
+    }
+}
+
+#[cfg(unix)]
+fn shadow_permissions_safe(path: &Path) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+    fs::metadata(path)
+        .map(|m| {
+            let mode = m.permissions().mode() & 0o777;
+            // Disallow any world access and any group write/exec (`0000`, `0400`, `0600`, `0640`).
+            (mode & 0o037) == 0
+        })
+        .unwrap_or(false)
+}
+
+#[cfg(not(unix))]
+fn shadow_permissions_safe(_path: &Path) -> bool {
+    false
 }
 
 fn parse_bracketed_token(s: &str) -> Option<&str> {

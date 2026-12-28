@@ -13,7 +13,7 @@ pub fn list_resources(kb: &KnowledgeBase) -> Value {
         json!({
             "uri": "shearwall://kb/stats",
             "name": "Knowledge Base Integrity & Statistics",
-            "description": "Compile-time BLAKE3/SHA-256 digests and distribution counts across 250 controls, 18 domains, 202 sources, 55 regulations, and 10 reference profiles.",
+            "description": "Compile-time BLAKE3/SHA-256 digests and distribution counts across 312 controls, 22 domains, 247 sources, 55 regulations, 14 exploit chains, and 10 reference profiles.",
             "mimeType": "application/json"
         }),
         json!({

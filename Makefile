@@ -1,6 +1,6 @@
 .PHONY: all check test fmt fmt-check clippy doc verify-nostd audit assets repo-gate build release demo bench docker clean help
 
-SHEARWALL_VERSION := 0.1.0
+SHEARWALL_VERSION := 0.2.0
 CARGO ?= cargo
 PYTHON ?= python3
 IMAGE ?= shearwall:$(SHEARWALL_VERSION)-local

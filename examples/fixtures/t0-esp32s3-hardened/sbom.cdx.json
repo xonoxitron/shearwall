@@ -1,0 +1,18 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "serialNumber": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79",
+  "version": 1,
+  "metadata": {
+    "component": {
+      "type": "firmware",
+      "name": "esp32s3-wifi-web-hardened",
+      "version": "2.0.0"
+    }
+  },
+  "components": [
+    { "type": "library", "name": "esp-idf", "version": "5.4.1" },
+    { "type": "library", "name": "mbedtls", "version": "3.6.2" },
+    { "type": "library", "name": "lwip", "version": "2.2.0" }
+  ]
+}

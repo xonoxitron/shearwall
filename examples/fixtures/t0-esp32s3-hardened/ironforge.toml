@@ -1,0 +1,13 @@
+schema_version = 1
+
+[repo]
+uri = "git+https://github.com/org/esp32s3-wifi-web-hardened"
+
+[cleanroom]
+strict = true
+require_context_lock = true
+
+[pkggate]
+per_version_min_age_days = 14
+require_trusted_publisher = true
+alert_on_maintainer_drift = true

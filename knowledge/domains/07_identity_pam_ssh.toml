@@ -241,6 +241,16 @@ source_refs = ["SRC-CIS-LINUX", "SRC-DISA-STIG", "SRC-MOZILLA-SSH"]
   clause = "Req 8.2.2"
   level = "mandatory"
 
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.5 Secure authentication"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_171"
+  clause = "03.01.05 Least Privilege"
+  level = "mandatory"
+
 [[controls]]
 id = "SW-AUTH-007"
 title = "Disable SSH Password and Keyboard-Interactive Authentication"
@@ -280,6 +290,16 @@ source_refs = ["SRC-MOZILLA-SSH", "SRC-CIS-LINUX", "SRC-ANSSI-BP028"]
   [[controls.regulations]]
   id = "soc2"
   clause = "CC6.1"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.5 Secure authentication"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_171"
+  clause = "03.05.03 Multifactor Authentication"
   level = "mandatory"
 
 [[controls]]
@@ -362,6 +382,16 @@ source_refs = ["SRC-CIS-LINUX", "SRC-DISA-STIG", "SRC-NIST-SP-800-53"]
   [[controls.regulations]]
   id = "pci_dss_4"
   clause = "Req 8.3.4"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.5 Secure authentication"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_171"
+  clause = "03.01.08 Unsuccessful Logon Attempts"
   level = "mandatory"
 
 [[controls]]
@@ -570,3 +600,14 @@ source_refs = ["SRC-CIS-LINUX", "SRC-DISA-STIG", "SRC-NIST-SP-800-53"]
   id = "japan_nisc"
   clause = "NISC Audit Logging Baseline"
   level = "recommended"
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.15 Logging"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_171"
+  clause = "03.03.01 System Auditing"
+  level = "mandatory"
+

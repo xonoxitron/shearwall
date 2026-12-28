@@ -629,10 +629,11 @@ dependencies = [
 
 [[package]]
 name = "shearwall-cli"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "clap",
  "owo-colors",
+ "rand",
  "serde_json",
  "shearwall-core",
  "shearwall-emit",
@@ -644,7 +645,7 @@ dependencies = [
 
 [[package]]
 name = "shearwall-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "blake3",
  "hex",
@@ -657,7 +658,7 @@ dependencies = [
 
 [[package]]
 name = "shearwall-emit"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "blake3",
  "serde",
@@ -668,7 +669,7 @@ dependencies = [
 
 [[package]]
 name = "shearwall-kb"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "blake3",
  "serde",
@@ -678,7 +679,7 @@ dependencies = [
 
 [[package]]
 name = "shearwall-mcp"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -691,7 +692,7 @@ dependencies = [
 
 [[package]]
 name = "shearwall-probe"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "blake3",
  "hex",
@@ -704,7 +705,7 @@ dependencies = [
 
 [[package]]
 name = "shearwall-txn"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "blake3",
  "ed25519-dalek",

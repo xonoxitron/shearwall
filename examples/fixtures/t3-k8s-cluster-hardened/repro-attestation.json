@@ -1,0 +1,7 @@
+{
+  "bit_exact": true,
+  "reproducible_build_verified": "bit_exact",
+  "dual_builder_match": true,
+  "vcs_builds_minimal_ldd": true,
+  "slsa_l4_hermetic_two_party": true
+}

@@ -6,7 +6,8 @@ use std::str::FromStr;
 use serde::{Deserialize, Serialize};
 use shearwall_core::canonical::{blake3_hex, sha256_hex};
 use shearwall_core::{
-    AssessmentReport, Control, EvidenceBundleV1, HardeningPlaybook, SnapshotDiff, SystemSnapshot,
+    AssessmentReport, AttackSimReport, Control, EvidenceBundleV1, HardeningPlaybook, SnapshotDiff,
+    SystemSnapshot,
 };
 
 use crate::error::EmitError;
@@ -94,6 +95,12 @@ pub enum EmitTarget {
     DiffAnsi,
     /// 20c. Temporal posture diff in structured JSON format.
     DiffJson,
+
+    // C5. Exploit-Chain Kill Graph & Exact Minimum Control Cut Reports (21)
+    /// 21a. Standalone zero-JS inline-SVG Exploit-Chain Kill Graph & Min-Cut ROI HTML report.
+    AttackSimHtml,
+    /// 21b. Machine-readable `shearwall.attack-sim/v1` JSON report.
+    AttackSimJson,
 }
 
 impl EmitTarget {
@@ -132,6 +139,8 @@ impl EmitTarget {
         Self::DiffMarkdown,
         Self::DiffAnsi,
         Self::DiffJson,
+        Self::AttackSimHtml,
+        Self::AttackSimJson,
     ];
 
     /// Canonical kebab-case CLI slug.
@@ -171,6 +180,8 @@ impl EmitTarget {
             Self::DiffMarkdown => "diff-markdown",
             Self::DiffAnsi => "diff-ansi",
             Self::DiffJson => "diff-json",
+            Self::AttackSimHtml => "attack-sim-html",
+            Self::AttackSimJson => "attack-sim-json",
         }
     }
 
@@ -211,6 +222,8 @@ impl EmitTarget {
             Self::DiffMarkdown => "SHEARWALL_DIFF.md",
             Self::DiffAnsi => "shearwall-diff.ansi",
             Self::DiffJson => "shearwall-diff.json",
+            Self::AttackSimHtml => "shearwall-attack-sim.html",
+            Self::AttackSimJson => "shearwall-attack-sim.json",
         }
     }
 
@@ -257,6 +270,8 @@ impl EmitTarget {
             "diff-markdown" | "diff-md" => Ok(Self::DiffMarkdown),
             "diff-ansi" => Ok(Self::DiffAnsi),
             "diff-json" => Ok(Self::DiffJson),
+            "attack-sim-html" | "attack-sim" | "kill-graph" => Ok(Self::AttackSimHtml),
+            "attack-sim-json" => Ok(Self::AttackSimJson),
             _ => Err(EmitError::UnknownTarget(input.to_string())),
         }
     }
@@ -291,6 +306,8 @@ pub struct EmitContext<'a> {
     pub evidence_bundle: Option<&'a EvidenceBundleV1>,
     /// Optional temporal [`SnapshotDiff`] for archival dossiers and diff reports.
     pub diff: Option<&'a SnapshotDiff>,
+    /// Optional [`AttackSimReport`] for Exploit-Chain Kill Graph & Min-Cut visualizers.
+    pub attack_sim: Option<&'a AttackSimReport>,
     /// Optional systemd service unit name override for [`EmitTarget::SystemdDropIn`].
     pub service_name: Option<String>,
     /// Enables ANSI SGR colors in terminal report emitters (`true` by default).
@@ -316,6 +333,7 @@ impl<'a> EmitContext<'a> {
             kb_corpus_blake3: shearwall_kb::KB_CORPUS_BLAKE3.to_string(),
             evidence_bundle: None,
             diff: None,
+            attack_sim: None,
             service_name: None,
             use_ansi_color: true,
             generated_at_unix: None,
@@ -341,6 +359,13 @@ impl<'a> EmitContext<'a> {
     #[must_use]
     pub const fn with_diff(mut self, diff: &'a SnapshotDiff) -> Self {
         self.diff = Some(diff);
+        self
+    }
+
+    /// Supplies an [`AttackSimReport`] for Kill-Graph HTML/JSON visualizers and dashboard cards.
+    #[must_use]
+    pub const fn with_attack_sim(mut self, sim: &'a AttackSimReport) -> Self {
+        self.attack_sim = Some(sim);
         self
     }
 

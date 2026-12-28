@@ -1,0 +1,16 @@
+{
+  "cosign_verified": true,
+  "trust_root_pinned": true,
+  "verificationMaterial": {
+    "tlogEntries": [
+      {
+        "logIndex": "1"
+      }
+    ]
+  },
+  "tlogs": [
+    {
+      "baseUrl": "https://rekor.sigstore.dev"
+    }
+  ]
+}

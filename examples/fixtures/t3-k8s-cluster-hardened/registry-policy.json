@@ -1,0 +1,7 @@
+{
+  "immutable_tags": true,
+  "cosign_admission": true,
+  "signed_commits": true,
+  "codeowners_required": true,
+  "secret_push_protection": true
+}

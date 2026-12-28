@@ -1,0 +1,1 @@
+{"payloadType":"application/vnd.in-toto+json","payload":"eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGVUeXBlIjoiaHR0cHM6Ly9zbHNhLmRldi9wcm92ZW5hbmNlL3YxIn0=","signatures":[{"keyid":"ed25519-release-kms","sig":"c2hlYXJ3YWxsLWRlbW8tc2lnbmF0dXJl"}],"slsa_level":4,"hermetic":true,"two_party":true}

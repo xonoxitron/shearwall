@@ -10,8 +10,12 @@ pub mod bridge;
 pub mod elf;
 pub mod error;
 pub mod live;
+pub mod live_linux_deep;
 pub mod offline;
 pub mod parsers;
+pub mod parsers_ci_supply_chain;
+pub mod parsers_db_proxy;
+pub mod parsers_infra_mobile_wasm;
 pub mod redaction;
 
 pub use bridge::{

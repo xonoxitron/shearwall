@@ -41,6 +41,16 @@ source_refs = ["SRC-CIS-LINUX", "SRC-ANSSI-BP028", "SRC-NIST-SP-800-53"]
   clause = "Art. 21(2)(a)"
   level = "mandatory"
 
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.20 Networks security"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_171"
+  clause = "03.13.01 Boundary Protection"
+  level = "mandatory"
+
 [[controls]]
 id = "SW-NET-002"
 title = "Enforce Default-Deny nftables Egress Allowlist Policy"
@@ -81,6 +91,16 @@ source_refs = ["SRC-NIST-SP-800-53", "SRC-ANSSI-BP028", "SRC-DONENFELD-WIREGUARD
   id = "mitre_attack"
   clause = "Exfiltration"
   level = "recommended"
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.20 Networks security"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_171"
+  clause = "03.13.01 Boundary Protection"
+  level = "mandatory"
 
 [[controls]]
 id = "SW-NET-003"
@@ -348,6 +368,16 @@ source_refs = ["SRC-RFC-8446-TLS13", "SRC-MOZILLA-TLS", "SRC-NIST-FIPS-203", "SR
   [[controls.regulations]]
   id = "gdpr"
   clause = "Art. 32(1)(a)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.24 Use of cryptography"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_171"
+  clause = "03.13.08 Data in Transit Protection"
   level = "mandatory"
 
 [[controls]]

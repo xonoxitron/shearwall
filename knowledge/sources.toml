@@ -2233,3 +2233,504 @@ venue = "IEEE S&P 2025 / predictors.fail"
 url = "https://predictors.fail/"
 summary = "Demonstrates cross-origin speculative memory reads on Apple M2/M3/M4 CPUs, driving browser site isolation, OS updates, and Lockdown Mode."
 tiers = ["t2_workstation_server"]
+
+
+# ==============================================================================
+# PART 3: v0.2.0 MOBILE, INFRASTRUCTURE (BGP/DNS/EMAIL/PKI/HSM/VAULT/PQC),
+#         CI/CD SLSA L4, WEBASSEMBLY/WASI & EXTENDED DATASTORE PRIMARY SOURCES
+# ==============================================================================
+
+[[sources]]
+id = "SRC-AOSP-AVB2"
+kind = "standard"
+title = "Android Verified Boot 2.0 (AVB 2.0) and Rollback Index Protection Specification"
+authors = "Google Android Open Source Project"
+year = 2025
+venue = "source.android.com"
+url = "https://source.android.com/docs/security/features/verifiedboot"
+summary = "Defines cryptographic boot-chain verification, dm-verity/hashtree enforcement, locked bootloader states, and rollback index checks on Android."
+tiers = ["t2_workstation_server"]
+
+[[sources]]
+id = "SRC-ANDROID-KEYMINT"
+kind = "standard"
+title = "Android Keystore, KeyMint HAL, and StrongBox Hardware-Backed Key Attestation"
+authors = "Google Android Security Team"
+year = 2025
+venue = "source.android.com"
+url = "https://source.android.com/docs/security/features/keystore"
+summary = "Specifies isolated StrongBox HSM key generation, hardware attestation certificate chains, and biometric-bound cryptographic authorization."
+tiers = ["t2_workstation_server"]
+
+[[sources]]
+id = "SRC-ANDROID-MTE-SCUDO"
+kind = "standard"
+title = "ARMv9 Memory Tagging Extension (MTE) and Scudo Hardened Allocator on Android"
+authors = "Google Android Security & GrapheneOS"
+year = 2025
+venue = "source.android.com"
+url = "https://source.android.com/docs/security/test/memory-safety/arm-mte"
+summary = "Documents synchronous/asynchronous ARMv9 MTE hardware memory safety and Scudo hardened allocator protections neutralizing heap UAF and OOB exploits."
+tiers = ["t2_workstation_server"]
+
+[[sources]]
+id = "SRC-ANDROID-SELINUX-WORK"
+kind = "standard"
+title = "Android SELinux Enforcing Policy, Work Profile Isolation, and USB Data Restrictions"
+authors = "Google Android Security Team"
+year = 2025
+venue = "source.android.com"
+url = "https://source.android.com/docs/security/features/selinux"
+summary = "Enforces mandatory access control domains, corporate Work Profile / Private Space boundaries, and lock-state USB attack-surface reduction."
+tiers = ["t2_workstation_server"]
+
+[[sources]]
+id = "SRC-OWASP-MASVS-21"
+kind = "standard"
+title = "OWASP Mobile Application Security Verification Standard (MASVS v2.1)"
+authors = "OWASP Mobile Security Project"
+year = 2025
+venue = "mas.owasp.org"
+url = "https://mas.owasp.org/MASVS/"
+summary = "Normative mobile security controls covering MASVS-STORAGE, MASVS-CRYPTO, MASVS-AUTH, MASVS-NETWORK, MASVS-PLATFORM, and MASVS-RESILIENCE."
+tiers = ["t2_workstation_server"]
+
+[[sources]]
+id = "SRC-APPLE-PLATFORM-SEC"
+kind = "standard"
+title = "Apple Platform Security Guide: Secure Enclave, Lockdown Mode, BlastDoor, and App Attest"
+authors = "Apple Inc."
+year = 2025
+venue = "support.apple.com"
+url = "https://support.apple.com/guide/security/welcome/web"
+summary = "Authoritative technical architecture of Apple Secure Enclave Keychain access classes, BlastDoor message sandboxing, Lockdown Mode, and DeviceCheck/App Attest."
+tiers = ["t2_workstation_server"]
+
+[[sources]]
+id = "SRC-NIST-800-124-R2"
+kind = "standard"
+title = "NIST SP 800-124 Rev. 2: Guidelines for Managing the Security of Mobile Devices in the Enterprise"
+authors = "National Institute of Standards and Technology (NIST)"
+year = 2023
+venue = "NIST Special Publication 800-124 Rev. 2"
+url = "https://csrc.nist.gov/pubs/sp/800/124/r2/final"
+summary = "Enterprise mobile device management, hardware attestation, containerization, VPN tunneling, and endpoint compliance baselines."
+tiers = ["t2_workstation_server"]
+
+[[sources]]
+id = "SRC-NIST-800-63B-AAL3"
+kind = "standard"
+title = "NIST SP 800-63B Digital Identity Guidelines and FIDO2/WebAuthn Phishing-Resistant MFA (AAL3)"
+authors = "National Institute of Standards and Technology (NIST)"
+year = 2025
+venue = "NIST Special Publication 800-63B"
+url = "https://pages.nist.gov/800-63-4/sp800-63b.html"
+summary = "Mandates cryptographic phishing-resistant authenticators (FIDO2/WebAuthn passkeys and hardware security keys) eliminating credential-relay phishing."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud"]
+
+[[sources]]
+id = "SRC-RFC-9319-BGP"
+kind = "rfc"
+title = "RFC 9319: The Use of maxLength in the Resource Public Key Infrastructure (RPKI)"
+authors = "Y. Gilad, S. Goldberg, K. Sriram, J. Snijders, B. Maddison"
+year = 2022
+venue = "IETF RFC 9319"
+url = "https://www.rfc-editor.org/rfc/rfc9319"
+summary = "Minimal-maxLength RPKI ROA guidance preventing forged-origin sub-prefix BGP hijacks alongside RFC 6811 Route Origin Validation."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-NIST-800-189"
+kind = "standard"
+title = "NIST SP 800-189: Resilient Interdomain Traffic Exchange: BGP Security and DDoS Mitigation"
+authors = "K. Sriram and D. Montgomery (NIST)"
+year = 2019
+venue = "NIST Special Publication 800-189"
+url = "https://csrc.nist.gov/pubs/sp/800/189/final"
+summary = "Comprehensive interdomain BGP security engineering covering RPKI ROV, route-leak mitigation, GTSM, TCP-AO, and max-prefix limits."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-RFC-5082-GTSM"
+kind = "rfc"
+title = "RFC 5082: The Generalized TTL Security Mechanism (GTSM) and RFC 5925 TCP-AO"
+authors = "V. Gill, J. Heasley, D. Meyer, P. Savola, C. Pignataro"
+year = 2007
+venue = "IETF RFC 5082 / RFC 5925"
+url = "https://www.rfc-editor.org/rfc/rfc5082"
+summary = "Protects eBGP sessions from remote spoofed TCP resets and injection using TTL=255 checks and cryptographic TCP Authentication Option."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud"]
+
+[[sources]]
+id = "SRC-RFC-9156-QNAME"
+kind = "rfc"
+title = "RFC 9156: DNS Query Name Minimisation to Improve Privacy and DNSSEC Validation"
+authors = "S. Bortzmeyer, R. Dolmans, P. Hoffman"
+year = 2021
+venue = "IETF RFC 9156"
+url = "https://www.rfc-editor.org/rfc/rfc9156"
+summary = "Minimizes DNS label leakage to authoritative servers while pairing with DNSSEC ECDSA/Ed25519 validation and encrypted DoT/DoH transport."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud"]
+
+[[sources]]
+id = "SRC-RFC-7489-DMARC"
+kind = "rfc"
+title = "RFC 7489 (DMARC), RFC 7208 (SPF), RFC 6376 (DKIM), and CISA BOD 18-01 Email Authentication"
+authors = "M. Kucherawy, E. Zwicky (IETF) and CISA"
+year = 2015
+venue = "IETF RFC 7489 / CISA BOD 18-01"
+url = "https://www.rfc-editor.org/rfc/rfc7489"
+summary = "Eliminates exact-domain email spoofing and BEC phishing via aligned SPF hard-fail, cryptographic DKIM, and DMARC p=reject enforcement."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud"]
+
+[[sources]]
+id = "SRC-RFC-8461-MTASTS"
+kind = "rfc"
+title = "RFC 8461 (SMTP MTA-STS), RFC 7672 (DANE TLSA), and RFC 8460 (SMTP TLS Reporting)"
+authors = "D. Margolis, M. Risher, B. Ramakrishnan, A. Brotman, J. Jones"
+year = 2018
+venue = "IETF RFC 8461 / RFC 7672 / RFC 8460"
+url = "https://www.rfc-editor.org/rfc/rfc8461"
+summary = "Prevents opportunistic STARTTLS downgrade and MITM interception of SMTP mail transport via authenticated TLS policies and reporting."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud"]
+
+[[sources]]
+id = "SRC-RFC-8314-EMAILTLS"
+kind = "rfc"
+title = "RFC 8314: Cleartext Considered Obsolete: Use of TLS for Email Submission and Access"
+authors = "K. Moore and C. Newman"
+year = 2018
+venue = "IETF RFC 8314"
+url = "https://www.rfc-editor.org/rfc/rfc8314"
+summary = "Deprecates cleartext SMTP/IMAP/POP3 in favor of implicit TLS on submission port 465 and strict authenticated relays."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud"]
+
+[[sources]]
+id = "SRC-RFC-8659-CAA"
+kind = "rfc"
+title = "RFC 8659 (DNS CAA) and RFC 8657 (CAA ACME Account URI & Validation Method Restrictions)"
+authors = "P. Hallam-Baker, R. Stradling, J. Hoffman-Andrews"
+year = 2019
+venue = "IETF RFC 8659 / RFC 8657"
+url = "https://www.rfc-editor.org/rfc/rfc8659"
+summary = "Restricts authorized public CAs and binds ACME issuance to pinned account URIs alongside automated short-lived TLS certificate rotation."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud"]
+
+[[sources]]
+id = "SRC-RFC-5280-PKI"
+kind = "rfc"
+title = "RFC 5280: Internet X.509 Public Key Infrastructure Certificate and CRL Profile"
+authors = "D. Cooper, S. Santesson, S. Farrell, S. Boeyen, R. Housley, W. Polk"
+year = 2008
+venue = "IETF RFC 5280"
+url = "https://www.rfc-editor.org/rfc/rfc5280"
+summary = "Establishes offline root CA isolation, path-length and Name Constraints on issuing sub-CAs, and strict revocation verification."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-NIST-FIPS-140-3"
+kind = "standard"
+title = "NIST FIPS 140-3: Security Requirements for Cryptographic Modules (Level 3 Physical Tamper & Non-Exportable Keys)"
+authors = "National Institute of Standards and Technology (NIST)"
+year = 2019
+venue = "NIST FIPS PUB 140-3"
+url = "https://csrc.nist.gov/pubs/fips/140-3/final"
+summary = "Specifies tamper-responsive hardware security module boundaries protecting Root CA, code-signing, and KMS master keys from extraction."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-VAULT-OPENBAO-HARDENING"
+kind = "standard"
+title = "HashiCorp Vault and OpenBao Production Hardening Architecture"
+authors = "HashiCorp / Linux Foundation OpenBao"
+year = 2025
+venue = "openbao.org / developer.hashicorp.com"
+url = "https://openbao.org/docs/concepts/production-hardening/"
+summary = "Production secrets-engine hardening covering HSM/KMS auto-unseal, short-lived dynamic leases, root token revocation, and fail-closed multi-sink audit logs."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-RFC-9162-CT"
+kind = "rfc"
+title = "RFC 9162: Certificate Transparency Version 2.0"
+authors = "B. Laurie, E. Messeri, R. Stradling"
+year = 2021
+venue = "IETF RFC 9162"
+url = "https://www.rfc-editor.org/rfc/rfc9162"
+summary = "Mandates verifiable Merkle-tree append-only logs for public TLS certificates enabling rapid detection and revocation of rogue issuance."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud"]
+
+[[sources]]
+id = "SRC-NIST-FIPS-203-MLKEM"
+kind = "standard"
+title = "NIST FIPS 203 (ML-KEM) and NSA CNSA 2.0 Hybrid Post-Quantum TLS 1.3 Key Exchange"
+authors = "NIST and National Security Agency (NSA)"
+year = 2024
+venue = "NIST FIPS PUB 203 / NSA CNSA 2.0"
+url = "https://csrc.nist.gov/pubs/fips/203/final"
+summary = "Standardizes Module-Lattice Key-Encapsulation Mechanism (X25519MLKEM768) defending TLS 1.3 traffic against harvest-now-decrypt-later adversaries."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-NIST-FIPS-204-MLDSA"
+kind = "standard"
+title = "NIST FIPS 204 (ML-DSA) and NIST SP 800-208 Stateful Hash-Based Signatures (LMS/XMSS)"
+authors = "National Institute of Standards and Technology (NIST)"
+year = 2024
+venue = "NIST FIPS PUB 204 / SP 800-208"
+url = "https://csrc.nist.gov/pubs/fips/204/final"
+summary = "Post-quantum digital signature standards for long-lived firmware and software code-signing pipelines under CNSA 2.0 timelines."
+tiers = ["t0_bare_metal_mcu", "t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-GHSL-PR-TARGET"
+kind = "advisory"
+title = "Keeping Your GitHub Actions and Workflows Secure: Preventing pull_request_target Pwn Requests and Script Injection"
+authors = "GitHub Security Lab"
+year = 2025
+venue = "securitylab.github.com"
+url = "https://securitylab.github.com/resources/github-actions-preventing-pwn-requests/"
+summary = "Documents privileged fork-checkout RCE in pull_request_target and workflow_run pipelines and establishes strict untrusted-code separation."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-CISA-NSA-CICD"
+kind = "advisory"
+title = "Defending Continuous Integration / Continuous Delivery (CI/CD) Environments"
+authors = "NSA and CISA"
+year = 2023
+venue = "CISA/NSA Joint Cybersecurity Information Sheet"
+url = "https://www.cisa.gov/resources-tools/resources/defending-continuous-integrationcontinuous-delivery-cicd-environments"
+summary = "Authoritative CI/CD hardening blueprint covering ephemeral JIT runners, secret scoping, artifact signing, and runner egress firewalls."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-GITLAB-CICD-SEC"
+kind = "standard"
+title = "GitLab CI/CD Security: CI_JOB_TOKEN Allowlists, Protected Variables, and Runner Isolation"
+authors = "GitLab Security Team"
+year = 2025
+venue = "docs.gitlab.com"
+url = "https://docs.gitlab.com/ee/ci/jobs/ci_job_token.html"
+summary = "Restricts cross-project CI_JOB_TOKEN lateral movement and isolates protected deployment credentials to protected branches and tags."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud"]
+
+[[sources]]
+id = "SRC-INTOTO-DSSE"
+kind = "standard"
+title = "in-toto Attestation Framework v1.0 and Dead Simple Signing Envelope (DSSE)"
+authors = "Linux Foundation / CNCF in-toto Project"
+year = 2024
+venue = "github.com/in-toto/attestation"
+url = "https://github.com/in-toto/attestation"
+summary = "Defines domain-separated DSSE signed provenance statements linking source commits, hermetic build definitions, and output artifact digests."
+tiers = ["t0_bare_metal_mcu", "t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-PKGGATE-QUARANTINE"
+kind = "writeup"
+title = "Dependency Release-Age Quarantine and Install-Hook Elimination (IRONFORGE PkgGate)"
+authors = "Socket / OpenSSF / xonoxitron IRONFORGE"
+year = 2025
+venue = "Supply Chain Security Engineering"
+url = "https://github.com/xonoxitron/ironforge"
+summary = "Prevents zero-day typosquat, slopsquat, and hijacked-maintainer package compromises via >=14-day release-age floors and --ignore-scripts."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host"]
+
+[[sources]]
+id = "SRC-WASMTIME-SECURITY"
+kind = "standard"
+title = "Bytecode Alliance Wasmtime Security Architecture: Fuel Metering, Epoch Interruption, Guard Pages, and Spectre Mitigations"
+authors = "Bytecode Alliance"
+year = 2025
+venue = "docs.wasmtime.dev"
+url = "https://docs.wasmtime.dev/security.html"
+summary = "Formal sandboxing guarantees for WebAssembly hosts including deterministic fuel/epoch interruption, memory ceilings, Cranelift Spectre bounds, and AOT W^X."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host"]
+
+[[sources]]
+id = "SRC-WASI-PREVIEW2"
+kind = "standard"
+title = "WASI Preview 2 (0.2) Capability-Based Interfaces and WebAssembly Component Model (WIT)"
+authors = "W3C WebAssembly Community Group / Bytecode Alliance"
+year = 2025
+venue = "wasi.dev / component-model.bytecodealliance.org"
+url = "https://wasi.dev/"
+summary = "Enforces object-capability filesystem/network isolation via preopened directories and strictly typed WIT component boundaries."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host"]
+
+[[sources]]
+id = "SRC-CAISSON-LANGSEC"
+kind = "standard"
+title = "CAISSON Zero-Import Wasm MVP Pure Transducer ABI and LangSec Boundary Hardening"
+authors = "xonoxitron CAISSON Project"
+year = 2026
+venue = "github.com/xonoxitron/caisson"
+summary = "Defines zero-import pure-computation Wasm MVP guards and C7 declassifiers bounded to <=50,000 fuel, <=16 linear memory pages, and <=16 KiB stack."
+url = "https://github.com/xonoxitron/caisson"
+tiers = ["t0_bare_metal_mcu", "t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-CIS-MYSQL-84"
+kind = "standard"
+title = "CIS Oracle MySQL 8.0/8.4 Enterprise Edition Security Benchmark"
+authors = "Center for Internet Security (CIS)"
+year = 2025
+venue = "CIS Benchmarks"
+url = "https://www.cisecurity.org/benchmark/oracle_mysql"
+summary = "Hardening requirements for MySQL authentication (caching_sha2_password), TLS enforcement, local_infile=OFF, secure_file_priv, TDE keyring, and audit logging."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud"]
+
+[[sources]]
+id = "SRC-MONGODB-SEC-CHECKLIST"
+kind = "standard"
+title = "MongoDB Production Security Checklist: SCRAM-SHA-256, TLS 1.3, CSFLE, and JavaScript Disablement"
+authors = "MongoDB Security Engineering"
+year = 2025
+venue = "mongodb.com/docs"
+url = "https://www.mongodb.com/docs/manual/administration/security-checklist/"
+summary = "Secures MongoDB deployments via mandatory authentication, TLS 1.3/mTLS, disabled server-side JS execution, and Client-Side Field Level Encryption."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud"]
+
+[[sources]]
+id = "SRC-KAFKA-SECURITY"
+kind = "standard"
+title = "Apache Kafka Security Documentation: SASL/SCRAM-SHA-512, mTLS, KRaft Isolation, and Strict ACLs"
+authors = "Apache Software Foundation"
+year = 2025
+venue = "kafka.apache.org"
+url = "https://kafka.apache.org/documentation/#security"
+summary = "Configures default-deny Kafka ACLs (allow.everyone.if.no.acl.found=false), inter-broker TLS 1.3, isolated KRaft quorums, and tenant quotas."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud"]
+
+[[sources]]
+id = "SRC-ELASTIC-OPENSEARCH-SEC"
+kind = "standard"
+title = "Elasticsearch and OpenSearch Security Architecture: Transport mTLS, Painless Sandbox, and Audit Logging"
+authors = "Elastic / OpenSearch Project"
+year = 2025
+venue = "opensearch.org / elastic.co"
+url = "https://opensearch.org/docs/latest/security/"
+summary = "Eliminates unauthenticated search cluster exposure via mandatory transport/HTTP mTLS, RBAC, Painless scripting restrictions, and encrypted snapshots."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud"]
+
+[[sources]]
+id = "SRC-CLICKHOUSE-SEC"
+kind = "standard"
+title = "ClickHouse Production Security Hardening: SQL RBAC, TLS 1.3, Interserver Auth, and Resource Quotas"
+authors = "ClickHouse Inc."
+year = 2025
+venue = "clickhouse.com/docs"
+url = "https://clickhouse.com/docs/en/operations/security-hardening"
+summary = "Secures ClickHouse analytical nodes with mandatory TLS 1.3, RBAC SQL users, authenticated interserver HTTP replication, and query memory/time limits."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud"]
+
+[[sources]]
+id = "SRC-MEMCACHED-UDP-AMP"
+kind = "advisory"
+title = "CISA Alert TA18-065A / Valkey & Memcached Hardening: Disabling UDP Amplification (-U 0) and Enforcing TLS/SASL"
+authors = "CISA / Valkey Project"
+year = 2024
+venue = "cisa.gov / valkey.io"
+url = "https://www.cisa.gov/news-events/alerts/2018/03/06/udp-based-amplification-attacks"
+summary = "Eliminates 51,000x Memcached UDP reflection DDoS and unauthenticated cache takeover via -U 0, loopback binding, SASL, and TLS 1.3."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud"]
+
+[[sources]]
+id = "SRC-AMQP-NATS-SEC"
+kind = "standard"
+title = "RabbitMQ Production Security Checklist and NATS Decentralized NKey/JWT Authentication"
+authors = "Broadcom RabbitMQ / CNCF NATS"
+year = 2025
+venue = "rabbitmq.com / docs.nats.io"
+url = "https://docs.nats.io/running-a-nats-service/configuration/securing_nats"
+summary = "Eliminates default guest credentials, enforces NATS Ed25519 NKey/JWT isolation, and requires TLS 1.3 across all AMQP/NATS listeners."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud"]
+
+[[sources]]
+id = "SRC-OBJECT-WORM-KMS"
+kind = "standard"
+title = "MinIO / Amazon S3 Object Lock WORM Compliance Mode, SSE-KMS, and Public Access Block"
+authors = "MinIO / AWS Storage Security"
+year = 2025
+venue = "min.io/docs"
+url = "https://min.io/docs/minio/linux/administration/object-management/object-retention.html"
+summary = "Protects enterprise data lakes and backups against ransomware deletion via WORM Object Lock, SSE-KMS encryption, versioning, and public-access blocks."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-VECTORDB-RAG-SEC"
+kind = "writeup"
+title = "OWASP LLM08 Vector and Embedding Weaknesses: Multi-Tenant Collection Isolation and RAG Provenance"
+authors = "OWASP GenAI Security Project"
+year = 2025
+venue = "genai.owasp.org"
+url = "https://genai.owasp.org/llmrisk/llm082025-vector-and-embedding-weaknesses/"
+summary = "Prevents cross-tenant retrieval leakage and RAG corpus poisoning across Qdrant, Milvus, and pgvector via authenticated per-tenant collections."
+tiers = ["t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-OWASP-GRAPHQL"
+kind = "standard"
+title = "OWASP GraphQL Security Cheat Sheet: Query Depth, Complexity Ceilings, and Introspection Disablement"
+authors = "OWASP Cheat Sheet Series"
+year = 2025
+venue = "cheatsheetseries.owasp.org"
+url = "https://cheatsheetseries.owasp.org/cheatsheets/GraphQL_Cheat_Sheet.html"
+summary = "Neutralizes GraphQL batching brute-force, recursive query DoS, and schema reconnaissance in production APIs."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud"]
+
+[[sources]]
+id = "SRC-GRPC-SECURITY"
+kind = "standard"
+title = "gRPC Production Security Guide: mTLS Authentication, Message Size Bounds, and Reflection Disablement"
+authors = "CNCF gRPC Project"
+year = 2025
+venue = "grpc.io/docs"
+url = "https://grpc.io/docs/guides/auth/"
+summary = "Secures high-throughput RPC boundaries via mutual TLS, explicit max_recv_message_size limits, and disabled production reflection endpoints."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host"]
+
+[[sources]]
+id = "SRC-NIST-800-209-BACKUP"
+kind = "standard"
+title = "NIST SP 800-209: Security Guidelines for Storage Infrastructure and Immutable Air-Gapped Backups"
+authors = "National Institute of Standards and Technology (NIST)"
+year = 2020
+venue = "NIST Special Publication 800-209"
+url = "https://csrc.nist.gov/pubs/sp/800/209/final"
+summary = "Defines separate-KMS backup encryption, immutable WORM retention, air-gapped vaulting, and automated restore drills defeating ransomware."
+tiers = ["t2_workstation_server", "t3_container_k8s_cloud", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-ISO-27002-2022"
+kind = "standard"
+title = "ISO/IEC 27002:2022 Information Security, Cybersecurity and Privacy Protection - Information Security Controls"
+authors = "ISO/IEC JTC 1/SC 27"
+year = 2022
+venue = "ISO/IEC 27002:2022"
+url = "https://www.iso.org/standard/75652.html"
+summary = "Detailed implementation guidance for ISO/IEC 27001:2022 Annex A organizational, people, physical, and technological controls (8.1 through 8.34)."
+tiers = ["t0_bare_metal_mcu", "t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-NIST-800-171-R3"
+kind = "standard"
+title = "NIST SP 800-171 Rev. 3: Protecting Controlled Unclassified Information in Nonfederal Systems and Organizations"
+authors = "National Institute of Standards and Technology (NIST)"
+year = 2024
+venue = "NIST Special Publication 800-171 Rev. 3"
+url = "https://csrc.nist.gov/pubs/sp/800/171/r3/final"
+summary = "Mandatory CUI protection requirements (families 03.01 through 03.17) underlying US defense supply-chain CMMC 2.0 compliance."
+tiers = ["t1_embedded_linux", "t2_workstation_server", "t3_container_k8s_cloud", "t4_ai_agent_mcp_host", "t5_frontier_supercluster"]
+
+[[sources]]
+id = "SRC-NIST-IR-8425"
+kind = "standard"
+title = "NISTIR 8425: Profile of the IoT Core Baseline for Consumer IoT Products"
+authors = "National Institute of Standards and Technology (NIST)"
+year = 2022
+venue = "NIST Interagency Report 8425"
+url = "https://csrc.nist.gov/pubs/ir/8425/final"
+summary = "US Cyber Trust Mark technical baseline covering asset identification, secure configuration, data protection, interface access control, and software updates."
+tiers = ["t0_bare_metal_mcu", "t1_embedded_linux"]

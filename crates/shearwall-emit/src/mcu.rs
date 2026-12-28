@@ -85,6 +85,7 @@ pub fn emit_esp_sdkconfig(ctx: &EmitContext<'_>) -> Result<EmittedArtifact, Emit
             "# [QUORUM-VERIFIED] Irreversible release fuses enabled under IntentSeal/v1"
         );
         let _ = writeln!(out, "CONFIG_SECURE_FLASH_ENCRYPTION_MODE_RELEASE=y");
+        let _ = writeln!(out, "CONFIG_SECURE_FLASH_REQUIRE_ALREADY_ENABLED=y");
         let _ = writeln!(out, "CONFIG_SECURE_DISABLE_ROM_DL_MODE=y");
         let _ = writeln!(out, "CONFIG_SECURE_BOOT_DISABLE_FAST_WAKE=n");
     } else {
@@ -120,6 +121,8 @@ pub fn emit_esp_sdkconfig(ctx: &EmitContext<'_>) -> Result<EmittedArtifact, Emit
         "# 4. Wi-Fi WPA3-SAE & Protected Management Frames (802.11w)"
     );
     let _ = writeln!(out, "CONFIG_ESP_WIFI_WPA3_SAE=y");
+    let _ = writeln!(out, "CONFIG_ESP_WIFI_WPA3_SAE_PWE_HASH_TO_ELEMENT=y");
+    let _ = writeln!(out, "CONFIG_ESP_WIFI_FRAGATTACKS_MITIGATION=y");
     let _ = writeln!(out, "CONFIG_ESP_WIFI_GMAC_SUPPORT=y");
     let _ = writeln!(out, "CONFIG_ESP_WIFI_GCMP_SUPPORT=y");
     let _ = writeln!(out, "CONFIG_ESP_WIFI_SPP_ENABLED=y");
@@ -165,7 +168,11 @@ pub fn emit_esp_sdkconfig(ctx: &EmitContext<'_>) -> Result<EmittedArtifact, Emit
         out,
         "# 6. Memory Safety, Stack Protector, Heap Poisoning & Brownout"
     );
+    let _ = writeln!(out, "CONFIG_ESP_SYSTEM_MEMPROT_FEATURE=y");
+    let _ = writeln!(out, "CONFIG_ESP_SYSTEM_MEMPROT_FEATURE_LOCK=y");
+    let _ = writeln!(out, "CONFIG_ESP_RNG_HEALTH_CHECK=y");
     let _ = writeln!(out, "CONFIG_COMPILER_STACK_CHECK_MODE_STRONG=y");
+    let _ = writeln!(out, "CONFIG_COMPILER_AUTO_VAR_INIT_ZERO=y");
     let _ = writeln!(out, "CONFIG_COMPILER_OPTIMIZATION_CHECKS_SILENT=n");
     let _ = writeln!(out, "CONFIG_HEAP_POISONING_COMPREHENSIVE=y");
     let _ = writeln!(out, "CONFIG_HEAP_CORRUPTION_DETECTION=y");
@@ -553,7 +560,9 @@ pub fn emit_mbedtls_config_h(ctx: &EmitContext<'_>) -> Result<EmittedArtifact, E
     let _ = writeln!(out, "#define MBEDTLS_ENTROPY_C");
     let _ = writeln!(out, "#define MBEDTLS_CTR_DRBG_C");
     let _ = writeln!(out, "#define MBEDTLS_PLATFORM_C");
-    let _ = writeln!(out, "#define MBEDTLS_PLATFORM_ZEROIZE_ALT_AVAILABLE 0");
+    let _ = writeln!(out, "#define MBEDTLS_PLATFORM_ZEROIZE_ALT");
+    let _ = writeln!(out, "#define MBEDTLS_SSL_VERIFY_REQUIRED");
+    let _ = writeln!(out, "#define SHEARWALL_SPKI_PIN_REQUIRED");
     let _ = writeln!(out);
     let _ = writeln!(
         out,
@@ -628,14 +637,40 @@ pub fn emit_mcu_hardening_policy_h(ctx: &EmitContext<'_>) -> Result<EmittedArtif
     let _ = writeln!(out);
     let _ = writeln!(
         out,
-        "/* 1. Embedded HTTP Request & Session Resource Caps */"
+        "/* 1. Embedded HTTP Request & Session Resource Caps (Canonical HTTPD_* + SHEARWALL_HTTP_* Aliases) */"
     );
-    let _ = writeln!(out, "#define SHEARWALL_HTTP_MAX_URI_LEN         128U");
-    let _ = writeln!(out, "#define SHEARWALL_HTTP_MAX_HEADER_BYTES    1024U");
-    let _ = writeln!(out, "#define SHEARWALL_HTTP_MAX_HEADERS         12U");
+    let _ = writeln!(out, "#define HTTPD_ENABLE_PLAINTEXT_HTTP        0");
+    let _ = writeln!(out, "#define HTTPD_USE_HTTPS_ONLY               1");
+    let _ = writeln!(out, "#define HTTPD_STRICT_HOST_CHECK            1");
+    let _ = writeln!(out, "#define HTTPD_STRICT_CONTENT_LENGTH        1");
+    let _ = writeln!(out, "#define HTTPD_CONST_TIME_AUTH              1");
+    let _ = writeln!(out, "#define HTTPD_AUTH_LOCKOUT_MAX_ATTEMPTS    5U");
+    let _ = writeln!(out, "#define HTTPD_CSRF_TOKEN_REQUIRED          1");
+    let _ = writeln!(out, "#define HTTPD_MAX_URI_LEN                  128U");
+    let _ = writeln!(out, "#define HTTPD_MAX_HEADER_BYTES             1024U");
+    let _ = writeln!(out, "#define HTTPD_MAX_HEADERS                  12U");
     let _ = writeln!(
         out,
-        "#define SHEARWALL_HTTP_MAX_BODY_BYTES      {max_body_bytes}U"
+        "#define HTTPD_MAX_BODY_BYTES               {max_body_bytes}U"
+    );
+    let _ = writeln!(out, "#define HTTPD_CAPTIVE_PORTAL_TIMEOUT_S     300U");
+    let _ = writeln!(out, "#define SW_FI_REDUNDANT_CHECKS             1");
+    let _ = writeln!(out);
+    let _ = writeln!(
+        out,
+        "#define SHEARWALL_HTTP_MAX_URI_LEN         HTTPD_MAX_URI_LEN"
+    );
+    let _ = writeln!(
+        out,
+        "#define SHEARWALL_HTTP_MAX_HEADER_BYTES    HTTPD_MAX_HEADER_BYTES"
+    );
+    let _ = writeln!(
+        out,
+        "#define SHEARWALL_HTTP_MAX_HEADERS         HTTPD_MAX_HEADERS"
+    );
+    let _ = writeln!(
+        out,
+        "#define SHEARWALL_HTTP_MAX_BODY_BYTES      HTTPD_MAX_BODY_BYTES"
     );
     let _ = writeln!(out, "#define SHEARWALL_HTTP_REQUEST_TIMEOUT_MS  5000U");
     let _ = writeln!(

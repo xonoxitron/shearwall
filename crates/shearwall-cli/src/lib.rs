@@ -2,16 +2,19 @@
 //! Shared CLI and target-bridge utilities powering both the `shearwall` flagship CLI
 //! and the standalone `shearwall-bridge` target regulatory coverage oracle binary.
 
+pub mod attack_sim;
 pub mod bench;
 pub mod bridge;
 pub mod demo;
 pub mod doctor;
+pub mod init;
 pub mod style;
 
 use std::fs;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 
+use rand::RngCore;
 use shearwall_core::{
     parse_regulation_filter, ComputeTier, HardeningProfile, ProductProvenance, SolverOptions,
     SystemSnapshot,
@@ -20,7 +23,7 @@ use shearwall_kb::KnowledgeBase;
 use shearwall_probe::{
     probe_live_host, probe_target_dir, LiveProbeOptions, OfflineProbeOptions, RedactionConfig,
 };
-use shearwall_txn::{signing_key_from_seed, SigningKey};
+use shearwall_txn::{signing_key_from_seed, verifying_key_from_hex, SigningKey, VerifyingKey};
 
 /// Common snapshot acquisition parameters shared across CLI subcommands.
 #[derive(Debug, Clone, Default)]
@@ -190,17 +193,83 @@ pub fn load_signing_key_file(path: &Path) -> Result<SigningKey, String> {
     Ok(signing_key_from_seed(seed))
 }
 
-/// Generates an ephemeral Ed25519 signing key using OS cryptographic randomness (`/dev/urandom`).
+/// Generates an ephemeral Ed25519 signing key using the cross-OS cryptographic RNG (`OsRng`)
+/// supported identically on Linux, macOS, Windows, and FreeBSD (P1-12).
 pub fn generate_ephemeral_signing_key() -> Result<SigningKey, String> {
     let mut seed = [0u8; 32];
-    let mut file = fs::File::open("/dev/urandom").map_err(|e| {
+    rand::rngs::OsRng.try_fill_bytes(&mut seed).map_err(|e| {
         format!(
-            "cannot open OS entropy source /dev/urandom ({e}); pass an explicit --key <file> with 64 hex chars"
+            "OS cryptographic RNG failed ({e}); pass an explicit --key <file> with 64 hex chars"
         )
     })?;
-    file.read_exact(&mut seed)
-        .map_err(|e| format!("failed reading 32 random bytes from /dev/urandom: {e}"))?;
     Ok(signing_key_from_seed(seed))
+}
+
+/// Loads an authorized operator Ed25519 quorum keyset from a file containing either:
+/// - a JSON array of 64-hex-char public keys (`["<hex>", ...]`),
+/// - a JSON object with a `"trusted_quorum_keys"` or `"keys"` array, or
+/// - newline-delimited 64-hex-char public keys (ignoring `#` comment lines).
+pub fn load_trusted_quorum_keys_file(path: &Path) -> Result<Vec<VerifyingKey>, String> {
+    let raw = fs::read_to_string(path).map_err(|e| {
+        format!(
+            "failed to read --trusted-quorum-keys file '{}': {e}",
+            path.display()
+        )
+    })?;
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err(format!(
+            "trusted quorum keys file '{}' is empty",
+            path.display()
+        ));
+    }
+
+    let hex_keys: Vec<String> = if trimmed.starts_with('[') || trimmed.starts_with('{') {
+        let val: serde_json::Value = serde_json::from_str(trimmed).map_err(|e| {
+            format!(
+                "invalid JSON in --trusted-quorum-keys '{}': {e}",
+                path.display()
+            )
+        })?;
+        let arr = val
+            .as_array()
+            .or_else(|| val.get("trusted_quorum_keys").and_then(|v| v.as_array()))
+            .or_else(|| val.get("keys").and_then(|v| v.as_array()))
+            .ok_or_else(|| {
+                String::from("JSON trusted quorum keys must be an array or contain 'keys'/'trusted_quorum_keys'")
+            })?;
+        arr.iter()
+            .filter_map(|v| v.as_str().map(|s| s.trim().to_string()))
+            .filter(|s| !s.is_empty())
+            .collect()
+    } else {
+        trimmed
+            .lines()
+            .map(|l| l.split('#').next().unwrap_or(l).trim())
+            .filter(|l| !l.is_empty())
+            .map(|l| {
+                // Support optional `key = "<hex>"` or bare `<hex>` lines.
+                let rhs = l.split_once('=').map(|(_, r)| r.trim()).unwrap_or(l);
+                rhs.trim_matches('"').trim_matches('\'').to_string()
+            })
+            .filter(|s| !s.is_empty())
+            .collect()
+    };
+
+    if hex_keys.is_empty() {
+        return Err(format!(
+            "no Ed25519 verifying public keys found in '{}'",
+            path.display()
+        ));
+    }
+
+    let mut out = Vec::with_capacity(hex_keys.len());
+    for h in &hex_keys {
+        let vk = verifying_key_from_hex(h)
+            .map_err(|e| format!("invalid Ed25519 public key in '{}': {e}", path.display()))?;
+        out.push(vk);
+    }
+    Ok(out)
 }
 
 fn decode_hex_32(hex_str: &str) -> Result<[u8; 32], String> {

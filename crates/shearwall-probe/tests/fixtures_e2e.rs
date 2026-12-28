@@ -398,6 +398,161 @@ fn probes_all_six_compute_tier_fixtures_cleanly() {
             .map(|f| f.value.display_value()),
         Some(String::from("false"))
     );
+
+    // Verify all 6 hardened T0..T5 fixtures probe cleanly with their expected tiers!
+    let hardened_expected = [
+        ("t0-esp32s3-hardened", ComputeTier::T0BareMetalMcu),
+        (
+            "t1-embedded-edge-gateway-hardened",
+            ComputeTier::T1EmbeddedLinux,
+        ),
+        ("t2-linux-server-hardened", ComputeTier::T2WorkstationServer),
+        ("t3-k8s-cluster-hardened", ComputeTier::T3ContainerK8sCloud),
+        ("t4-ai-mcp-host-hardened", ComputeTier::T4AiAgentMcpHost),
+        (
+            "t5-frontier-gpu-farm-hardened",
+            ComputeTier::T5FrontierSupercluster,
+        ),
+    ];
+    for (dir_name, expected_tier) in hardened_expected {
+        let snap = probe_target_dir(&root.join(dir_name), &opts).unwrap();
+        assert!(
+            snap.verify_integrity().is_ok(),
+            "{dir_name} integrity failed"
+        );
+        assert_eq!(
+            snap.footprint.tier, expected_tier,
+            "{dir_name} tier mismatch"
+        );
+        assert!(snap.facts.len() >= 20, "{dir_name} yielded too few facts");
+    }
+}
+
+#[test]
+fn p1_parser_regression_guards_multiline_systemd_c_suffixes_and_false_positives() {
+    use shearwall_core::{Architecture, OsKind, SystemFootprint};
+    use shearwall_probe::parsers::{
+        parse_c_int_literal, parse_esp_sdkconfig, parse_lwipopts_h, parse_mbedtls_config_h,
+        parse_mcu_httpd_header, parse_sshd_config, parse_systemd_unit,
+    };
+    use shearwall_probe::{RedactionConfig, Redactor};
+    use std::collections::BTreeMap;
+
+    // P1-3: C integer suffixes (U, UL, hex, parens)
+    assert_eq!(parse_c_int_literal("4096U"), Some(4096));
+    assert_eq!(parse_c_int_literal("(16384UL)"), Some(16384));
+    assert_eq!(parse_c_int_literal("0x1000U"), Some(4096));
+
+    let mut fp = SystemFootprint::new(
+        ComputeTier::T2WorkstationServer,
+        HardeningProfile::L2Hardened,
+        OsKind::Linux,
+        Architecture::X86_64,
+    );
+    let mut facts = BTreeMap::new();
+    let mut red = Redactor::new(RedactionConfig::default());
+
+    // P1-2: Multi-line repeatable SystemCallFilter accumulation
+    parse_systemd_unit(
+        "test.service",
+        "[Service]\nSystemCallFilter=@system-service\nSystemCallFilter=~@privileged\nProtectSystem=strict\nPrivateTmp=yes\nNoNewPrivileges=yes\nDynamicUser=yes\n",
+        &mut fp,
+        &mut facts,
+        &mut red,
+    );
+    assert_eq!(
+        facts
+            .get("systemd.seccomp_filter_enforced")
+            .map(|f| f.value.display_value()),
+        Some(String::from("enabled"))
+    );
+
+    // P1-11: ssh.terrapin_kex_strict MUST NOT pass on KexAlgorithms alone without version >= 9.6 or disabled chacha+etm
+    let mut ssh_facts = BTreeMap::new();
+    parse_sshd_config(
+        "sshd_config",
+        "KexAlgorithms curve25519-sha256\n",
+        &mut fp,
+        &mut ssh_facts,
+        &mut red,
+    );
+    assert_ne!(
+        ssh_facts
+            .get("ssh.terrapin_kex_strict")
+            .map(|f| f.value.display_value()),
+        Some(String::from("enabled"))
+    );
+
+    // P1-11: mcu.hw_trng_health_test MUST NOT pass on CONFIG_MBEDTLS_HARDWARE_AES alone,
+    // and mcu.bootloader_flash_wrp MUST NOT pass on CONFIG_SECURE_BOOT_ALLOW_SHORT_APP_PARTITION!
+    let mut mcu_facts = BTreeMap::new();
+    parse_esp_sdkconfig(
+        "sdkconfig",
+        "CONFIG_IDF_TARGET=\"esp32s3\"\nCONFIG_MBEDTLS_HARDWARE_AES=y\nCONFIG_SECURE_BOOT_ALLOW_SHORT_APP_PARTITION=y\n",
+        &mut fp,
+        &mut mcu_facts,
+        &mut red,
+    );
+    assert_eq!(
+        mcu_facts
+            .get("mcu.hw_trng_health_test")
+            .map(|f| f.value.display_value()),
+        Some(String::from("unverified"))
+    );
+    assert_eq!(
+        mcu_facts
+            .get("mcu.bootloader_flash_wrp")
+            .map(|f| f.value.display_value()),
+        Some(String::from("disabled"))
+    );
+
+    // P1-3 & P1-4: Self-emitted C headers with U suffixes parse cleanly!
+    let mut c_facts = BTreeMap::new();
+    parse_lwipopts_h(
+        "lwipopts.h",
+        "#define LWIP_HOOK_TCP_ISN fn\n#define IP_REASSEMBLY 0\n#define MEMP_NUM_TCP_PCB 6U\n#define TCP_LISTEN_BACKLOG 1\n",
+        &mut fp,
+        &mut c_facts,
+        &mut red,
+    );
+    assert_eq!(
+        c_facts
+            .get("lwip.syn_mempool_bounded")
+            .map(|f| f.value.display_value()),
+        Some(String::from("enabled"))
+    );
+    parse_mbedtls_config_h(
+        "mbedtls_config.h",
+        "#define MBEDTLS_SSL_PROTO_TLS1_3\n#define MBEDTLS_GCM_C\n#define MBEDTLS_SSL_IN_CONTENT_LEN 4096U\n#define MBEDTLS_SSL_VERIFY_REQUIRED\n#define SHEARWALL_SPKI_PIN_REQUIRED\n#define MBEDTLS_PLATFORM_ZEROIZE_ALT\n",
+        &mut fp,
+        &mut c_facts,
+        &mut red,
+    );
+    assert_eq!(
+        c_facts
+            .get("mbedtls.tls13_aead_bounded")
+            .map(|f| f.value.display_value()),
+        Some(String::from("enabled"))
+    );
+    parse_mcu_httpd_header(
+        "hardening_policy.h",
+        "#define HTTPD_ENABLE_PLAINTEXT_HTTP 0\n#define HTTPD_USE_HTTPS_ONLY 1\n#define HTTPD_STRICT_HOST_CHECK 1\n#define HTTPD_STRICT_CONTENT_LENGTH 1\n#define HTTPD_CONST_TIME_AUTH 1\n#define HTTPD_AUTH_LOCKOUT_MAX_ATTEMPTS 5U\n#define HTTPD_CSRF_TOKEN_REQUIRED 1\n#define HTTPD_MAX_BODY_BYTES 4096U\n#define SHEARWALL_HTTP_MAX_BODY_BYTES HTTPD_MAX_BODY_BYTES\n#define SW_FI_REDUNDANT_CHECKS 1\n",
+        &mut fp,
+        &mut c_facts,
+        &mut red,
+    );
+    assert_eq!(
+        c_facts
+            .get("iot_http.csrf_and_body_caps")
+            .map(|f| f.value.display_value()),
+        Some(String::from("enforced"))
+    );
+    assert_eq!(
+        c_facts
+            .get("iot_http.auth_hardening")
+            .map(|f| f.value.display_value()),
+        Some(String::from("unique_const_time_lockout"))
+    );
 }
 
 #[cfg(unix)]

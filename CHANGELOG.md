@@ -6,6 +6,34 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-28
+
+### Security & Correctness Fixes (4 P0 + 12 P1, Zero False Passes)
+
+- **`P0-1` Conflict-DAG Exact Control Lookup & Verified-Compensation Invariant (`shearwall-core`):** Fixed unprefixed compensating control IDs (`"MCU-008"` -> canonical `"SW-*"` IDs validated against `shearwall-kb`), scoped Tier 0 SRAM adaptation strictly to RAM-sensitive mbedTLS/lwIP buffer controls, enforced tier-bounded compensating control promotion, and tightened `assessment.rs` so `ControlVerdict::Adapted` credit applies ONLY when `compensating_controls` is non-empty AND every compensating control is verified passing. Unhardened `t0-esp32s3-wifi-web` now drops honestly from `45.97%` to **`0.00%` Grade `F`**.
+- **`P0-2` Fail-Closed Quorum Keyset Verification (`shearwall-txn`, `shearwall-cli`):** Added mandatory `--trusted-quorum-keys <FILE>` (`SHEARWALL_TRUSTED_QUORUM_KEYS`) for `RequiresHumanQuorum` / irreversible hardware controls (`eFuse`, `RDP2`, `TPM2`, SL5 locks), rejecting untrusted self-signed quorum seals by default unless `--insecure-dev-quorum` is explicitly passed (stamped in `SignedReceipt.quorum_trust_mode`).
+- **`P0-3` 4/4 Live-Verified 8-Pillar Suite Schema Parity (`shearwall-emit/src/suite.rs`):** Replaced speculative templates with exact schemas live-verified (`RC=0`) against sibling release binaries (`caplock policy validate` PASS, `bulkheadd --config` `mode=enforce`, `caisson compile` guard + C7 declassifier Wasm MVP + C++23 + SBM/v1 + 0-finding SARIF, and `ironforge lock` + `ironforge doctor` PASS Cleanroom Grade). Added `scripts/verify_suite_parity.sh`.
+- **`P0-4` Canonical `intentseal/v1` Wire Alignment (`shearwall-txn/src/canary.rs`):** Aligned `INTENT_SEAL_SCHEMA_VERSION = "intentseal/v1"` and signing domain `b"intentseal/v1\0"` with `IRONFORGE` / `CAISSON` / `CAPLOCK` while preserving backward-compatible verification of legacy `"shearwall.intent-seal/v1"` archives.
+- **All 12 P1 Fixes:** Safe redacted CIDR fallback + warning in `nftables.conf` (`P1-1`), multi-line repeatable `systemd` directive accumulation with reset-on-empty semantics (`P1-2`), C integer `U`/`UL`/`0x` literal parsing (`P1-3`), canonical `HTTPD_*` + `SHEARWALL_HTTP_*` header parity (`P1-4`), ESP-IDF `sdkconfig` + `mbedtls_config.h` self-probe alignment (`P1-5`), `AllowGroups` in `sshd_config` + `kernel.apparmor_restrict_unprivileged_userns = 1` (`P1-6`), real valid CLI commands in `agent-report.json` + `--control <ID>` filtering on `assess`/`plan` (`P1-7`), exhaustive typed `ArtifactFormat` dispatch in `transaction.rs` (`P1-8`), `#![no_std]` `ProbePredicate::SemverGte` (`P1-9`), `shearwall demo` `in_set` synthesis reaching `100.00%` Grade `A+` on both `T0` and `T5` (`P1-10`), 6 probe false positives eliminated (`P1-11`), and cross-OS `rand::rngs::OsRng` replacing Linux-only `/dev/urandom` (`P1-12`).
+
+### Added (Galactic `v0.2.0` Features)
+
+- **Exploit-Chain Kill Graph & Exact Minimum Control Cut (`shearwall attack-sim`, `#![no_std]`):**
+  - Compiled `14` real-world multi-step exploit chains (`knowledge/attack_chains.toml`, `ATK-T0-01`..`ATK-T5-02`) covering `T0..T5` (ESP32 Voltage Glitch, MCU SoftAP Smuggling/OTA, DirtyPipe/io_uring, Leaky Vessels->IMDSv1, IngressNightmare, MCP Tool Poisoning->CurXecute, NVIDIAScape+LeftoverLocals, ADCS ESC1, etc.).
+  - Implemented `#![no_std]` reachability + Exact Minimum Control Cut solver (unit-clause reduction, dominance pruning, admissible lower-bound branch-and-bound + stepwise ROI risk-collapse curve).
+  - Exposed via `shearwall attack-sim` (with `--out-html`, `--fail-on-reachable`, `--boresight-kev`, `--export-metamorph-targets`), `shearwall-bridge --fail-on-reachable-chain`, MCP tool #17 `simulate_attack_paths`, and standalone zero-JS inline-SVG `AttackSimHtml` + embedded dashboard/dossier summary cards (`35` `EmitTarget`s total).
+- **312 Controls (22 Domains), 55/55 (100%) Mapped Regulations, 100% KB `probe_key` Coverage & 12 `T0..T5` Fixtures:**
+  - Added 4 new domains (`+62` controls): `19_mobile_endpoints.toml` (`10`), `20_bgp_dns_email_pki_hsm.toml` (`16`), `21_cicd_slsa_l4_attestation.toml` (`12`), `22_wasm_wasi_modern_datastores.toml` (`24`) -> **`312` controls**, **`22` domains**, **`247` primary sources**, **`55/55` (100%) mapped regulations (`959` clause links)**, **`14` exploit chains**, `0` cycles (`KB_CORPUS_BLAKE3`: `715174987b0633ddf9713102a34287ef4623bf33576252c91fde93ad2df44e30`, `KB_CORPUS_SHA256`: `af3b4ad8a06b081f90c8ef1c2cabad63119e90ed469374909ccccab097767e14`).
+  - Expanded `shearwall-probe` to **`312/312` (`100.00%`) KB `probe_key` coverage** across live deep Linux (`live_linux_deep.rs`) + offline CI/SLSA/SBOM/VEX/Cosign/OCI/K8s/GPU/CC/DB/Proxy/Caisson/Mobile/BGP/DNS/Email/PKI/Wasm/Cross-OS parsers + real ELF `.note.gnu.property` CET/BTI/PAC bitmask decoding.
+  - Upgraded `t0-esp32s3-hardened` to **`100.00%` Grade `A+`** (`27/27` applicable regulations covered, `EU CRA 15/15`, `EN 18031 14/14`, `PSA 6/6`, `IEC 62443 4/4`, `0` reachable chains) and added hardened `A+` (`95.55%..100.00%`, `0` reachable chains) fixtures for `T1..T5` (`12` E2E fixtures total).
+- **One-Command CI Onboarding (`shearwall init`) & Deterministic `shearwall-bridge` CI Exit Codes:**
+  - `shearwall init` auto-detects target tier and scaffolds `shearwall.toml`, a 100% 40-char SHA-pinned `.github/workflows/shearwall-posture.yml` (passes `SW-BLD-005` & `SW-BLD-006` out of the box), `AGENTS.md`, and optional `--with-suite` policies.
+  - `shearwall-bridge` adds `--fail-under`, `--require-regulation`, `--fail-on-critical-blocker`, `--fail-on-reachable-chain`, `--summary-format <exec|table|github-md>`, `macos-sh` collector, and deterministic exit codes (`0` pass, `1` error, `2` fail-under, `3` require-regulation, `4` critical blocker / reachable exploit chain).
+- **Verification & Release Benchmarks (`v0.2.0`, `linux/x86_64`):**
+  - **`95 / 95` workspace tests PASS** (`shearwall-core`: 22 `#![no_std]` + `wasm32`, `shearwall-kb`: 14, `shearwall-probe`: 21, `shearwall-txn`: 13, `shearwall-emit`: 14, `shearwall-mcp`: 5, `shearwall-cli`: 6 E2E), `#![forbid(unsafe_code)]` (7/7 crates), `0` warnings (`fmt`/`clippy -D warnings`/`rustdoc`), `4/4` live sibling parity `RC=0`.
+  - Stripped LTO binaries: `shearwall` **`6.3 MiB`** (`6,645,720 B`), `shearwall-bridge` **`3.3 MiB`** (`3,501,640 B`).
+  - Measured `--release` latencies: `458 us` p50 `T0` solve, `877 us` p50 `T3` solve, `1.04 ms` p50 `312`-control KB search, `1.09 ms` p50 `T5` solve, `2.0 ms` p50 `T0` 55-reg assessment, `3.7 ms` p50 `T5` 55-reg assessment, `12.5 ms` p50 HTML+SVG dashboard + SARIF emit, `29.5 ms` p50 offline Merkle re-verification.
+
 ## [0.1.0] - 2026-12-28
 
 ### Added (Initial Silicon-to-Supercluster Dynamic Hardening Engine, Bridge & Regulatory Oracle)

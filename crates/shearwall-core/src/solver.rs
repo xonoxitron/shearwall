@@ -19,6 +19,32 @@ use crate::taxonomy::{
     HumanQuorumGate, ResidualRisk, Severity, WorkloadTag,
 };
 
+/// Canonical `"SW-*"` compensating control IDs referenced by SHEARWALL's built-in Conflict-DAG
+/// rules. Validated at test/compile time against the embedded `shearwall-kb` catalog to prevent
+/// silent compensating-control lookup misses (`P0-1`).
+pub const BUILTIN_COMPENSATING_IDS: &[&str] = &[
+    "SW-MCU-008",
+    "SW-BOOT-001",
+    "SW-HPC-005",
+    "SW-NET-001",
+    "SW-NET-003",
+    "SW-K8S-010",
+    "SW-K8S-002",
+    "SW-MAC-001",
+    "SW-MAC-006",
+    "SW-KRN-005",
+    "SW-MAC-003",
+    "SW-MAC-004",
+    "SW-AIH-001",
+    "SW-FS-004",
+    "SW-IOT-003",
+    "SW-IOT-004",
+    "SW-MCU-004",
+    "SW-HPC-001",
+    "SW-HPC-002",
+    "SW-HPC-003",
+];
+
 /// Configuration options controlling [`solve_playbook`] and [`crate::assess_snapshot`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SolverOptions {
@@ -238,6 +264,11 @@ pub fn solve_playbook(
         let Some(comp_ctrl) = catalog.get(comp_id.as_str()) else {
             continue;
         };
+        // Never promote a compensating control outside the target footprint's compute tier.
+        if !comp_ctrl.compute_tiers.is_empty() && !comp_ctrl.compute_tiers.contains(&footprint.tier)
+        {
+            continue;
+        }
         if let Some(existing) = active_map.get_mut(&comp_id) {
             if !existing.promoted_by.contains(&source_id) {
                 existing.promoted_by.push(source_id);
@@ -512,7 +543,12 @@ fn resolve_control_conflicts(
         && (!footprint.constraints.allow_irreversible_fuses
             || !footprint.constraints.has_human_quorum_seal)
     {
-        let comp = find_compensating_candidates(ctrl, catalog, &["MCU-008", "BOOT-001", "HPC-005"]);
+        let comp = find_compensating_candidates(
+            ctrl,
+            footprint.tier,
+            catalog,
+            &["SW-MCU-008", "SW-BOOT-001", "SW-HPC-005"],
+        );
         return ActiveState {
             disposition: ControlDisposition::GatedRequiresQuorum,
             quorum_gate: HumanQuorumGate::RequiresHumanQuorum,
@@ -684,13 +720,32 @@ fn is_ssh_or_firewall_lockout_control(ctrl: &Control) -> bool {
 
 fn find_compensating_candidates(
     ctrl: &Control,
+    tier: ComputeTier,
     catalog: &BTreeMap<&str, &Control>,
     preferred_ids: &[&str],
 ) -> Vec<String> {
+    let catalog_uses_sw_prefix = catalog.keys().any(|k| k.starts_with("SW-"));
+    let tier_matches = |c: &Control| c.compute_tiers.is_empty() || c.compute_tiers.contains(&tier);
     let mut out = Vec::new();
-    for id in preferred_ids {
-        if *id != ctrl.id.as_str() && catalog.contains_key(*id) {
-            out.push((*id).to_string());
+    for &id in preferred_ids {
+        if id != ctrl.id.as_str() {
+            if let Some(candidate) = catalog.get(id) {
+                if tier_matches(candidate) {
+                    out.push(id.to_string());
+                }
+                continue;
+            }
+        }
+        if !catalog_uses_sw_prefix {
+            if let Some(short_id) = id.strip_prefix("SW-") {
+                if short_id != ctrl.id.as_str() {
+                    if let Some(candidate) = catalog.get(short_id) {
+                        if tier_matches(candidate) {
+                            out.push(short_id.to_string());
+                        }
+                    }
+                }
+            }
         }
     }
     out
@@ -713,7 +768,12 @@ fn resolve_builtin_conflict(
             WorkloadTag::EdgeRouterNat,
         ])
     {
-        let comp = find_compensating_candidates(ctrl, catalog, &["NET-001", "NET-003", "K8S-002"]);
+        let comp = find_compensating_candidates(
+            ctrl,
+            footprint.tier,
+            catalog,
+            &["SW-NET-001", "SW-NET-003", "SW-K8S-010", "SW-K8S-002"],
+        );
         return Some(ActiveState {
             disposition: ControlDisposition::Adapted,
             quorum_gate: base_gate,
@@ -745,7 +805,12 @@ fn resolve_builtin_conflict(
             WorkloadTag::UnprivilegedEbpfProfiler,
         ])
     {
-        let comp = find_compensating_candidates(ctrl, catalog, &["MAC-001", "MAC-006", "KRN-005"]);
+        let comp = find_compensating_candidates(
+            ctrl,
+            footprint.tier,
+            catalog,
+            &["SW-MAC-001", "SW-MAC-006", "SW-KRN-005"],
+        );
         return Some(ActiveState {
             disposition: ControlDisposition::Adapted,
             quorum_gate: base_gate,
@@ -779,7 +844,12 @@ fn resolve_builtin_conflict(
             WorkloadTag::AsmieInferenceHost,
         ])
     {
-        let comp = find_compensating_candidates(ctrl, catalog, &["MAC-003", "MAC-004", "AIH-001"]);
+        let comp = find_compensating_candidates(
+            ctrl,
+            footprint.tier,
+            catalog,
+            &["SW-MAC-003", "SW-MAC-004", "SW-AIH-001"],
+        );
         return Some(ActiveState {
             disposition: ControlDisposition::Adapted,
             quorum_gate: base_gate,
@@ -808,7 +878,12 @@ fn resolve_builtin_conflict(
         && control_mentions(ctrl, "/tmp")
         && footprint.has_any_workload(&[WorkloadTag::JvmJit, WorkloadTag::CiBuildRunner])
     {
-        let comp = find_compensating_candidates(ctrl, catalog, &["MAC-001", "FS-004"]);
+        let comp = find_compensating_candidates(
+            ctrl,
+            footprint.tier,
+            catalog,
+            &["SW-MAC-001", "SW-FS-004"],
+        );
         return Some(ActiveState {
             disposition: ControlDisposition::Adapted,
             quorum_gate: base_gate,
@@ -830,15 +905,25 @@ fn resolve_builtin_conflict(
         });
     }
 
-    // 5. Tier 0 MCU Flash/SRAM resource budget adaptation on TLS/crypto/embedded web controls.
+    // 5. Tier 0 MCU Flash/SRAM resource budget adaptation strictly scoped to RAM-sensitive
+    // TLS/mbedTLS/lwIP buffer-sizing controls (NEVER excusing default passwords, plaintext HTTP,
+    // CSRF/XSS, WPA3, or FragAttacks!).
+    let is_sram_sensitive_mcu_buffer_ctrl = ctrl.id == "SW-IOT-006"
+        || ctrl.id == "SW-IOT-007"
+        || control_mentions(ctrl, "mbedtls")
+        || (ctrl.domain == ControlDomain::McuRtosWifiWeb
+            && (control_mentions(ctrl, "tls 1.3") || control_mentions(ctrl, "tls13")));
     if footprint.tier == ComputeTier::T0BareMetalMcu
         && (footprint.resource_budget.is_sram_constrained(512)
             || footprint.resource_budget.is_flash_constrained(4096))
-        && (ctrl.domain == ControlDomain::McuRtosWifiWeb
-            || control_mentions(ctrl, "mbedtls")
-            || control_mentions(ctrl, "tls"))
+        && is_sram_sensitive_mcu_buffer_ctrl
     {
-        let comp = find_compensating_candidates(ctrl, catalog, &["IOT-003", "IOT-004", "MCU-004"]);
+        let comp = find_compensating_candidates(
+            ctrl,
+            footprint.tier,
+            catalog,
+            &["SW-IOT-003", "SW-IOT-004", "SW-MCU-004"],
+        );
         return Some(ActiveState {
             disposition: ControlDisposition::Adapted,
             quorum_gate: base_gate,
@@ -877,7 +962,12 @@ fn resolve_builtin_conflict(
             || control_mentions(ctrl, "macsec")
             || control_mentions(ctrl, "roce"))
     {
-        let comp = find_compensating_candidates(ctrl, catalog, &["HPC-001", "HPC-002", "HPC-003"]);
+        let comp = find_compensating_candidates(
+            ctrl,
+            footprint.tier,
+            catalog,
+            &["SW-HPC-001", "SW-HPC-002", "SW-HPC-003"],
+        );
         return Some(ActiveState {
             disposition: ControlDisposition::Adapted,
             quorum_gate: base_gate,

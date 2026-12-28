@@ -25,11 +25,13 @@ fn run() -> Result<(), String> {
     let domains_dir = knowledge_root.join("domains");
     let profiles_dir = knowledge_root.join("profiles");
     let sources_path = knowledge_root.join("sources.toml");
+    let attack_chains_path = knowledge_root.join("attack_chains.toml");
 
     println!("cargo:rerun-if-changed=../../knowledge");
     println!("cargo:rerun-if-changed=../../knowledge/domains");
     println!("cargo:rerun-if-changed=../../knowledge/profiles");
     println!("cargo:rerun-if-changed=../../knowledge/sources.toml");
+    println!("cargo:rerun-if-changed=../../knowledge/attack_chains.toml");
 
     let domain_files = collect_toml_files(&domains_dir, "domains")?;
     let profile_files = collect_toml_files(&profiles_dir, "profiles")?;
@@ -62,9 +64,16 @@ fn run() -> Result<(), String> {
     let sources_normalized = read_normalized(&sources_path)?;
     all_files.insert(String::from("sources.toml"), sources_normalized.clone());
 
+    let attack_chains_normalized = read_normalized(&attack_chains_path)?;
+    all_files.insert(
+        String::from("attack_chains.toml"),
+        attack_chains_normalized.clone(),
+    );
+
     // Compile-time structural, referential, and DAG acyclicity validation.
     validate_corpus_at_compile_time(
         &sources_normalized,
+        &attack_chains_normalized,
         &domain_files,
         &profile_files,
         &all_files,
@@ -108,6 +117,11 @@ fn run() -> Result<(), String> {
         .push_str("/// Embedded master primary-sources bibliography (`knowledge/sources.toml`).\n");
     generated.push_str(
         "pub const KB_SOURCES_TOML: &str = include_str!(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/../../knowledge/sources.toml\"));\n\n",
+    );
+    generated
+        .push_str("/// Embedded real-world exploit-chain kill graph catalog (`knowledge/attack_chains.toml`).\n");
+    generated.push_str(
+        "pub const KB_ATTACK_CHAINS_TOML: &str = include_str!(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/../../knowledge/attack_chains.toml\"));\n\n",
     );
 
     generated
@@ -173,6 +187,7 @@ fn read_normalized(path: &Path) -> Result<String, String> {
 
 fn validate_corpus_at_compile_time(
     sources_toml: &str,
+    attack_chains_toml: &str,
     domain_files: &[(String, PathBuf)],
     profile_files: &[(String, PathBuf)],
     all_files: &BTreeMap<String, String>,
@@ -398,6 +413,63 @@ fn validate_corpus_at_compile_time(
             .ok_or_else(|| format!("{rel} missing non-empty id"))?;
         if !profile_ids.insert(id.to_string()) {
             return Err(format!("duplicate profile id '{id}' in {rel}"));
+        }
+    }
+
+    // 4. Validate attack_chains.toml and verify 100% of referenced control IDs exist!
+    let chains_doc: toml::Value = toml::from_str(attack_chains_toml)
+        .map_err(|e| format!("failed to parse knowledge/attack_chains.toml: {e}"))?;
+    let chains_arr = chains_doc
+        .get("chains")
+        .and_then(toml::Value::as_array)
+        .ok_or_else(|| String::from("knowledge/attack_chains.toml missing [[chains]] array"))?;
+    if chains_arr.is_empty() {
+        return Err(String::from(
+            "knowledge/attack_chains.toml contains zero attack chains",
+        ));
+    }
+    let mut chain_ids: BTreeSet<String> = BTreeSet::new();
+    for (idx, chain) in chains_arr.iter().enumerate() {
+        let cid = chain
+            .get("id")
+            .and_then(toml::Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| format!("attack_chains.toml chain #{idx} missing id"))?;
+        if !chain_ids.insert(cid.to_string()) {
+            return Err(format!("duplicate attack chain id '{cid}'"));
+        }
+        let stages = chain
+            .get("stages")
+            .and_then(toml::Value::as_array)
+            .ok_or_else(|| format!("attack chain '{cid}' missing [[chains.stages]]"))?;
+        if stages.is_empty() {
+            return Err(format!("attack chain '{cid}' must have >= 1 stage"));
+        }
+        for (sidx, st) in stages.iter().enumerate() {
+            for field in ["controls", "cut_controls"] {
+                let arr = st
+                    .get(field)
+                    .and_then(toml::Value::as_array)
+                    .ok_or_else(|| {
+                        format!("attack chain '{cid}' stage #{sidx} missing '{field}' array")
+                    })?;
+                if arr.is_empty() {
+                    return Err(format!(
+                        "attack chain '{cid}' stage #{sidx} '{field}' must be non-empty"
+                    ));
+                }
+                for item in arr {
+                    let ref_id = item.as_str().ok_or_else(|| {
+                        format!("attack chain '{cid}' stage #{sidx} has non-string in '{field}'")
+                    })?;
+                    if !control_deps.contains_key(ref_id) {
+                        return Err(format!(
+                            "attack chain '{cid}' stage #{sidx} references unknown control '{ref_id}' in '{field}'"
+                        ));
+                    }
+                }
+            }
         }
     }
 

@@ -1,6 +1,6 @@
 # SHEARWALL: Brand Identity, Visual System & GitHub SEO/SEM Playbook
 
-This guide codifies the visual identity, Dark/Light WCAG-verified color system, bespoke vector SVG asset suite (`assets/`), GitHub metadata (`gh repo edit`), cross-repo 8-pillar `xonoxitron` suite positioning, and SEO/SEM strategy for **SHEARWALL** (`v0.1.0`, `https://github.com/xonoxitron/shearwall`).
+This guide codifies the visual identity, Dark/Light WCAG-verified color system, bespoke vector SVG asset suite (`assets/`), GitHub metadata (`gh repo edit`), cross-repo 8-pillar `xonoxitron` suite positioning, and SEO/SEM strategy for **SHEARWALL** (`v0.2.0`, `https://github.com/xonoxitron/shearwall`).
 
 ---
 
@@ -9,10 +9,10 @@ This guide codifies the visual identity, Dark/Light WCAG-verified color system, 
 - **Canonical Name**: **SHEARWALL** (`S H E A R W A L L`) · Binaries: `shearwall` + `shearwall-bridge`
 - **Canonical Suite Emoji**: `🧱`
 - **Primary Tagline**: *Footprint-aware dynamic hardening, read-only probing & global regulatory compliance from bare-metal MCUs to frontier AI farms.*
-- **Category Statement**: An offline, deterministic, zero-runtime-LLM, `#![forbid(unsafe_code)]` Rust hardening engine, read-only live/offline probe, drop-in target regulatory coverage bridge (`shearwall-bridge`, `2.9 MiB`), `#![no_std]` Conflict-Resolving DAG solver, compile-time validated `250`-control / `202`-source / `55`-regulation Knowledge Base, `33`-target configuration & assurance compiler, atomic anti-lockout transaction engine with Ed25519 receipts, and native stdio MCP `2025-06-18` server (`16` tools, `32` resources, `5` prompts) spanning the full **6-tier Silicon-to-Supercluster compute continuum (`T0` MCU WiFi web servers to `T5` frontier GPU farms)**.
+- **Category Statement**: An offline, deterministic, zero-runtime-LLM, `#![forbid(unsafe_code)]` Rust hardening engine, read-only live/offline probe (`100%` KB `probe_key` coverage), drop-in target regulatory coverage bridge (`shearwall-bridge`, CI exit codes `0/1/2/3/4`), `#![no_std]` Conflict-Resolving DAG solver + Exploit-Chain Kill Graph & Exact Minimum Control Cut (`shearwall attack-sim`), compile-time validated `312`-control / `22`-domain / `247`-source / `14`-chain / `55/55`-mapped-regulation Knowledge Base, `35`-target configuration & assurance compiler, `shearwall init` CI scaffolder, atomic anti-lockout transaction engine with canonical `intentseal/v1` + `--trusted-quorum-keys` enforcement and Ed25519 receipts, and native stdio MCP `2025-06-18` server (`17` tools, `36` resources, `5` prompts) spanning the full **6-tier Silicon-to-Supercluster compute continuum (`T0` MCU WiFi web servers to `T5` frontier GPU farms)**.
 - **Architectural Metaphor**: In structural engineering, a *shear wall* is the continuous reinforced steel-and-concrete core wall bracing an edifice from bedrock foundation (`T0` MCU silicon) through every intermediate floor (`T1` Embedded Linux -> `T2` OS/Servers -> `T3` Containers/K8s/Cloud -> `T4` AI/MCP Hosts) all the way to the skyscraper crown (`T5` Frontier AI Superclusters), absorbing lateral seismic and blast loads without collapsing the structure's working load. Alongside `🏗️ CAISSON` (deep pressurized LangSec foundation) and `⚓ BULKHEAD` (naval watertight eBPF containment), **`🧱 SHEARWALL`** supplies the continuous vertical hardening backbone of the `xonoxitron` suite.
 - **Editorial Voice & Punctuation Standard**:
-  - Empirical, structural-engineering directness: cite exact compute tiers (`T0..T5`), control counts (`250` controls, `18` domains, `202` primary sources, `55` supported / `52` mapped global regulations, `770` clause links, `54` conflict rules), `#![no_std]` deterministic solver guarantees, privacy-redacted BLAKE3+SHA-256 snapshots, clause-level Requirements Traceability Matrices (RTMs), and independent offline Merkle re-verification (`23.8 ms`).
+  - Empirical, structural-engineering directness: cite exact compute tiers (`T0..T5`), control counts (`312` controls, `22` domains, `247` primary sources, `55/55` (100%) mapped global regulations, `959` clause links, `14` multi-step exploit chains), `#![no_std]` deterministic solver + exact minimum control cut guarantees, privacy-redacted BLAKE3+SHA-256 snapshots, clause-level Requirements Traceability Matrices (RTMs), and independent offline Merkle re-verification.
   - Strict typography & assurance terminology gates enforced by `scripts/check_repo.py`: **zero `U+2014` em-dashes** and strictly neutral engineering/assurance language everywhere.
 
 ---
@@ -42,8 +42,8 @@ Unmistakable across all 8 `xonoxitron` pillars, anchored in **Deep Titanium-Obsi
 | Badge Role | `labelColor` | `color` | Applied Badges in `README.md` |
 | :--- | :---: | :---: | :--- |
 | **Live Workflow Status** | `090E12` | Dynamic (`34D399` pass) | `CI`, `Security Audit`, `Release` |
-| **Primary Shield-Mint Accent** | `090E12` | `2DD4BF` | `Version v0.1.0`, `MCP 2025-06-18 (16 Tools)` |
-| **Verified Safety & Scope** | `090E12` | `34D399` | `Core #![no_std]`, `Safety #![forbid(unsafe_code)]`, `Tests 90/90 Passed`, `KB 250 Controls · 55 Regs` |
+| **Primary Shield-Mint Accent** | `090E12` | `2DD4BF` | `Version v0.2.0`, `MCP 2025-06-18 (17 Tools)` |
+| **Verified Safety & Scope** | `090E12` | `34D399` | `Core #![no_std]`, `Safety #![forbid(unsafe_code)]`, `Tests 95/95 Passed`, `KB 312 Controls · 55/55 Regs` |
 | **Structural Metal / Governance** | `090E12` | `475569` | `Rust MSRV 1.86`, `License Apache-2.0`, `Runtime LLMs 0%` |
 
 ---
@@ -100,10 +100,10 @@ All 8 vector assets are generated deterministically by [gen_brand_assets.py](../
 
 ## 5. GitHub Repository Metadata & 20 High-Intent SEO Topics
 
-### Official GitHub Description (`247` characters, `<= 350` max)
+### Official GitHub Description (`260` characters, `<= 350` max)
 
 ```text
-🧱 Silicon-to-supercluster dynamic hardening engine, read-only probe, 250-control KB & MCP server: #![no_std] conflict-DAG solver (MCU WiFi servers to RAND SL5 GPU farms), 55 global regulations, cryptographic snapshots, HTML/OSCAL/SARIF & rollback.
+🧱 Silicon-to-supercluster dynamic hardening engine, exploit-chain kill-graph solver (attack-sim), 312-control KB & MCP server: #![no_std] conflict-DAG + exact min-cut (MCU WiFi to RAND SL5 GPU farms), 55/55 global regs, HTML/OSCAL/SARIF & rollback.
 ```
 
 ### Exact 20 GitHub Topics & Strategic Rationale
@@ -128,7 +128,7 @@ All 8 vector assets are generated deterministically by [gen_brand_assets.py](../
 | 16 | `kubernetes-security` | Tier 3 PSS Restricted, Cilium NetworkPolicies, container hardening |
 | 17 | `confidential-computing` | Tier 5 Intel TDX, AMD SEV-SNP, NVIDIA Hopper/Blackwell CC |
 | 18 | `gpu-security` | Frontier AI server farms, Slurm MIG, InfiniBand PKey, RAND SL3-SL5 |
-| 19 | `mitre-d3fend` | Defensive technique taxonomy mapping across all 250 controls |
+| 19 | `mitre-d3fend` | Defensive technique taxonomy mapping across all 312 controls |
 | 20 | `zero-trust` | End-to-end cryptographic posture, SPIFFE/SPIRE, anti-lockout TCB |
 
 ### One-Command GitHub Sync (`gh repo edit`)
@@ -175,18 +175,16 @@ gh repo edit xonoxitron/shearwall \
 | **2** | 🏗️ `xonoxitron/caisson` (`v0.1.1`) | Copper-Brick `#E05A2B` + Wasm Cyan `#22D3EE` | Dual-lineage LangSec Wasm foundry; receives starter `.csn` guards synthesized from exposed T0-T4 probes |
 | **3** | 🔐 `xonoxitron/caplock` (`v0.4.0`) | Electric Cyan `#00E5FF` + Violet `#7C4DFF` | Cross-OS L7 Biscuit/FIDES proxy; receives auto-synthesized `caplock.toml` egress & taint policies |
 | **4** | ⚓ `xonoxitron/bulkhead` (`v0.4.0`) | Naval Amber `#FFB300` + Crimson `#FF3D00` | Linux eBPF CO-RE flight recorder; preserved by SHEARWALL Conflict DAG (`CAP_BPF` scoping) + `bulkhead-hardening.toml` |
-| **5** | **🧱 `xonoxitron/shearwall`** (`v0.1.0`) | **Shield-Mint `#2DD4BF` + Bastion Emerald `#34D399` + Titanium `#94A3B8`** | Silicon-to-Supercluster hardening substrate, read-only probe, target bridge & 55-regulation oracle |
+| **5** | **🧱 `xonoxitron/shearwall`** (`v0.2.0`) | **Shield-Mint `#2DD4BF` + Bastion Emerald `#34D399` + Titanium `#94A3B8`** | Silicon-to-Supercluster hardening substrate, exploit-chain min-cut solver, read-only probe, target bridge & 55/55-regulation oracle |
 
 *(Standalone companion outside the 8-pillar suite: `🛡️` [`xonoxitron/bounty-report-studio`](https://github.com/xonoxitron/bounty-report-studio) `v1.3.0`, an independent offline Bug Bounty & Vulnerability Disclosure Workbench that natively ingests SHEARWALL OASIS SARIF 2.1.0 output.)*
 
 ---
 
-## 8. Verified Headline Proof Points (`v0.1.0`, `--release`, `linux/x86_64`)
+## 8. Verified Headline Proof Points (`v0.2.0`, `--release`, `linux/x86_64`)
 
 Safe to cite verbatim across GitHub Releases, conference decks, and launch announcements:
 
-- **`90 / 90` workspace tests PASS** (`20/20` `#![no_std]` + `wasm32` `shearwall-core`, `14` `shearwall-kb`, `20` `shearwall-probe`, `13` `shearwall-txn`, `13` `shearwall-emit`, `5` `shearwall-mcp`, `5` `shearwall-cli` E2E), **`#![forbid(unsafe_code)]`** across `7/7` crates, `0` warnings across `rustfmt`, `clippy -D warnings`, and `rustdoc`, and **0 runtime LLMs**.
-- **`250` compile-time validated controls across `18` domains**, **`202` primary sources** (`41` papers, `51` writeups, `24` advisories, `79` standards, `4` RFCs, `3` kernel docs), **`55` supported / `52` mapped global regulations (`770` clause links)**, **`54` conflict adaptation rules**, **`10` built-in `T0..T5` profiles**, **`33` `EmitTarget` compilers**, and **`16` MCP `2025-06-18` tools / `32` resources / `5` prompts**.
-- **Stripped LTO binaries:** `shearwall` **`5.6 MiB`** (`5,867,448 B`) + standalone `shearwall-bridge` **`2.9 MiB`** (`2,973,616 B`).
-- **Deterministic corpus root:** `KB_CORPUS_BLAKE3 = 9da19aeb37dcdde12e477ce48189ec08a17f282b4b8ac2fcb23e29e023a9f436`.
-- **Measured `--release` latency (`shearwall bench`):** **`380 us`** p50 `T0` ESP32-S3 solve (`2,551 ops/s`), **`756 us`** p50 `T3` K8s+Cilium solve, **`955 us`** p50 `T5` Frontier GPU solve, **`1.6 ms`** p50 `T0` 55-regulation assessment, **`12.5 ms`** p50 zero-JS HTML+SVG dashboard + SARIF emit, and **`23.8 ms`** p50 full independent offline Merkle evidence re-verification (`250` verdicts + `529` RTM rows + 55-reg matrix).
+- **`95 / 95` workspace tests PASS** (`22/22` `#![no_std]` + `wasm32` `shearwall-core`, `14` `shearwall-kb`, `21` `shearwall-probe`, `13` `shearwall-txn`, `14` `shearwall-emit`, `5` `shearwall-mcp`, `6` `shearwall-cli` E2E), **`#![forbid(unsafe_code)]`** across `7/7` crates, `0` warnings across `rustfmt`, `clippy -D warnings`, and `rustdoc`, and **0 runtime LLMs**.
+- **`312` compile-time validated controls across `22` domains**, **`247` primary sources**, **`55/55` (100%) mapped global regulations (`959` clause links)**, **`14` multi-step exploit chains (`shearwall attack-sim`)**, **`312/312` (100%) KB `probe_key` coverage**, **`10` built-in `T0..T5` profiles + `12` E2E fixtures (`6` vulnerable `F` + `6` hardened `A+`)**, **`35` `EmitTarget` compilers** (4/4 live-verified sibling suite parity!), and **`17` MCP `2025-06-18` tools / `36` resources / `5` prompts**.
+- **Deterministic corpus root:** `KB_CORPUS_BLAKE3 = 715174987b0633ddf9713102a34287ef4623bf33576252c91fde93ad2df44e30`.

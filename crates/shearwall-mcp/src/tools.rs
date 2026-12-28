@@ -1,18 +1,19 @@
-//! All 16 MCP `2025-06-18` AI-Agent tools (plus documented compatibility aliases) for
+//! All 17 MCP `2025-06-18` AI-Agent tools (plus documented compatibility aliases) for
 //! live/offline probing, assessment, 55-regulation coverage evaluation, Conflict-DAG
-//! synthesis & simulation, snapshot diffing, ranked next-actions, 33-target artifact
-//! compilation, bridge collector emission/ingestion, dry-run diffing, and offline
-//! Merkle evidence verification.
+//! synthesis & simulation, Exploit-Chain Kill Graph & Exact Minimum Control Cut simulation,
+//! snapshot diffing, ranked next-actions, 35-target artifact compilation, bridge collector
+//! emission/ingestion, dry-run diffing, and offline Merkle evidence verification.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use serde_json::{json, Value};
 use shearwall_core::{
-    assess_snapshot, build_evidence_bundle, diff_snapshots, parse_regulation_filter,
-    solve_playbook, Architecture, ComputeTier, ControlDomain, CoverageStatus, EvidenceBundleV1,
-    HardeningProfile, NetworkExposure, OsKind, ProductProvenance, RegulationId, ResourceBudget,
-    SafetyConstraints, Severity, SolverOptions, SystemFootprint, SystemSnapshot, WorkloadTag,
+    assess_snapshot, build_evidence_bundle, build_metamorph_targets, diff_snapshots,
+    parse_regulation_filter, simulate_attack_paths, solve_playbook, Architecture, AttackSimOptions,
+    BlastRadius, ComputeTier, ControlDomain, CoverageStatus, EvidenceBundleV1, HardeningProfile,
+    NetworkExposure, OsKind, ProductProvenance, RegulationId, ResourceBudget, SafetyConstraints,
+    Severity, SolverOptions, SystemFootprint, SystemSnapshot, WorkloadTag,
 };
 use shearwall_emit::{emit_artifact, EmitContext, EmitTarget};
 use shearwall_kb::{KnowledgeBase, SearchQuery};
@@ -36,7 +37,7 @@ pub enum ToolOutcome {
     UnknownTool(String),
 }
 
-/// Returns the complete MCP `tools/list` schema catalog covering all 16 SHEARWALL tools.
+/// Returns the complete MCP `tools/list` schema catalog covering all 17 SHEARWALL tools.
 #[must_use]
 pub fn list_tools() -> Value {
     json!({
@@ -142,7 +143,7 @@ pub fn list_tools() -> Value {
             },
             {
                 "name": "query_knowledge_base",
-                "description": "Search all 250 embedded hardening controls across 18 domains by free-text, compute tier, domain, regulation, severity, and workload tag.",
+                "description": "Search all 312 embedded hardening controls across 22 domains by free-text, compute tier, domain, regulation, severity, and workload tag.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -198,7 +199,7 @@ pub fn list_tools() -> Value {
             },
             {
                 "name": "export_artifact",
-                "description": "Compile any of SHEARWALL's 33 native hardening configs, suite policies, dual-audience reports, technical dossiers, SARIF 2.1.0, OSCAL 1.1.2, evidence bundles, or temporal diff artifacts.",
+                "description": "Compile any of SHEARWALL's 35 native hardening configs, suite policies, dual-audience reports, technical dossiers, attack-sim HTML/JSON, SARIF 2.1.0, OSCAL 1.1.2, evidence bundles, or temporal diff artifacts.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -235,11 +236,11 @@ pub fn list_tools() -> Value {
             },
             {
                 "name": "emit_bridge_collector",
-                "description": "Generate a strictly read-only, zero-install target bridge collector script or freestanding C99 MCU header ('sh', 'ps1', or 'mcu-c') emitting shearwall.bridge/v1 JSON.",
+                "description": "Generate a strictly read-only, zero-install target bridge collector script or freestanding C99 MCU header ('sh', 'macos-sh', 'ps1', or 'mcu-c') emitting shearwall.bridge/v1 JSON.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
-                        "kind": { "type": "string", "enum": ["sh", "posix-sh", "ps1", "powershell", "mcu-c", "mcu-c99"], "description": "Target bridge collector format: 'sh' (POSIX /bin/sh), 'ps1' (Windows PowerShell), or 'mcu-c' (freestanding C99 MCU header)." }
+                        "kind": { "type": "string", "enum": ["sh", "posix-sh", "macos-sh", "macos", "ps1", "powershell", "mcu-c", "mcu-c99"], "description": "Target bridge collector format: 'sh' (POSIX /bin/sh), 'macos-sh' (macOS SIP/FileVault/ALF), 'ps1' (Windows PowerShell), or 'mcu-c' (freestanding C99 MCU header)." }
                     },
                     "required": ["kind"],
                     "additionalProperties": false
@@ -289,10 +290,32 @@ pub fn list_tools() -> Value {
             },
             {
                 "name": "kb_stats",
-                "description": "Return compile-time baked BLAKE3 and SHA-256 corpus digests and full statistics across all 250 controls, 18 domains, 202 primary sources, 55 regulations, conflict rules, quorum gates, and 10 profiles.",
+                "description": "Return compile-time baked BLAKE3 and SHA-256 corpus digests and full statistics across all 312 controls, 22 domains, 247 primary sources, 14 exploit chains, 55/55 mapped regulations, conflict rules, quorum gates, and 10 profiles.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {},
+                    "additionalProperties": false
+                }
+            },
+            {
+                "name": "simulate_attack_paths",
+                "description": "Run the #![no_std] Exploit-Chain Kill Graph & Exact Minimum Control Cut solver against a snapshot, offline directory, built-in profile, or live host -> reachable multi-step compromise chains, exact minimum hitting-set cut, stepwise ROI risk-collapse curve, and METAMORPH verification targets.",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "snapshot": { "type": "object", "description": "Optional sealed shearwall.snapshot/v1 JSON object." },
+                        "profile": { "type": "string", "description": "Optional built-in KB reference profile ID." },
+                        "target_dir": { "type": "string", "description": "Optional offline target directory to probe and simulate." },
+                        "tier_profile": { "type": "string", "description": "Optional hardening profile override (l1..l4)." },
+                        "strict_unverified": { "type": "boolean", "description": "Count ManualVerify controls as unmitigated (fail-closed, default: true)." },
+                        "max_blast_radius": { "type": "integer", "minimum": 0, "maximum": 100, "description": "Optional maximum permitted operational blast radius for cut controls." },
+                        "cut_budget": { "type": "integer", "minimum": 1, "maximum": 64, "description": "Optional maximum number of controls in the recommended cut." },
+                        "boresight_kev_cves": {
+                            "type": "array",
+                            "items": { "type": "string" },
+                            "description": "Optional CVE identifiers from offline BORESIGHT KEV feed to boost risk weights."
+                        }
+                    },
                     "additionalProperties": false
                 }
             }
@@ -329,6 +352,9 @@ pub fn call_tool(
         "plan_dry_run" => tool_plan_dry_run(kb, workspace_dir, args),
         "list_profiles" => tool_list_profiles(kb, args),
         "kb_stats" => tool_kb_stats(kb),
+        "simulate_attack_paths" | "attack_sim" => {
+            tool_simulate_attack_paths(kb, workspace_dir, args)
+        }
         other => return ToolOutcome::UnknownTool(other.to_string()),
     };
 
@@ -899,6 +925,24 @@ fn tool_export_artifact(
         None
     };
 
+    let needs_attack_sim = matches!(
+        target,
+        EmitTarget::AttackSimHtml
+            | EmitTarget::AttackSimJson
+            | EmitTarget::DashboardHtml
+            | EmitTarget::DossierHtml
+    );
+    let maybe_sim = if needs_attack_sim {
+        Some(simulate_attack_paths(
+            &assessment,
+            kb.controls(),
+            kb.attack_chains(),
+            &AttackSimOptions::default(),
+        ))
+    } else {
+        None
+    };
+
     let mut ctx = EmitContext::new(&snapshot, &assessment, kb.controls())
         .with_kb_corpus_blake3(kb.corpus_blake3())
         .with_ansi_color(opt_bool(args, "ansi_color").unwrap_or(false));
@@ -910,6 +954,9 @@ fn tool_export_artifact(
     }
     if let Some(ref bundle) = maybe_bundle {
         ctx = ctx.with_evidence_bundle(bundle);
+    }
+    if let Some(ref sim) = maybe_sim {
+        ctx = ctx.with_attack_sim(sim);
     }
 
     let artifact = emit_artifact(target, &ctx).map_err(|e| e.to_string())?;
@@ -980,6 +1027,11 @@ fn tool_emit_bridge_collector(args: &Value) -> Result<Value, String> {
             "shearwall-collect.sh",
             "text/x-shellscript",
         ),
+        "macos-sh" | "macos_sh" | "macos" | "darwin" => (
+            BridgeCollectorKind::MacOsSh,
+            "shearwall-collect-macos.sh",
+            "text/x-shellscript",
+        ),
         "ps1" | "powershell" => (
             BridgeCollectorKind::PowerShell,
             "shearwall-collect.ps1",
@@ -992,7 +1044,7 @@ fn tool_emit_bridge_collector(args: &Value) -> Result<Value, String> {
         ),
         other => {
             return Err(format!(
-                "unknown collector kind '{other}'; expected 'sh', 'ps1', or 'mcu-c'"
+                "unknown collector kind '{other}'; expected 'sh', 'macos-sh', 'ps1', or 'mcu-c'"
             ));
         }
     };
@@ -1105,6 +1157,46 @@ fn tool_list_profiles(kb: &KnowledgeBase, args: &Value) -> Result<Value, String>
 fn tool_kb_stats(kb: &KnowledgeBase) -> Result<Value, String> {
     let stats = kb.stats();
     serde_json::to_value(&stats).map_err(|e| format!("failed to serialize kb stats: {e}"))
+}
+
+fn tool_simulate_attack_paths(
+    kb: &KnowledgeBase,
+    workspace_dir: Option<&Path>,
+    args: &Value,
+) -> Result<Value, String> {
+    let snapshot =
+        resolve_snapshot_arg(kb, workspace_dir, args, "snapshot", "profile", "target_dir")?;
+    let solver_opts = parse_solver_options(args)?;
+    let report =
+        assess_snapshot(&snapshot, kb.controls(), &solver_opts).map_err(|e| e.to_string())?;
+
+    let mut kev_set = BTreeSet::new();
+    if let Some(arr) = args.get("boresight_kev_cves").and_then(Value::as_array) {
+        for item in arr {
+            if let Some(s) = item.as_str() {
+                let clean = s.trim().to_ascii_uppercase();
+                if !clean.is_empty() {
+                    kev_set.insert(clean);
+                }
+            }
+        }
+    }
+
+    let sim_opts = AttackSimOptions {
+        strict_unverified: opt_bool(args, "strict_unverified").unwrap_or(true),
+        max_blast_radius: opt_u32(args, "max_blast_radius")
+            .map(|v| BlastRadius::new(v.min(100) as u8)),
+        cut_budget: opt_u32(args, "cut_budget").map(|v| v as usize),
+        boresight_kev_cves: kev_set,
+    };
+
+    let sim = simulate_attack_paths(&report, kb.controls(), kb.attack_chains(), &sim_opts);
+    let metamorph_targets = build_metamorph_targets(&sim);
+
+    Ok(json!({
+        "attack_sim": sim,
+        "metamorph_targets": metamorph_targets,
+    }))
 }
 
 fn resolve_snapshot_arg(

@@ -25,7 +25,7 @@ RUN cargo build --release --locked --bin shearwall --bin shearwall-bridge
 FROM gcr.io/distroless/cc-debian12:nonroot AS runtime
 
 LABEL org.opencontainers.image.title="SHEARWALL" \
-      org.opencontainers.image.version="0.1.0" \
+      org.opencontainers.image.version="0.2.0" \
       org.opencontainers.image.description="Silicon-to-Supercluster Dynamic Hardening Engine, Read-Only Probe, Target Bridge & Global Regulatory Oracle" \
       org.opencontainers.image.licenses="Apache-2.0" \
       org.opencontainers.image.source="https://github.com/xonoxitron/shearwall"

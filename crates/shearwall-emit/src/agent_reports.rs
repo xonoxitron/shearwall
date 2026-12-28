@@ -214,7 +214,7 @@ pub fn emit_agent_report_json(ctx: &EmitContext<'_>) -> Result<EmittedArtifact, 
 
     let next_loop_command = if let Some(top) = priority_queue.first() {
         format!(
-            "shearwall plan --control {} --dry-run && shearwall probe --out snapshot-next.json && shearwall diff snapshot-prev.json snapshot-next.json --fail-on-regression",
+            "shearwall explain {} && shearwall apply --dry-run && shearwall probe --out snapshot-next.json && shearwall diff snapshot-prev.json snapshot-next.json --fail-on-regression",
             top.control_id
         )
     } else {
@@ -622,11 +622,11 @@ fn build_verify_cmd(
             if let Some(sysctl_key) = first_key.strip_prefix("sysctl.") {
                 return format!("sysctl -n {sysctl_key}");
             }
-            return format!("shearwall audit --control {control_id} --check-fact {first_key}");
+            return format!("shearwall assess --control {control_id} --json");
         }
     }
     let _ = ctrl;
-    format!("shearwall audit --control {control_id}")
+    format!("shearwall explain {control_id}")
 }
 
 fn build_rollback_cmd(control_id: &str, ctrl: Option<&Control>, rollback_hint: &str) -> String {
@@ -643,5 +643,7 @@ fn build_rollback_cmd(control_id: &str, ctrl: Option<&Control>, rollback_hint: &
             );
         }
     }
-    format!("shearwall rollback --control {control_id}")
+    String::from(
+        "shearwall rollback --receipt <receipt.json> --journal <journal_dir> --root <root_dir>",
+    )
 }

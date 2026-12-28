@@ -5,10 +5,11 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use serde::{Deserialize, Serialize};
 use shearwall_core::{
-    blake3_hex, sha256_hex, Architecture, BlastRadius, ComputeTier, ConflictAction, ConflictRule,
-    Control, ControlDomain, ExecutionPhase, FootprintPredicate, HardeningProfile, HumanQuorumGate,
-    ObservedValue, OsKind, ProbePredicate, RegulationId, RegulatoryRef, RegulatoryRequirementLevel,
-    RemediationArtifact, ResidualRisk, Severity, SourceKind, SourceRef, WorkloadTag,
+    blake3_hex, sha256_hex, Architecture, ArtifactFormat, AttackChainSpec, AttackStage,
+    BlastRadius, ComputeTier, ConflictAction, ConflictRule, Control, ControlDomain, ExecutionPhase,
+    FootprintPredicate, HardeningProfile, HumanQuorumGate, ObservedValue, OsKind, ProbePredicate,
+    RegulationId, RegulatoryRef, RegulatoryRequirementLevel, RemediationArtifact, ResidualRisk,
+    Severity, SourceKind, SourceRef, StageCondition, WorkloadTag,
 };
 
 use crate::error::KbError;
@@ -78,6 +79,8 @@ pub(crate) struct LoadedCorpus {
     pub source_meta: BTreeMap<String, SourceMetadata>,
     pub profiles: Vec<BuiltinProfile>,
     pub profile_index: BTreeMap<String, usize>,
+    pub attack_chains: Vec<AttackChainSpec>,
+    pub attack_chain_index: BTreeMap<String, usize>,
 }
 
 struct ParsedSources {
@@ -205,12 +208,49 @@ struct RawProfile {
     sample_facts: BTreeMap<String, String>,
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawAttackChainsFile {
+    schema_version: String,
+    chains: Vec<RawAttackChain>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawAttackChain {
+    id: String,
+    name: String,
+    summary: String,
+    applicable_tiers: Vec<String>,
+    severity: String,
+    risk_bps: u32,
+    cisa_kev: bool,
+    #[serde(default)]
+    cve_refs: Vec<String>,
+    terminal_impact: String,
+    stages: Vec<RawAttackStage>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawAttackStage {
+    stage_id: String,
+    order: u8,
+    title: String,
+    technique_id: String,
+    exploit_primitive: String,
+    condition_op: String,
+    controls: Vec<String>,
+    cut_controls: Vec<String>,
+}
+
 /// Computes canonical domain-separated corpus bytes matching `build.rs` byte-for-byte.
 #[must_use]
 pub fn canonical_corpus_bytes(
     domain_files: &[(&str, &str)],
     profile_files: &[(&str, &str)],
     sources_toml: &str,
+    attack_chains_toml: &str,
 ) -> Vec<u8> {
     let mut all_files: BTreeMap<&str, String> = BTreeMap::new();
     for &(rel, content) in domain_files {
@@ -220,6 +260,10 @@ pub fn canonical_corpus_bytes(
         all_files.insert(rel, content.replace("\r\n", "\n"));
     }
     all_files.insert("sources.toml", sources_toml.replace("\r\n", "\n"));
+    all_files.insert(
+        "attack_chains.toml",
+        attack_chains_toml.replace("\r\n", "\n"),
+    );
 
     let mut buf = Vec::new();
     buf.extend_from_slice(crate::KB_CORPUS_HASH_DOMAIN);
@@ -239,11 +283,17 @@ pub(crate) fn load_from_embedded(
     domain_files: &[(&str, &str)],
     profile_files: &[(&str, &str)],
     sources_toml: &str,
+    attack_chains_toml: &str,
     expected_blake3: &str,
     expected_sha256: &str,
 ) -> Result<LoadedCorpus, KbError> {
     // 1. Verify embedded corpus cryptographic integrity against compile-time baked digests.
-    let canonical = canonical_corpus_bytes(domain_files, profile_files, sources_toml);
+    let canonical = canonical_corpus_bytes(
+        domain_files,
+        profile_files,
+        sources_toml,
+        attack_chains_toml,
+    );
     let computed_b3 = blake3_hex(&canonical);
     if computed_b3 != expected_blake3 {
         return Err(KbError::CorpusIntegrityMismatch {
@@ -264,12 +314,16 @@ pub(crate) fn load_from_embedded(
     // 2. Parse and validate all primary bibliography sources.
     let parsed_sources = parse_sources(sources_toml)?;
 
-    // 3. Parse and validate all 18 domain control files against core types & sources.
+    // 3. Parse and validate all 22 domain control files against core types & sources.
     let parsed_controls =
         parse_domains(domain_files, &parsed_sources.sources, &parsed_sources.index)?;
 
     // 4. Parse and validate all 10 built-in reference profiles.
     let parsed_profiles = parse_profiles(profile_files)?;
+
+    // 5. Parse and validate all exploit chains against the compiled control index.
+    let (attack_chains, attack_chain_index) =
+        parse_attack_chains(attack_chains_toml, &parsed_controls.index)?;
 
     Ok(LoadedCorpus {
         controls: parsed_controls.controls,
@@ -280,6 +334,8 @@ pub(crate) fn load_from_embedded(
         source_meta: parsed_sources.meta,
         profiles: parsed_profiles.profiles,
         profile_index: parsed_profiles.index,
+        attack_chains,
+        attack_chain_index,
     })
 }
 
@@ -577,6 +633,16 @@ fn parse_domains(
                 raw.probe_expected.trim(),
                 raw.remediation_summary.trim()
             );
+
+            // Validate artifact_kind against exhaustive typed ArtifactFormat enum (P1-8).
+            let _validated_artifact_fmt =
+                ArtifactFormat::from_slug(&raw.artifact_kind).map_err(|e| {
+                    KbError::InvalidSchema {
+                        file: rel_path.to_string(),
+                        context: id.clone(),
+                        message: e.to_string(),
+                    }
+                })?;
 
             let remediation = RemediationArtifact {
                 target_format: raw.artifact_kind.trim().to_string(),
@@ -912,26 +978,11 @@ fn build_gte_predicate(
         return Ok(ProbePredicate::Gte { key, value });
     }
     if let Some((major, minor, patch)) = parse_semver_triple(expected) {
-        let mut allowed_versions = Vec::new();
-        for p in patch..=patch.saturating_add(5) {
-            allowed_versions.push(format!("{major}.{minor}.{p}"));
-        }
-        let next_minor = minor.saturating_add(1);
-        for p in 0..=5 {
-            allowed_versions.push(format!("{major}.{next_minor}.{p}"));
-        }
-        allowed_versions.push(format!("{}.{}.0", major, minor.saturating_add(2)));
-        allowed_versions.push(format!("{}.0.0", major.saturating_add(1)));
-
-        let packed = i64::from(major) * 1_000_000 + i64::from(minor) * 1_000 + i64::from(patch);
-        return Ok(ProbePredicate::Any {
-            predicates: vec![
-                ProbePredicate::InSet {
-                    key: key.clone(),
-                    values: allowed_versions,
-                },
-                ProbePredicate::Gte { key, value: packed },
-            ],
+        return Ok(ProbePredicate::SemverGte {
+            key,
+            major,
+            minor,
+            patch,
         });
     }
     Err(KbError::InvalidSchema {
@@ -1212,11 +1263,113 @@ fn derive_execution_phase(
         | ControlDomain::DatabasesWebProxies
         | ControlDomain::MacOsWindowsBsd
         | ControlDomain::SupplyChainCompiler
-        | ControlDomain::AiAgentLlmMcp => ExecutionPhase::RuntimeAndWorkload,
+        | ControlDomain::AiAgentLlmMcp
+        | ControlDomain::MobileEndpoints
+        | ControlDomain::CicdSlsaSupplyChain
+        | ControlDomain::WasmWasiDatastores => ExecutionPhase::RuntimeAndWorkload,
+        ControlDomain::InfraBgpDnsEmailPki => ExecutionPhase::NetworkAndFirewall,
         ControlDomain::FrontierBmcCcHw | ControlDomain::FrontierGpuFabricVault => {
             ExecutionPhase::FabricAndCluster
         }
     }
+}
+
+fn parse_attack_chains(
+    attack_chains_toml: &str,
+    control_index: &BTreeMap<String, usize>,
+) -> Result<(Vec<AttackChainSpec>, BTreeMap<String, usize>), KbError> {
+    let raw_file: RawAttackChainsFile =
+        toml::from_str(attack_chains_toml).map_err(|e| KbError::TomlParse {
+            file: String::from("attack_chains.toml"),
+            message: e.to_string(),
+        })?;
+
+    if raw_file.schema_version.trim() != "shearwall.attack-chains/v1" {
+        return Err(KbError::InvalidSchema {
+            file: String::from("attack_chains.toml"),
+            context: String::from("schema_version"),
+            message: format!(
+                "expected 'shearwall.attack-chains/v1', found '{}'",
+                raw_file.schema_version
+            ),
+        });
+    }
+
+    let mut chains = Vec::with_capacity(raw_file.chains.len());
+    let mut index = BTreeMap::new();
+
+    for raw in raw_file.chains {
+        let id = raw.id.trim().to_string();
+        if id.is_empty() || index.contains_key(&id) {
+            return Err(KbError::InvalidSchema {
+                file: String::from("attack_chains.toml"),
+                context: id,
+                message: String::from("attack chain id must be non-empty and unique"),
+            });
+        }
+        let mut applicable_tiers = Vec::with_capacity(raw.applicable_tiers.len());
+        for t in &raw.applicable_tiers {
+            applicable_tiers.push(ComputeTier::from_slug(t)?);
+        }
+        let severity = Severity::from_slug(&raw.severity)?;
+
+        let mut stages = Vec::with_capacity(raw.stages.len());
+        for st in raw.stages {
+            for cid in st.controls.iter().chain(st.cut_controls.iter()) {
+                if !control_index.contains_key(cid.as_str()) {
+                    return Err(KbError::InvalidSchema {
+                        file: String::from("attack_chains.toml"),
+                        context: id.clone(),
+                        message: format!(
+                            "stage '{}' references unknown control '{cid}'",
+                            st.stage_id
+                        ),
+                    });
+                }
+            }
+            let open_if = match st.condition_op.trim().to_ascii_lowercase().as_str() {
+                "any_unmitigated" => StageCondition::AnyUnmitigated {
+                    controls: st.controls,
+                },
+                "all_unmitigated" => StageCondition::AllUnmitigated {
+                    controls: st.controls,
+                },
+                other => {
+                    return Err(KbError::InvalidSchema {
+                        file: String::from("attack_chains.toml"),
+                        context: id.clone(),
+                        message: format!("unsupported stage condition_op '{other}'"),
+                    });
+                }
+            };
+            stages.push(AttackStage {
+                stage_id: st.stage_id,
+                order: st.order,
+                title: st.title,
+                technique_id: st.technique_id,
+                exploit_primitive: st.exploit_primitive,
+                open_if,
+                cut_controls: st.cut_controls,
+            });
+        }
+
+        let pos = chains.len();
+        chains.push(AttackChainSpec {
+            id: id.clone(),
+            name: raw.name,
+            summary: raw.summary,
+            applicable_tiers,
+            severity,
+            risk_bps: raw.risk_bps.clamp(100, 10_000),
+            cisa_kev: raw.cisa_kev,
+            cve_refs: raw.cve_refs,
+            stages,
+            terminal_impact: raw.terminal_impact,
+        });
+        index.insert(id, pos);
+    }
+
+    Ok((chains, index))
 }
 
 fn infer_reboot_required(
@@ -1377,13 +1530,45 @@ source_refs = ["{src}"]
         )
     }
 
+    const MINIMAL_CHAINS: &str = r#"
+schema_version = "shearwall.attack-chains/v1"
+
+[[chains]]
+id = "ATK-TEST-01"
+name = "Test Chain"
+summary = "Test chain"
+applicable_tiers = ["t2_workstation_server"]
+severity = "high"
+risk_bps = 8000
+cisa_kev = false
+cve_refs = []
+terminal_impact = "Test impact"
+
+  [[chains.stages]]
+  stage_id = "S1"
+  order = 1
+  title = "Stage 1"
+  technique_id = "T1068"
+  exploit_primitive = "Test exploit"
+  condition_op = "all_unmitigated"
+  controls = ["SW-TST-001"]
+  cut_controls = ["SW-TST-001"]
+"#;
+
     fn load_synthetic(domain_toml: &str, sources_toml: &str) -> Result<LoadedCorpus, KbError> {
         let domains = [("domains/test.toml", domain_toml)];
         let profiles = [("profiles/t2_test.toml", MINIMAL_PROFILE)];
-        let canonical = canonical_corpus_bytes(&domains, &profiles, sources_toml);
+        let canonical = canonical_corpus_bytes(&domains, &profiles, sources_toml, MINIMAL_CHAINS);
         let b3 = blake3_hex(&canonical);
         let s256 = sha256_hex(&canonical);
-        load_from_embedded(&domains, &profiles, sources_toml, &b3, &s256)
+        load_from_embedded(
+            &domains,
+            &profiles,
+            sources_toml,
+            MINIMAL_CHAINS,
+            &b3,
+            &s256,
+        )
     }
 
     #[test]
@@ -1398,6 +1583,7 @@ source_refs = ["{src}"]
             &domains,
             &profiles,
             MINIMAL_SOURCES,
+            MINIMAL_CHAINS,
             "0000000000000000000000000000000000000000000000000000000000000000",
             "0000000000000000000000000000000000000000000000000000000000000000",
         );

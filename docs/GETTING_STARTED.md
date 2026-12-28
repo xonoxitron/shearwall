@@ -1,6 +1,6 @@
 # Getting Started with SHEARWALL
 
-This guide walks through installing, building, and operating **SHEARWALL** (`v0.1.0`) across all 6 compute tiers (`T0` MCU -> `T5` Frontier GPU Supercluster), running the drop-in **`shearwall-bridge`** target regulatory coverage tool, executing continuous `probe -> diff` loops, generating offline-verifiable evidence dossiers, and connecting AI agents over stdio MCP `2025-06-18`.
+This guide walks through installing, building, and operating **SHEARWALL** (`v0.2.0`) across all 6 compute tiers (`T0` MCU -> `T5` Frontier GPU Supercluster), scaffolding a repository in one command (`shearwall init`), running the `#![no_std]` Exploit-Chain Kill Graph & Exact Minimum Control Cut (`shearwall attack-sim`), enforcing deterministic CI gates with **`shearwall-bridge`** (`0/1/2/3/4` exit codes), executing continuous `probe -> diff` loops, generating offline-verifiable evidence dossiers, and connecting AI agents over stdio MCP `2025-06-18`.
 
 ---
 
@@ -22,15 +22,26 @@ cargo build --release --locked --bin shearwall --bin shearwall-bridge
 ### Containerized Execution (Hardened Distroless Non-Root)
 
 ```bash
-docker build -t shearwall:0.1.0-local .
-docker run --rm shearwall:0.1.0-local demo --json
+docker build -t shearwall:0.2.0-local .
+docker run --rm shearwall:0.2.0-local demo --json
 ```
 
 ---
 
-## 2. Check Target Regulatory Coverage Immediately (`shearwall-bridge`)
+## 2. One-Command Onboarding (`shearwall init`) & Exploit-Chain Kill Graph (`attack-sim`)
 
-Run `shearwall-bridge` directly on a target Linux/macOS/Windows host (read-only, privacy-redacted by default) to discover immediately which of **35+ global regulations** are `Covered`, `PartiallyCovered`, `Uncovered`, or `NotApplicable` in its current state:
+```bash
+# Scaffold shearwall.toml, SHA-40 pinned .github/workflows/shearwall-posture.yml, and AGENTS.md
+./target/release/shearwall init --dir . --tier auto --regulations eu-cra,nis2 --fail-under 90 --with-suite
+
+# Compute reachable multi-step exploit chains & Exact Minimum Control Cut (zero-JS inline-SVG HTML!)
+./target/release/shearwall attack-sim --target-dir examples/fixtures/t0-esp32s3-wifi-web \
+  --out-html /tmp/kill-graph.html --fail-on-reachable critical
+```
+
+## 2b. Check Target Regulatory Coverage & CI Gates (`shearwall-bridge`)
+
+Run `shearwall-bridge` directly on a target Linux/macOS/Windows host (read-only, privacy-redacted by default) to discover immediately which of **55/55 mapped global regulations** are `Covered`, `PartiallyCovered`, `Uncovered`, or `NotApplicable` in its current state, with deterministic CI exit codes (`0` = pass, `2` = `--fail-under`, `3` = `--require-regulation`, `4` = critical blocker or reachable exploit chain):
 
 ```bash
 # Human-readable ANSI regulatory coverage report
@@ -39,8 +50,14 @@ Run `shearwall-bridge` directly on a target Linux/macOS/Windows host (read-only,
 # Machine-readable JSON RegulatoryCoverageMatrix for CI or AI agents
 ./target/release/shearwall-bridge --json
 
-# Scope to specific frameworks (EU CRA, EN 18031, NIS2, ISO 27001, SOC 2, RAND SL5)
-./target/release/shearwall bridge --regulation cra,en-18031,nis2,iso27001,soc2,rand-sl5
+# CI/CD gate with GitHub Step Summary Markdown & deterministic exit codes (0/2/3/4)
+./target/release/shearwall-bridge --target-dir examples/fixtures/t0-esp32s3-hardened \
+  --fail-under 95 --require-regulation eu-cra,en-18031,psa-certified \
+  --fail-on-critical-blocker --fail-on-reachable-chain critical --summary-format github-md
+
+# Zero-install remote collectors (POSIX sh, macOS sh, Windows PowerShell, freestanding C99 MCU)
+./target/release/shearwall-bridge --emit-collector sh > collect.sh
+./target/release/shearwall-bridge --emit-collector macos-sh > collect-macos.sh
 ```
 
 ---

@@ -1,0 +1,16 @@
+{
+  "mediaType": "application/vnd.dev.sigstore.bundle.v0.3+json",
+  "cosign_verified": true,
+  "trust_root_pinned": true,
+  "verificationMaterial": {
+    "tlogEntries": [{ "logIndex": "100001" }]
+  },
+  "messageSignature": {
+    "messageDigest": {
+      "algorithm": "SHA2_256",
+      "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa="
+    },
+    "signature": "c2hlYXJ3YWxsLXNpZ3N0b3JlLWRlbW8="
+  },
+  "tlogs": [{ "baseUrl": "https://rekor.sigstore.dev" }]
+}

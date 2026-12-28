@@ -80,8 +80,17 @@ fn doctor_demo_bench_regulations_kb_profiles_explain() {
     let doc_raw = run_ok(shearwall_bin(), &["doctor", "--json"]);
     let doc: Value = serde_json::from_str(&doc_raw).expect("doctor json");
     assert_eq!(doc["ok"].as_bool(), Some(true));
-    assert_eq!(doc["knowledge_base"]["total_controls"].as_u64(), Some(250));
-    assert_eq!(doc["knowledge_base"]["total_sources"].as_u64(), Some(202));
+    assert_eq!(doc["knowledge_base"]["total_controls"].as_u64(), Some(312));
+    assert_eq!(doc["knowledge_base"]["total_domains"].as_u64(), Some(22));
+    assert_eq!(doc["knowledge_base"]["total_sources"].as_u64(), Some(247));
+    assert_eq!(
+        doc["knowledge_base"]["total_attack_chains"].as_u64(),
+        Some(14)
+    );
+    assert_eq!(
+        doc["knowledge_base"]["regulations_mapped"].as_u64(),
+        Some(55)
+    );
     assert_eq!(doc["dag_verification"]["cycles_detected"].as_u64(), Some(0));
 
     let demo_raw = run_ok(shearwall_bin(), &["demo", "--json"]);
@@ -90,6 +99,9 @@ fn doctor_demo_bench_regulations_kb_profiles_explain() {
     assert_eq!(scenarios.len(), 2);
     for sc in scenarios {
         assert!(sc["delta"]["score_delta_bps"].as_i64().unwrap_or(0) > 0);
+        // P1-10: both T0 and T5 hardened showcase scenarios hit true 100.00% Grade A+!
+        assert_eq!(sc["hardened"]["score_bps"].as_u64(), Some(10_000));
+        assert_eq!(sc["hardened"]["grade"].as_str(), Some("A+"));
         assert_eq!(sc["delta"]["regressions"].as_u64(), Some(0));
         assert_eq!(sc["evidence"]["verified_offline"].as_bool(), Some(true));
     }
@@ -105,7 +117,7 @@ fn doctor_demo_bench_regulations_kb_profiles_explain() {
 
     let kb_stats: Value =
         serde_json::from_str(&run_ok(shearwall_bin(), &["kb", "stats", "--json"])).expect("kb");
-    assert_eq!(kb_stats["total_controls"].as_u64(), Some(250));
+    assert_eq!(kb_stats["total_controls"].as_u64(), Some(312));
 
     let kb_search: Value = serde_json::from_str(&run_ok(
         shearwall_bin(),
@@ -119,12 +131,12 @@ fn doctor_demo_bench_regulations_kb_profiles_explain() {
         &["kb", "sources", "--limit", "10", "--json"],
     ))
     .expect("kb sources");
-    assert_eq!(kb_sources["total_matches"].as_u64(), Some(202));
+    assert_eq!(kb_sources["total_matches"].as_u64(), Some(247));
 
     let kb_domains: Value =
         serde_json::from_str(&run_ok(shearwall_bin(), &["kb", "domains", "--json"]))
             .expect("kb domains");
-    assert_eq!(kb_domains["total_domains"].as_u64(), Some(18));
+    assert_eq!(kb_domains["total_domains"].as_u64(), Some(22));
 
     let profiles: Value =
         serde_json::from_str(&run_ok(shearwall_bin(), &["profiles", "--json"])).expect("profiles");
@@ -509,10 +521,248 @@ fn stdio_mcp_binary_smoke_check() {
     );
     assert_eq!(
         lines[1]["result"]["tools"].as_array().map(Vec::len),
-        Some(16)
+        Some(17)
     );
     assert_eq!(
         lines[2]["result"]["structuredContent"]["total_controls"].as_u64(),
-        Some(250)
+        Some(312)
+    );
+}
+
+#[test]
+fn attack_sim_init_ci_gates_and_p0_quorum_rejection_e2e() {
+    let tmp = TempWorkDir::new("v02_galactic");
+
+    // 1. `shearwall attack-sim`: vulnerable T0 has 2/2 Critical chains -> exit code 4 on gate
+    let html_out = tmp.path().join("kill-graph.html");
+    let meta_out = tmp.path().join("metamorph-targets.json");
+    let kev_file = tmp.path().join("boresight-kev.json");
+    fs::write(&kev_file, r#"{"cves":["CVE-2019-15894","CVE-2020-24586"]}"#).expect("write kev");
+
+    let sim_fail = Command::new(shearwall_bin())
+        .current_dir(repo_root())
+        .args([
+            "attack-sim",
+            "--target-dir",
+            "examples/fixtures/t0-esp32s3-wifi-web",
+            "--boresight-kev",
+            &kev_file.to_string_lossy(),
+            "--out-html",
+            &html_out.to_string_lossy(),
+            "--export-metamorph-targets",
+            &meta_out.to_string_lossy(),
+            "--fail-on-reachable",
+            "critical",
+            "--json",
+        ])
+        .output()
+        .expect("run attack-sim vuln");
+    assert_eq!(
+        sim_fail.status.code(),
+        Some(4),
+        "reachable critical chain must exit 4"
+    );
+    let sim_val: Value = serde_json::from_slice(&sim_fail.stdout).expect("parse sim json");
+    assert_eq!(
+        sim_val["attack_sim"]["reachable_chains_count"].as_u64(),
+        Some(2)
+    );
+    assert_eq!(sim_val["gate_violated"].as_bool(), Some(true));
+    let html_str = fs::read_to_string(&html_out).expect("read kill graph html");
+    assert!(html_str.contains("<svg") && !html_str.to_ascii_lowercase().contains("<script"));
+    let meta_val: Value =
+        serde_json::from_str(&fs::read_to_string(&meta_out).expect("read meta")).expect("json");
+    assert_eq!(
+        meta_val["schema_version"].as_str(),
+        Some("shearwall.metamorph-targets/v1")
+    );
+    assert_eq!(meta_val["targets"].as_array().map(Vec::len), Some(2));
+
+    // Hardened T0 passes with 0 reachable chains and exit code 0!
+    let sim_ok = run_ok(
+        shearwall_bin(),
+        &[
+            "attack-sim",
+            "--target-dir",
+            "examples/fixtures/t0-esp32s3-hardened",
+            "--fail-on-reachable",
+            "critical",
+            "--json",
+        ],
+    );
+    let sim_ok_val: Value = serde_json::from_str(&sim_ok).expect("parse ok sim");
+    assert_eq!(
+        sim_ok_val["attack_sim"]["reachable_chains_count"].as_u64(),
+        Some(0)
+    );
+
+    // 2. `shearwall init`: generates shearwall.toml + SHA-40 pinned workflow passing SW-BLD-005 & SW-BLD-006
+    let init_dir = tmp.path().join("new-repo");
+    fs::create_dir_all(&init_dir).expect("mkdir");
+    let init_raw = run_ok(
+        shearwall_bin(),
+        &[
+            "init",
+            "--dir",
+            &init_dir.to_string_lossy(),
+            "--tier",
+            "t2",
+            "--regulations",
+            "nis2,iso27001",
+            "--fail-under",
+            "85",
+            "--with-suite",
+            "--json",
+        ],
+    );
+    let init_val: Value = serde_json::from_str(&init_raw).expect("init json");
+    assert_eq!(init_val["detected_tier"].as_str(), Some("T2"));
+    assert!(init_dir.join("shearwall.toml").exists());
+    assert!(init_dir
+        .join(".github/workflows/shearwall-posture.yml")
+        .exists());
+    assert!(init_dir.join("AGENTS.md").exists());
+    assert!(init_dir.join("security/suite/caplock.toml").exists());
+
+    // Self-probe the newly initialized repo -> verify SW-BLD-005 & SW-BLD-006 PASS!
+    let init_assess_raw = run_ok(
+        shearwall_bin(),
+        &[
+            "assess",
+            "--target-dir",
+            &init_dir.to_string_lossy(),
+            "--control",
+            "SW-BLD-005,SW-BLD-006",
+            "--json",
+        ],
+    );
+    let init_assess: Value = serde_json::from_str(&init_assess_raw).expect("assess init repo");
+    assert_eq!(init_assess["overall_score_bps"].as_u64(), Some(10_000));
+
+    // 3. `shearwall-bridge` deterministic CI exit codes (0, 2, 3, 4) + github-md + macos-sh
+    let mac = run_ok(bridge_bin(), &["--emit-collector", "macos-sh"]);
+    assert!(mac.contains("csrutil status"));
+
+    let gh_md = run_ok(
+        bridge_bin(),
+        &[
+            "--target-dir",
+            "examples/fixtures/t0-esp32s3-hardened",
+            "--fail-under",
+            "95.0",
+            "--require-regulation",
+            "eu-cra,en-18031,psa-certified,iec-62443",
+            "--fail-on-critical-blocker",
+            "--fail-on-reachable-chain",
+            "critical",
+            "--summary-format",
+            "github-md",
+        ],
+    );
+    assert!(gh_md.contains("## SHEARWALL Posture & Regulatory Bridge Summary (PASS)"));
+
+    let exit2 = Command::new(bridge_bin())
+        .current_dir(repo_root())
+        .args([
+            "--target-dir",
+            "examples/fixtures/t0-esp32s3-wifi-web",
+            "--fail-under",
+            "80",
+        ])
+        .output()
+        .expect("exit 2");
+    assert_eq!(exit2.status.code(), Some(2));
+
+    let exit3 = Command::new(bridge_bin())
+        .current_dir(repo_root())
+        .args([
+            "--target-dir",
+            "examples/fixtures/t0-esp32s3-wifi-web",
+            "--require-regulation",
+            "eu-cra",
+        ])
+        .output()
+        .expect("exit 3");
+    assert_eq!(exit3.status.code(), Some(3));
+
+    let exit4 = Command::new(bridge_bin())
+        .current_dir(repo_root())
+        .args([
+            "--target-dir",
+            "examples/fixtures/t0-esp32s3-wifi-web",
+            "--fail-on-reachable-chain",
+            "critical",
+        ])
+        .output()
+        .expect("exit 4");
+    assert_eq!(exit4.status.code(), Some(4));
+
+    // 4. P0-2: Self-signed IntentSeal WITHOUT --trusted-quorum-keys MUST BE REJECTED!
+    let q_root = tmp.path().join("quorum-root");
+    let q_journal = tmp.path().join("quorum-journal");
+    fs::create_dir_all(&q_root).expect("mkdir");
+    let seal_path = tmp.path().join("self-signed-seal.json");
+    let key_path = tmp.path().join("op.key");
+    fs::write(&key_path, "22".repeat(32)).expect("write op key");
+    let rogue_k1 = shearwall_txn::signing_key_from_seed([0xA1; 32]);
+    let rogue_k2 = shearwall_txn::signing_key_from_seed([0xA2; 32]);
+    let rogue_seal = shearwall_txn::IntentSeal::create_signed(
+        "rogue-pb",
+        vec![String::from("SW-MCU-003")],
+        2,
+        2,
+        1_700_000_000,
+        "self-signed test seal",
+        &[("rogue-1", &rogue_k1), ("rogue-2", &rogue_k2)],
+    )
+    .expect("create rogue seal");
+    assert_eq!(rogue_seal.schema_version, "intentseal/v1");
+    fs::write(
+        &seal_path,
+        serde_json::to_string_pretty(&rogue_seal).expect("ser seal"),
+    )
+    .expect("write seal");
+
+    // Attempting apply --commit on T0 with irreversible fuses + self-signed seal without trusted keys MUST FAIL!
+    let reject = Command::new(shearwall_bin())
+        .current_dir(repo_root())
+        .args([
+            "apply",
+            "--commit",
+            "--target-dir",
+            "examples/fixtures/t0-esp32s3-wifi-web",
+            "--root",
+            &q_root.to_string_lossy(),
+            "--journal",
+            &q_journal.to_string_lossy(),
+            "--intent-seal",
+            &seal_path.to_string_lossy(),
+            "--key",
+            &key_path.to_string_lossy(),
+        ])
+        .output()
+        .expect("run quorum reject");
+    assert!(
+        !reject.status.success(),
+        "self-signed quorum seal without --trusted-quorum-keys must be rejected!"
+    );
+
+    // 5. P1-7: `shearwall plan --control SW-MCU-001` filters cleanly
+    let filtered_plan = run_ok(
+        shearwall_bin(),
+        &[
+            "plan",
+            "--profile",
+            "t0_esp32s3_wifi_web",
+            "--control",
+            "SW-MCU-001",
+            "--json",
+        ],
+    );
+    let plan_val: Value = serde_json::from_str(&filtered_plan).expect("plan json");
+    assert_eq!(plan_val["steps"].as_array().map(Vec::len), Some(1));
+    assert_eq!(
+        plan_val["steps"][0]["control_id"].as_str(),
+        Some("SW-MCU-001")
     );
 }

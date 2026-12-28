@@ -17,7 +17,7 @@ Every pillar runs **100% standalone on Day 1** with zero functional overlap. Whe
 | **2** | 🏗️ **`CAISSON`** | `v0.1.1` | **Zero-LLM Pure-Rust TCB** | Out-of-band split-plane dual-lineage LangSec foundry forging signed Envoy Proxy-Wasm `.bee` CVE shields & zero-import C7 WASI declassifiers |
 | **3** | 🔐 **`CAPLOCK`** | `v0.4.0` | **Zero-LLM Pure-Rust TCB** | Cross-OS L7 Biscuit capability, `FIDES` `(C,I)` taint isolation, keyless LLM/MCP broker & `<50 ms` `EpochTree` kill |
 | **4** | ⚓ **`BULKHEAD`** | `v0.4.0` | **Zero-LLM Pure-Rust TCB** | Linux eBPF CO-RE flight recorder (`64 B` `CausalEdge`), Dinic min-cut containment, `RAM-KEV` live memory audit, `.bee` watchdog & signed forensics |
-| **5** | 🧱 **`SHEARWALL`** | `v0.1.0` | **Zero-LLM Pure-Rust TCB** | Silicon-to-Supercluster (`T0..T5`) dynamic hardening engine, read-only probe, `shearwall-bridge` 55-regulation oracle, `#![no_std]` Conflict DAG (`250` controls, `33` emitters) & offline Merkle assurance |
+| **5** | 🧱 **`SHEARWALL`** | `v0.2.0` | **Zero-LLM Pure-Rust TCB** | Silicon-to-Supercluster (`T0..T5`) dynamic hardening engine, `#![no_std]` Conflict DAG + Exploit-Chain Kill Graph (`attack-sim`, `14` chains, exact min-cut), read-only probe (`100%` KB coverage), `shearwall-bridge` CI exit gates, `312` controls / `22` domains / `55/55` regs, `35` emitters (4/4 live-verified suite parity!) & offline Merkle assurance |
 
 ### Shared Cryptographic & Wire Contracts (Zero Custom Glue Required)
 
@@ -64,7 +64,7 @@ flowchart TB
     subgraph ZONE_RT["Runtime Containment & Hardening Plane (Pure-Rust Safe TCB)"]
         CL["🔐 CAPLOCK v0.4.0 (L7 Biscuit, FIDES Taint, Keyless MCP/LLM Broker)"]
         BH["⚓ BULKHEAD v0.4.0 (Linux eBPF CO-RE, Dinic Min-Cut, RAM-KEV, Forensics)"]
-        SW["🧱 SHEARWALL v0.1.0 (T0..T5 Hardening DAG, Bridge, 55 Regs, Merkle Evidence)"]
+        SW["🧱 SHEARWALL v0.2.0 (T0..T5 Hardening DAG, Attack-Sim Min-Cut, Bridge, 55/55 Regs, Merkle Evidence)"]
     end
 
     QUORUM["Out-of-Band Human Quorum (RFC 9591 FROST 2-of-3 IntentSeal/v1)"]
@@ -106,7 +106,7 @@ flowchart TB
 | 🏗️ `CAISSON` | Plane-A Linux `unshare`/`prlimit` jail, `--ttl-days <= 14`, FROST 2-of-3 `IntentSeal/v1` | Zero native FTLC ELFs shipped; `0` WASI imports; `<= 50k` fuel; `8/8` vacuity killer |
 | 🔐 `CAPLOCK` | `--bundle bundle.dsse.json`, Hard Context Split `!(C=SECRET && I=UNTRUSTED)`, keyless broker | LLM/MCP agents never see raw API keys or secrets; C7 WASI declassifiers sanitize external inputs |
 | ⚓ `BULKHEAD` | `--live-proc --ram-kev`, `--max-collateral 0.05`, `shield verify` on `.bee` capsules | Detects live in-RAM KEV libraries, contains breakouts via Dinic min-cut, signs forensic bundles |
-| 🧱 `SHEARWALL` | `shearwall-bridge --json`, `apply --dry-run` default, `diff --fail-on-regression`, `verify-evidence` | Conflict DAG preserves K8s/eBPF/RDMA/MCU budgets while proving `55`-regulation coverage offline (`23.8 ms`) |
+| 🧱 `SHEARWALL` | `shearwall init`, `attack-sim --boresight-kev --export-metamorph-targets`, `shearwall-bridge --fail-under 90 --fail-on-reachable-chain critical`, `apply --trusted-quorum-keys`, `verify-evidence` | Conflict DAG preserves K8s/eBPF/RDMA/MCU budgets, computes Exact Minimum Control Cut across `14` exploit chains, emits 4/4 live-verified suite configs, and proves `55/55` regulation coverage offline |
 
 ### End-to-End 8-Pillar Execution Pipeline
 

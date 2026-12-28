@@ -1,0 +1,13 @@
+{
+  "nct_version": "1.17.8",
+  "cdi_mode_enabled": true,
+  "iommu_strict_and_acs": true,
+  "fabric_manager_isolated": true,
+  "intel_tdx_tcb_current": true,
+  "amd_sev_snp_patched": true,
+  "gpu_cc_mode_on_devtools_off": true,
+  "blackwell_tee_io_nvlink_enc": true,
+  "composite_remote_attestation": true,
+  "dimm_spd_locked_and_ecc": true,
+  "rm_profiling_admin_only": 1
+}

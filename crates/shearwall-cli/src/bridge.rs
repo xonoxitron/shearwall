@@ -7,7 +7,8 @@ use std::path::PathBuf;
 
 use serde_json::json;
 use shearwall_core::{
-    assess_snapshot, AssessmentReport, ComputeTier, CoverageStatus, HardeningProfile, PostureGrade,
+    assess_snapshot, parse_regulation_filter, simulate_attack_paths, AssessmentReport,
+    AttackSimOptions, AttackSimReport, ComputeTier, CoverageStatus, HardeningProfile, PostureGrade,
     ProductProvenance, RegulationId, RegulationVerdict, SystemSnapshot,
 };
 use shearwall_kb::KnowledgeBase;
@@ -16,6 +17,8 @@ use shearwall_probe::{
     BridgeCollectorKind, BridgeParseOptions, LiveProbeOptions, OfflineProbeOptions,
     RedactionConfig,
 };
+
+use crate::attack_sim::ReachableFailThreshold;
 
 use crate::style::{
     amber_bold, ascii_bar, format_bps, green_bold, heading, muted, red_bold, short_hex,
@@ -34,6 +37,45 @@ pub enum BridgeSource {
     /// Built-in reference target profile ID.
     Profile(String),
 }
+
+/// Summary output layout for `shearwall-bridge` human/CI output.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum BridgeSummaryFormat {
+    /// Full 4-section ANSI executive + engineering regulatory matrix (default).
+    #[default]
+    Exec,
+    /// Compact tabular summary.
+    Table,
+    /// GitHub Actions Step Summary Markdown (`$GITHUB_STEP_SUMMARY`).
+    GithubMd,
+}
+
+impl BridgeSummaryFormat {
+    /// Parses `--summary-format <exec|table|github-md>`.
+    pub fn parse(raw: &str) -> Result<Self, String> {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "exec" | "default" | "ansi" => Ok(Self::Exec),
+            "table" | "compact" => Ok(Self::Table),
+            "github-md" | "github" | "md" | "markdown" => Ok(Self::GithubMd),
+            other => Err(format!(
+                "invalid --summary-format '{other}'; expected 'exec', 'table', or 'github-md'"
+            )),
+        }
+    }
+}
+
+/// Deterministic CI/CD exit codes returned by [`execute_bridge_with_gates`]:
+/// - `0`: All configured CI posture, regulation, blocker, and attack-chain gates passed.
+/// - `2`: Posture score fell below `--fail-under`.
+/// - `3`: One or more `--require-regulation` frameworks were NOT `Covered`.
+/// - `4`: Critical regulatory blocker (`--fail-on-critical-blocker`) or reachable exploit chain (`--fail-on-reachable-chain`).
+pub const BRIDGE_EXIT_OK: u8 = 0;
+/// Exit code when overall posture score is below `--fail-under`.
+pub const BRIDGE_EXIT_FAIL_UNDER: u8 = 2;
+/// Exit code when a required regulation is not `Covered`.
+pub const BRIDGE_EXIT_REQUIRE_REG: u8 = 3;
+/// Exit code when a critical blocker or reachable exploit chain violates CI policy.
+pub const BRIDGE_EXIT_CRITICAL_OR_CHAIN: u8 = 4;
 
 /// Options configuring a single bridge execution.
 #[derive(Debug, Clone)]
@@ -56,17 +98,39 @@ pub struct BridgeOptions {
     pub json: bool,
     /// Enable ANSI SGR colors in human terminal output.
     pub use_color: bool,
+    /// Optional minimum posture score percentage (`0.0..=100.0`) -> exit code `2` on violation.
+    pub fail_under: Option<f64>,
+    /// Optional comma-separated list of regulations that MUST be `Covered` -> exit code `3` on violation.
+    pub require_regulation: Option<String>,
+    /// Fail with exit code `4` if any applicable regulation has `blocking_criticals > 0`.
+    pub fail_on_critical_blocker: bool,
+    /// Optional severity gate failing with exit code `4` if an exploit chain is reachable.
+    pub fail_on_reachable_chain: Option<ReachableFailThreshold>,
+    /// Human/CI summary rendering layout (`exec`, `table`, or `github-md`).
+    pub summary_format: BridgeSummaryFormat,
 }
 
-/// Emits a zero-install target collector script or freestanding C99 MCU header (`sh`, `ps1`, `mcu-c`).
+/// Complete outcome of [`execute_bridge_with_gates`], including deterministic CI exit code.
+#[derive(Debug, Clone)]
+pub struct BridgeOutcome {
+    /// Rendered stdout output (JSON, ANSI exec, compact table, or GitHub Markdown).
+    pub output: String,
+    /// Deterministic exit code (`0`, `2`, `3`, or `4`).
+    pub exit_code: u8,
+    /// Human-readable gate failure reasons (empty when `exit_code == 0`).
+    pub gate_failures: Vec<String>,
+}
+
+/// Emits a zero-install target collector script or freestanding C99 MCU header (`sh`, `macos-sh`, `ps1`, `mcu-c`).
 pub fn render_collector(kind_str: &str) -> Result<String, String> {
     let kind = match kind_str.trim().to_ascii_lowercase().as_str() {
         "sh" | "posix-sh" | "posix_sh" => BridgeCollectorKind::PosixSh,
+        "macos-sh" | "macos_sh" | "macos" | "darwin" => BridgeCollectorKind::MacOsSh,
         "ps1" | "powershell" => BridgeCollectorKind::PowerShell,
         "mcu-c" | "mcu-c99" | "mcu_c" | "c99" | "c" => BridgeCollectorKind::McuC99Header,
         other => {
             return Err(format!(
-                "unknown bridge collector '{other}'; expected 'sh', 'ps1', or 'mcu-c'"
+                "unknown bridge collector '{other}'; expected 'sh', 'macos-sh', 'ps1', or 'mcu-c'"
             ));
         }
     };
@@ -75,6 +139,14 @@ pub fn render_collector(kind_str: &str) -> Result<String, String> {
 
 /// Executes the read-only target bridge workflow and returns the formatted terminal or JSON output.
 pub fn execute_bridge(kb: &KnowledgeBase, opts: &BridgeOptions) -> Result<String, String> {
+    execute_bridge_with_gates(kb, opts).map(|o| o.output)
+}
+
+/// Executes the read-only target bridge workflow with CI/CD exit-code gates (`0/2/3/4`).
+pub fn execute_bridge_with_gates(
+    kb: &KnowledgeBase,
+    opts: &BridgeOptions,
+) -> Result<BridgeOutcome, String> {
     let solver_opts =
         build_solver_options(opts.regulation.as_deref(), opts.tier_profile.as_deref())?;
     let default_profile = solver_opts
@@ -143,8 +215,13 @@ pub fn execute_bridge(kb: &KnowledgeBase, opts: &BridgeOptions) -> Result<String
     }
 
     if opts.snapshot_only {
-        return serde_json::to_string_pretty(&snapshot)
-            .map_err(|e| format!("failed to serialize snapshot: {e}"));
+        let out = serde_json::to_string_pretty(&snapshot)
+            .map_err(|e| format!("failed to serialize snapshot: {e}"))?;
+        return Ok(BridgeOutcome {
+            output: out,
+            exit_code: BRIDGE_EXIT_OK,
+            gate_failures: Vec::new(),
+        });
     }
 
     let report =
@@ -155,16 +232,257 @@ pub fn execute_bridge(kb: &KnowledgeBase, opts: &BridgeOptions) -> Result<String
         solver_opts.regulation_filter.iter().copied().collect()
     };
 
-    if opts.json {
-        render_bridge_json(&snapshot, &report, &filter_set)
-    } else {
-        Ok(render_bridge_ansi(
+    let attack_sim = simulate_attack_paths(
+        &report,
+        kb.controls(),
+        kb.attack_chains(),
+        &AttackSimOptions::default(),
+    );
+
+    // Evaluate deterministic CI/CD policy gates (priority order: 4 > 3 > 2 > 0).
+    let mut gate_failures: Vec<String> = Vec::new();
+    let mut exit_code: u8 = BRIDGE_EXIT_OK;
+
+    if let Some(min_pct) = opts.fail_under {
+        let actual_pct = f64::from(report.overall_score_bps) / 100.0;
+        if actual_pct < min_pct {
+            gate_failures.push(format!(
+                "posture score {actual_pct:.2}% is below --fail-under {min_pct:.2}%"
+            ));
+            exit_code = exit_code.max(BRIDGE_EXIT_FAIL_UNDER);
+        }
+    }
+
+    if let Some(ref req_raw) = opts.require_regulation {
+        if !req_raw.trim().is_empty() {
+            let required_regs = parse_regulation_filter(req_raw).map_err(|e| e.to_string())?;
+            for reg in required_regs {
+                match report.regulatory_coverage.verdicts.get(&reg) {
+                    Some(v) if v.status == CoverageStatus::Covered => {}
+                    Some(v) => {
+                        gate_failures.push(format!(
+                            "required regulation '{}' is {:?} ({}, {}/{} clauses)",
+                            reg.slug(),
+                            v.status,
+                            format_bps(v.coverage_bps),
+                            v.covered_clauses,
+                            v.applicable_clauses
+                        ));
+                        exit_code = exit_code.max(BRIDGE_EXIT_REQUIRE_REG);
+                    }
+                    None => {
+                        gate_failures.push(format!(
+                            "required regulation '{}' was not evaluated",
+                            reg.slug()
+                        ));
+                        exit_code = exit_code.max(BRIDGE_EXIT_REQUIRE_REG);
+                    }
+                }
+            }
+        }
+    }
+
+    if opts.fail_on_critical_blocker {
+        let blockers: Vec<String> = report
+            .regulatory_coverage
+            .verdicts
+            .iter()
+            .filter(|(r, v)| filter_set.contains(r) && v.blocking_criticals > 0)
+            .map(|(r, v)| format!("{} ({} crit)", r.slug(), v.blocking_criticals))
+            .collect();
+        if !blockers.is_empty() {
+            gate_failures.push(format!(
+                "critical regulatory blockers present: {}",
+                blockers.join(", ")
+            ));
+            exit_code = BRIDGE_EXIT_CRITICAL_OR_CHAIN;
+        }
+    }
+
+    if let Some(thresh) = opts.fail_on_reachable_chain {
+        if thresh.is_violated_by(&attack_sim) {
+            gate_failures.push(format!(
+                "{} reachable exploit chain(s) violate --fail-on-reachable-chain ({:?})",
+                attack_sim.reachable_chains_count, thresh
+            ));
+            exit_code = BRIDGE_EXIT_CRITICAL_OR_CHAIN;
+        }
+    }
+
+    let output = if opts.json {
+        render_bridge_json_with_gates(
             &snapshot,
             &report,
             &filter_set,
-            opts.use_color,
-        ))
+            &attack_sim,
+            exit_code,
+            &gate_failures,
+        )?
+    } else {
+        match opts.summary_format {
+            BridgeSummaryFormat::Exec => {
+                render_bridge_ansi(&snapshot, &report, &filter_set, opts.use_color)
+            }
+            BridgeSummaryFormat::Table => {
+                render_bridge_table(&snapshot, &report, &filter_set, &attack_sim)
+            }
+            BridgeSummaryFormat::GithubMd => render_bridge_github_md(
+                &snapshot,
+                &report,
+                &filter_set,
+                &attack_sim,
+                &gate_failures,
+            ),
+        }
+    };
+
+    Ok(BridgeOutcome {
+        output,
+        exit_code,
+        gate_failures,
+    })
+}
+
+fn render_bridge_json_with_gates(
+    snapshot: &SystemSnapshot,
+    report: &AssessmentReport,
+    scope: &BTreeSet<RegulationId>,
+    attack_sim: &AttackSimReport,
+    exit_code: u8,
+    gate_failures: &[String],
+) -> Result<String, String> {
+    let base_str = render_bridge_json(snapshot, report, scope)?;
+    let mut val: serde_json::Value =
+        serde_json::from_str(&base_str).map_err(|e| format!("bridge JSON error: {e}"))?;
+    if let Some(obj) = val.as_object_mut() {
+        obj.insert(
+            String::from("attack_sim_summary"),
+            json!({
+                "applicable_chains": attack_sim.applicable_chains,
+                "reachable_chains": attack_sim.reachable_chains_count,
+                "reachable_critical": attack_sim.reachable_critical_count,
+                "reachable_high": attack_sim.reachable_high_count,
+                "reachable_kev": attack_sim.reachable_kev_count,
+                "min_cut_controls": attack_sim
+                    .min_cut
+                    .selected_controls
+                    .iter()
+                    .map(|a| a.control_id.as_str())
+                    .collect::<Vec<_>>(),
+            }),
+        );
+        obj.insert(
+            String::from("ci_gates"),
+            json!({
+                "passed": exit_code == BRIDGE_EXIT_OK,
+                "exit_code": exit_code,
+                "failures": gate_failures,
+            }),
+        );
     }
+    serde_json::to_string_pretty(&val)
+        .map_err(|e| format!("failed to serialize bridge JSON report: {e}"))
+}
+
+fn render_bridge_table(
+    snapshot: &SystemSnapshot,
+    report: &AssessmentReport,
+    scope: &BTreeSet<RegulationId>,
+    attack_sim: &AttackSimReport,
+) -> String {
+    let mut out = String::with_capacity(2048);
+    let _ = writeln!(
+        out,
+        "TARGET={} TIER={} GRADE={} SCORE={} REACHABLE_CHAINS={}/{}",
+        snapshot.collector.target_label,
+        report.tier.short_code(),
+        report.grade.as_str(),
+        format_bps(report.overall_score_bps),
+        attack_sim.reachable_chains_count,
+        attack_sim.applicable_chains
+    );
+    let _ = writeln!(
+        out,
+        "{:<20} {:<18} {:>8} {:>10} {:>6}",
+        "REGULATION", "STATUS", "SCORE", "CLAUSES", "CRIT"
+    );
+    for (&reg, v) in &report.regulatory_coverage.verdicts {
+        if !scope.contains(&reg) || v.status == CoverageStatus::NotApplicable {
+            continue;
+        }
+        let _ = writeln!(
+            out,
+            "{:<20} {:<18} {:>8} {:>4}/{:<5} {:>6}",
+            reg.slug(),
+            format!("{:?}", v.status),
+            format_bps(v.coverage_bps),
+            v.covered_clauses,
+            v.applicable_clauses,
+            v.blocking_criticals
+        );
+    }
+    out
+}
+
+fn render_bridge_github_md(
+    snapshot: &SystemSnapshot,
+    report: &AssessmentReport,
+    scope: &BTreeSet<RegulationId>,
+    attack_sim: &AttackSimReport,
+    gate_failures: &[String],
+) -> String {
+    let mut out = String::with_capacity(2048);
+    let status_lbl = if gate_failures.is_empty() {
+        "PASS"
+    } else {
+        "FAIL"
+    };
+    let _ = writeln!(
+        out,
+        "## SHEARWALL Posture & Regulatory Bridge Summary ({status_lbl})\n"
+    );
+    let _ = writeln!(
+        out,
+        "- **Target**: `{}` ({} / {})\n- **Posture Grade**: **{}** ({})\n- **Reachable Exploit Chains**: **{} / {}** ({} Critical, {} CISA KEV)\n- **Snapshot BLAKE3**: `{}`\n",
+        snapshot.collector.target_label,
+        report.tier.display_name(),
+        report.profile.display_name(),
+        report.grade.as_str(),
+        format_bps(report.overall_score_bps),
+        attack_sim.reachable_chains_count,
+        attack_sim.applicable_chains,
+        attack_sim.reachable_critical_count,
+        attack_sim.reachable_kev_count,
+        short_hex(&report.snapshot_blake3, 16)
+    );
+    if !gate_failures.is_empty() {
+        let _ = writeln!(out, "### CI Gate Violations\n");
+        for f in gate_failures {
+            let _ = writeln!(out, "- {f}");
+        }
+        let _ = writeln!(out);
+    }
+    let _ = writeln!(
+        out,
+        "| Regulation | Status | Coverage | Clauses | Critical Blockers |"
+    );
+    let _ = writeln!(out, "| :--- | :--- | ---: | ---: | ---: |");
+    for (&reg, v) in &report.regulatory_coverage.verdicts {
+        if !scope.contains(&reg) || v.status == CoverageStatus::NotApplicable {
+            continue;
+        }
+        let _ = writeln!(
+            out,
+            "| `{}` | `{:?}` | {} | {}/{} | {} |",
+            reg.slug(),
+            v.status,
+            format_bps(v.coverage_bps),
+            v.covered_clauses,
+            v.applicable_clauses,
+            v.blocking_criticals
+        );
+    }
+    out
 }
 
 /// Renders a machine-readable JSON Regulatory Coverage Matrix report for `shearwall-bridge`.

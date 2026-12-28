@@ -41,6 +41,16 @@ source_refs = ["SRC-OPENSSF-COMPILER"]
   clause = "SA-11 / SI-16"
   level = "mandatory"
 
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.28 Secure coding"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_171"
+  clause = "03.14.01 Flaw Remediation"
+  level = "mandatory"
+
 [[controls]]
 id = "SW-BLD-002"
 title = "Enforce Automatic Local Zero-Initialization and Overflow-Safe Semantics"
@@ -188,6 +198,16 @@ source_refs = ["SRC-STEPSECURITY-TJACTIONS", "SRC-OPENSSF-SCORECARD", "SRC-SLSA-
   [[controls.regulations]]
   id = "slsa"
   clause = "SLSA v1.0 Source & Build Integrity"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.25 Secure development life cycle"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_171"
+  clause = "03.17.01 Supply Chain Risk Management"
   level = "mandatory"
 
 [[controls]]
@@ -354,6 +374,16 @@ source_refs = ["SRC-SIGSTORE-CCS22", "SRC-SLSA-V1"]
   clause = "SI-7(6)"
   level = "mandatory"
 
+  [[controls.regulations]]
+  id = "nist_ir_8425"
+  clause = "Software Update Integrity"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.24 Use of cryptography"
+  level = "mandatory"
+
 [[controls]]
 id = "SW-BLD-010"
 title = "Enforce Hash-Pinned Dependency Lockfiles, Signed SBOMs and VEX Statements"
@@ -393,6 +423,16 @@ source_refs = ["SRC-EU-CRA", "SRC-SLSA-V1", "SRC-OPENSSF-COMPILER"]
   [[controls.regulations]]
   id = "cmmc_2"
   clause = "CM.L2-3.4.1"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_ir_8425"
+  clause = "Documentation & Asset Identification (SBOM)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_171"
+  clause = "03.17.02 Supply Chain SBOM"
   level = "mandatory"
 
 [[controls]]

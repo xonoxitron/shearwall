@@ -10,7 +10,11 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::Parser;
-use shearwall_cli::bridge::{execute_bridge, render_collector, BridgeOptions, BridgeSource};
+use shearwall_cli::attack_sim::ReachableFailThreshold;
+use shearwall_cli::bridge::{
+    execute_bridge_with_gates, render_collector, BridgeOptions, BridgeOutcome, BridgeSource,
+    BridgeSummaryFormat, BRIDGE_EXIT_OK,
+};
 use shearwall_cli::style::should_use_color;
 use shearwall_cli::write_text_file;
 use shearwall_core::ComputeTier;
@@ -41,8 +45,8 @@ struct BridgeCli {
     #[arg(long, value_name = "PROFILE_ID")]
     profile: Option<String>,
 
-    /// Emit a zero-install target collector script or freestanding C99 MCU header ('sh', 'ps1', 'mcu-c').
-    #[arg(long, value_name = "sh|ps1|mcu-c")]
+    /// Emit a zero-install target collector script or freestanding C99 MCU header ('sh', 'macos-sh', 'ps1', 'mcu-c').
+    #[arg(long, value_name = "sh|macos-sh|ps1|mcu-c")]
     emit_collector: Option<String>,
 
     /// Optional output path when using --emit-collector.
@@ -77,6 +81,26 @@ struct BridgeCli {
     #[arg(long)]
     no_color: bool,
 
+    /// Exit with code 2 if overall posture score percentage is below this threshold (e.g. 90.0).
+    #[arg(long, value_name = "PCT")]
+    fail_under: Option<f64>,
+
+    /// Exit with code 3 if any listed regulation slug is NOT Covered (e.g. 'eu-cra,en-18031').
+    #[arg(long, value_name = "SLUG[,SLUG2...]")]
+    require_regulation: Option<String>,
+
+    /// Exit with code 4 if any evaluated regulation has blocking critical control failures.
+    #[arg(long)]
+    fail_on_critical_blocker: bool,
+
+    /// Exit with code 4 if any exploit chain at or above this severity is reachable ('critical', 'high', 'medium').
+    #[arg(long, value_name = "critical|high|medium")]
+    fail_on_reachable_chain: Option<String>,
+
+    /// Terminal/CI summary layout ('exec', 'table', or 'github-md').
+    #[arg(long, default_value = "exec", value_name = "exec|table|github-md")]
+    summary_format: String,
+
     /// Emit machine-readable JSON output.
     #[arg(long)]
     json: bool,
@@ -85,12 +109,15 @@ struct BridgeCli {
 fn main() -> ExitCode {
     let cli = BridgeCli::parse();
     match run(cli) {
-        Ok(output) => {
-            print!("{output}");
-            if !output.ends_with('\n') {
+        Ok(outcome) => {
+            print!("{}", outcome.output);
+            if !outcome.output.ends_with('\n') {
                 println!();
             }
-            ExitCode::SUCCESS
+            for reason in &outcome.gate_failures {
+                eprintln!("shearwall-bridge gate failed: {reason}");
+            }
+            ExitCode::from(outcome.exit_code)
         }
         Err(err) => {
             eprintln!("shearwall-bridge error: {err}");
@@ -99,17 +126,25 @@ fn main() -> ExitCode {
     }
 }
 
-fn run(cli: BridgeCli) -> Result<String, String> {
+fn run(cli: BridgeCli) -> Result<BridgeOutcome, String> {
     if let Some(ref collector_kind) = cli.emit_collector {
         let script = render_collector(collector_kind)?;
         if let Some(ref out_path) = cli.out {
             write_text_file(out_path, &script)?;
-            return Ok(format!(
-                "Wrote bridge collector ({collector_kind}) to {}",
-                out_path.display()
-            ));
+            return Ok(BridgeOutcome {
+                output: format!(
+                    "Wrote bridge collector ({collector_kind}) to {}",
+                    out_path.display()
+                ),
+                exit_code: BRIDGE_EXIT_OK,
+                gate_failures: Vec::new(),
+            });
         }
-        return Ok(script);
+        return Ok(BridgeOutcome {
+            output: script,
+            exit_code: BRIDGE_EXIT_OK,
+            gate_failures: Vec::new(),
+        });
     }
 
     let kb = KnowledgeBase::embedded().map_err(|e| format!("failed to load KB: {e}"))?;
@@ -118,6 +153,11 @@ fn run(cli: BridgeCli) -> Result<String, String> {
         Some(t) => Some(ComputeTier::from_slug(t).map_err(|e| e.to_string())?),
         None => None,
     };
+    let chain_thresh = match cli.fail_on_reachable_chain.as_deref() {
+        Some(s) => Some(ReachableFailThreshold::parse(s)?),
+        None => None,
+    };
+    let summary_format = BridgeSummaryFormat::parse(&cli.summary_format)?;
 
     let source = if let Some(path) = cli.from_snapshot {
         BridgeSource::FromSnapshot(path)
@@ -140,7 +180,12 @@ fn run(cli: BridgeCli) -> Result<String, String> {
         snapshot_only: cli.snapshot_only,
         json: cli.json,
         use_color: should_use_color(cli.no_color),
+        fail_under: cli.fail_under,
+        require_regulation: cli.require_regulation,
+        fail_on_critical_blocker: cli.fail_on_critical_blocker,
+        fail_on_reachable_chain: chain_thresh,
+        summary_format,
     };
 
-    execute_bridge(kb, &opts)
+    execute_bridge_with_gates(kb, &opts)
 }

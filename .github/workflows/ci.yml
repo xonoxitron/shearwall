@@ -92,12 +92,13 @@ jobs:
           ./target/debug/shearwall demo --json | python3 -c 'import json,sys; d=json.load(sys.stdin); assert isinstance(d, dict)'
           ./target/debug/shearwall bench --iterations 10 --json | python3 -c 'import json,sys; d=json.load(sys.stdin); assert isinstance(d, dict)'
           ./target/debug/shearwall regulations --json | python3 -c 'import json,sys; d=json.load(sys.stdin); assert isinstance(d, (dict, list))'
+          ./target/debug/shearwall attack-sim --target-dir examples/fixtures/t0-esp32s3-wifi-web --json | python3 -c 'import json,sys; d=json.load(sys.stdin)["attack_sim"]; assert d["reachable_chains_count"] >= 2 and len(d["min_cut"]["selected_controls"]) >= 1'
           ./target/debug/shearwall-bridge --help >/dev/null
           printf '%s\n%s\n' \
-            '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci-smoke","version":"0.1.0"}}}' \
+            '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci-smoke","version":"0.2.0"}}}' \
             '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}' \
             | ./target/debug/shearwall mcp \
-            | python3 -c 'import json,sys; lines=[json.loads(l) for l in sys.stdin if l.strip()]; assert len(lines)>=2 and lines[0].get("id")==1 and "result" in lines[1]'
+            | python3 -c 'import json,sys; lines=[json.loads(l) for l in sys.stdin if l.strip()]; assert len(lines)>=2 and lines[0].get("id")==1 and len(lines[1]["result"]["tools"])==17'
 
   doc:
     name: Rustdoc Check (-D warnings)

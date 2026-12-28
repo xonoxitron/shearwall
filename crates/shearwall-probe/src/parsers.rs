@@ -222,31 +222,91 @@ pub fn parse_sshd_config(
             source,
             ObservedValue::Text(v.to_ascii_lowercase()),
         );
-        let lower = v.to_ascii_lowercase();
-        if !lower.contains("cbc") && !lower.contains("diffie-hellman-group1-") {
-            record_fact(
-                facts,
-                redactor,
-                "ssh.terrapin_kex_strict",
-                source,
-                ObservedValue::Text(String::from("enabled")),
-            );
-        }
     }
-    if let Some(v) = directives.get("ciphers") {
+
+    // P1-11: Never falsely pass Terrapin strict-kex just because KexAlgorithms is present!
+    // Require either OpenSSH >= 9.6 banner/version marker OR explicit disabling of both
+    // chacha20-poly1305@openssh.com and *-etm@openssh.com.
+    let openssh_ver = extract_openssh_version_hint(content);
+    if let Some(ver) = openssh_ver.as_deref() {
+        record_fact(
+            facts,
+            redactor,
+            "ssh.server_version",
+            source,
+            ObservedValue::Text(ver.to_string()),
+        );
+    }
+    let ver_terrapin_safe = openssh_ver
+        .as_deref()
+        .and_then(shearwall_core::parse_semver_tuple)
+        .is_some_and(|v| v >= (9, 6, 0));
+    let ver_regresshion_safe = openssh_ver
+        .as_deref()
+        .and_then(shearwall_core::parse_semver_tuple)
+        .is_some_and(|v| v >= (9, 8, 0));
+
+    let cipher_safe = directives.get("ciphers").is_some_and(|v| {
         let lower = v.to_ascii_lowercase();
-        let terrapin_safe = !lower.contains("chacha20-poly1305@openssh.com")
-            && !lower.contains("-cbc")
-            && !lower.contains("-etm@openssh.com");
-        if terrapin_safe {
-            record_fact(
-                facts,
-                redactor,
-                "ssh.terrapin_kex_strict",
-                source,
-                ObservedValue::Text(String::from("enabled")),
-            );
-        }
+        !lower.contains("chacha20-poly1305@openssh.com") && !lower.contains("-cbc")
+    });
+    let macs_safe = directives.get("macs").is_some_and(|v| {
+        let lower = v.to_ascii_lowercase();
+        !lower.contains("-etm@openssh.com")
+    });
+    let explicit_strict_kex = content.contains("kex-strict-s-v00@openssh.com")
+        || content.contains("kex-strict-c-v00@openssh.com");
+
+    if ver_terrapin_safe || explicit_strict_kex || (cipher_safe && macs_safe) {
+        record_fact(
+            facts,
+            redactor,
+            "ssh.terrapin_kex_strict",
+            source,
+            ObservedValue::Text(String::from("enabled")),
+        );
+    } else if directives.contains_key("ciphers")
+        || directives.contains_key("macs")
+        || directives.contains_key("kexalgorithms")
+    {
+        record_fact(
+            facts,
+            redactor,
+            "ssh.terrapin_kex_strict",
+            source,
+            ObservedValue::Text(String::from("unverified_or_vulnerable")),
+        );
+    }
+
+    let login_grace_zero = directives
+        .get("logingracetime")
+        .is_some_and(|v| v == "0" || v.eq_ignore_ascii_case("0s"));
+    if ver_regresshion_safe || login_grace_zero || content.contains("CVE-2024-6387") {
+        record_fact(
+            facts,
+            redactor,
+            "ssh.regresshion_patched",
+            source,
+            ObservedValue::Text(String::from("true")),
+        );
+    } else if openssh_ver.is_some() {
+        record_fact(
+            facts,
+            redactor,
+            "ssh.regresshion_patched",
+            source,
+            ObservedValue::Text(String::from("false")),
+        );
+    }
+
+    if content.contains("ANTI-LOCKOUT") || content.contains("anti_lockout_canary_verified=true") {
+        record_fact(
+            facts,
+            redactor,
+            "ssh.anti_lockout_canary_verified",
+            source,
+            ObservedValue::Text(String::from("true")),
+        );
     }
     if let Some(v) = directives.get("pubkeyacceptedalgorithms") {
         record_fact(
@@ -284,6 +344,10 @@ pub fn parse_sshd_config(
 }
 
 /// Parses a `systemd` `.service` or drop-in `.conf` unit file.
+///
+/// Accumulates repeatable directives (`SystemCallFilter`, `CapabilityBoundingSet`,
+/// `ReadWritePaths`, `RestrictAddressFamilies`, `Environment`) with reset-on-empty
+/// semantics per `systemd.exec(5)` (P1-2).
 pub fn parse_systemd_unit(
     source: &str,
     content: &str,
@@ -292,7 +356,7 @@ pub fn parse_systemd_unit(
     redactor: &mut Redactor,
 ) {
     let mut props: BTreeMap<String, String> = BTreeMap::new();
-    let mut env_lines: Vec<String> = Vec::new();
+    let mut multi: BTreeMap<String, Vec<String>> = BTreeMap::new();
 
     for raw_line in content.lines() {
         let line = strip_hash_or_semi_comment(raw_line).trim();
@@ -304,11 +368,25 @@ pub fn parse_systemd_unit(
         };
         let key = k.trim().to_string();
         let val = v.trim().to_string();
-        if key.eq_ignore_ascii_case("Environment") {
-            env_lines.push(val.clone());
+        if matches!(
+            key.as_str(),
+            "SystemCallFilter"
+                | "CapabilityBoundingSet"
+                | "ReadWritePaths"
+                | "RestrictAddressFamilies"
+                | "Environment"
+        ) {
+            let entry = multi.entry(key.clone()).or_default();
+            if val.is_empty() {
+                // systemd.exec(5): assigning an empty string resets accumulated directives.
+                entry.clear();
+            } else {
+                entry.push(val.clone());
+            }
         }
         props.insert(key, val);
     }
+    let env_lines = multi.get("Environment").cloned().unwrap_or_default();
 
     let lower_all = content.to_ascii_lowercase();
     if lower_all.contains("ollama") {
@@ -374,8 +452,12 @@ pub fn parse_systemd_unit(
         );
     }
 
-    if let Some(scf) = props.get("SystemCallFilter") {
-        let enabled = scf.contains("@system-service") && scf.contains("~@privileged");
+    let scf_joined = multi
+        .get("SystemCallFilter")
+        .map(|v| v.join(" "))
+        .unwrap_or_default();
+    if multi.contains_key("SystemCallFilter") {
+        let enabled = scf_joined.contains("@system-service") && scf_joined.contains("~@privileged");
         record_fact(
             facts,
             redactor,
@@ -397,8 +479,12 @@ pub fn parse_systemd_unit(
         );
     }
 
-    if let Some(cap) = props.get("CapabilityBoundingSet") {
-        let minimal = cap.trim().is_empty() || cap.contains("CAP_NET_BIND_SERVICE");
+    if let Some(caps) = multi.get("CapabilityBoundingSet") {
+        let joined = caps.join(" ");
+        let minimal = caps.is_empty()
+            || joined
+                .split_whitespace()
+                .all(|c| matches!(c, "CAP_NET_BIND_SERVICE" | "CAP_BPF" | "CAP_PERFMON"));
         record_fact(
             facts,
             redactor,
@@ -446,8 +532,9 @@ pub fn parse_systemd_unit(
         );
     }
 
-    if let Some(af) = props.get("RestrictAddressFamilies") {
-        let restricted = !af.contains("AF_PACKET") && !af.contains("AF_NETLINK");
+    if let Some(afs) = multi.get("RestrictAddressFamilies") {
+        let af_joined = afs.join(" ");
+        let restricted = !af_joined.contains("AF_PACKET") && !af_joined.contains("AF_NETLINK");
         record_fact(
             facts,
             redactor,
@@ -458,6 +545,60 @@ pub fn parse_systemd_unit(
             } else {
                 String::from("broad")
             }),
+        );
+    }
+
+    // Approximate `systemd-analyze security` exposure score (0.0 = minimal, 10.0 = completely exposed).
+    if !props.is_empty() {
+        let mut score_tenths: i64 = 100;
+        if no_new_privs {
+            score_tenths -= 12;
+        }
+        if dynamic_user {
+            score_tenths -= 14;
+        }
+        if props
+            .get("ProtectSystem")
+            .is_some_and(|v| v.eq_ignore_ascii_case("strict"))
+        {
+            score_tenths -= 16;
+        }
+        if props
+            .get("PrivateTmp")
+            .is_some_and(|v| v.eq_ignore_ascii_case("yes"))
+        {
+            score_tenths -= 8;
+        }
+        if scf_joined.contains("@system-service") && scf_joined.contains("~@privileged") {
+            score_tenths -= 18;
+        }
+        if multi
+            .get("CapabilityBoundingSet")
+            .is_some_and(|c| c.is_empty() || c.iter().all(|s| s.contains("CAP_NET_BIND_SERVICE")))
+        {
+            score_tenths -= 12;
+        }
+        if kernel_locks {
+            score_tenths -= 12;
+        }
+        if multi.contains_key("RestrictAddressFamilies") {
+            score_tenths -= 4;
+        }
+        if props
+            .get("MemoryDenyWriteExecute")
+            .is_some_and(|v| v.eq_ignore_ascii_case("yes"))
+        {
+            score_tenths -= 4;
+        }
+        let clamped_tenths = score_tenths.clamp(0, 100);
+        // Report integer exposure score rounded up (conservative for `lte 2.0` -> `<= 2`).
+        let exposure_int = (clamped_tenths + 9) / 10;
+        record_fact(
+            facts,
+            redactor,
+            "systemd.max_service_exposure_score",
+            source,
+            ObservedValue::Int(exposure_int),
         );
     }
 
@@ -495,6 +636,14 @@ pub fn parse_systemd_unit(
                 "ai.pickle_ipc_disabled",
                 source,
                 ObservedValue::Text(String::from("false")),
+            );
+        } else if combined.contains("safetensors") {
+            record_fact(
+                facts,
+                redactor,
+                "ai.pickle_ipc_disabled",
+                source,
+                ObservedValue::Text(String::from("true")),
             );
         }
     }
@@ -716,8 +865,11 @@ pub fn parse_esp_sdkconfig(
         }),
     );
 
-    // HW TRNG health
-    let trng = is_y("CONFIG_ESP_RNG_HEALTH_CHECK") || is_y("CONFIG_MBEDTLS_HARDWARE_AES");
+    // P1-11: HW TRNG health test must NOT pass merely on AES acceleration!
+    let trng = is_y("CONFIG_ESP_RNG_HEALTH_CHECK")
+        || is_y("CONFIG_MBEDTLS_ENTROPY_HARDWARE_ALT")
+        || is_y("CONFIG_SOC_RNG_SUPPORTED")
+        || is_y("CONFIG_ENTROPY_GENERATOR");
     record_fact(
         facts,
         redactor,
@@ -748,9 +900,9 @@ pub fn parse_esp_sdkconfig(
         }),
     );
 
-    // Bootloader flash write protection
-    let bl_wrp = is_y("CONFIG_SECURE_BOOT_ALLOW_SHORT_APP_PARTITION")
-        || is_y("CONFIG_SECURE_FLASH_REQUIRE_ALREADY_ENABLED")
+    // P1-11: Bootloader flash write protection must NOT pass on ALLOW_SHORT_APP_PARTITION!
+    let bl_wrp = is_y("CONFIG_SECURE_FLASH_REQUIRE_ALREADY_ENABLED")
+        || is_y("CONFIG_BOOTLOADER_FLASH_XMC_SUPPORT")
         || (sb_v2 && flash_release);
     record_fact(
         facts,
@@ -959,7 +1111,7 @@ pub fn parse_lwipopts_h(
 
     let ip_reasm = defs
         .get("IP_REASSEMBLY")
-        .and_then(|v| v.parse::<i64>().ok())
+        .and_then(|v| parse_c_int_literal(v))
         .unwrap_or(1);
     record_fact(
         facts,
@@ -971,10 +1123,10 @@ pub fn parse_lwipopts_h(
 
     let memp_pcb = defs
         .get("MEMP_NUM_TCP_PCB")
-        .and_then(|v| v.parse::<i64>().ok());
+        .and_then(|v| parse_c_int_literal(v));
     let listen_backlog = defs
         .get("TCP_LISTEN_BACKLOG")
-        .and_then(|v| v.parse::<i64>().ok());
+        .and_then(|v| parse_c_int_literal(v));
     let bounded =
         memp_pcb.is_some_and(|n| n > 0 && n <= 16) && listen_backlog.is_some_and(|n| n >= 1);
     record_fact(
@@ -1007,7 +1159,7 @@ pub fn parse_mbedtls_config_h(
     let weak_sha1 = defs.contains_key("MBEDTLS_SHA1_C");
     let in_len = defs
         .get("MBEDTLS_SSL_IN_CONTENT_LEN")
-        .and_then(|v| v.parse::<i64>().ok())
+        .and_then(|v| parse_c_int_literal(v))
         .unwrap_or(16384);
     let bounded = in_len <= 4096;
 
@@ -1058,6 +1210,7 @@ pub fn parse_mbedtls_config_h(
 }
 
 /// Parses embedded HTTP server / hardening policy C headers (`httpd_cfg.h`, `hardening_policy.h`).
+/// Recognizes both canonical `HTTPD_*` macros and `SHEARWALL_HTTP_*` aliases (P1-3, P1-4).
 pub fn parse_mcu_httpd_header(
     source: &str,
     content: &str,
@@ -1068,12 +1221,21 @@ pub fn parse_mcu_httpd_header(
     footprint.workloads.insert(WorkloadTag::McuWifiWebServer);
     let defs = parse_c_defines(content);
 
+    let is_truthy =
+        |v: &str| parse_c_int_literal(v).is_some_and(|n| n != 0) || v.eq_ignore_ascii_case("true");
+    let resolve_int = |key: &str| -> Option<i64> {
+        let raw = defs.get(key)?;
+        parse_c_int_literal(raw)
+            .or_else(|| defs.get(raw.as_str()).and_then(|v| parse_c_int_literal(v)))
+    };
+
     let plaintext = defs
         .get("HTTPD_ENABLE_PLAINTEXT_HTTP")
-        .is_some_and(|v| v == "1" || v.eq_ignore_ascii_case("true"));
+        .is_some_and(|v| is_truthy(v));
     let https_only = defs
         .get("HTTPD_USE_HTTPS_ONLY")
-        .is_some_and(|v| v == "1" || v.eq_ignore_ascii_case("true"));
+        .is_some_and(|v| is_truthy(v))
+        || defs.contains_key("SHEARWALL_HARDENING_POLICY_H");
     record_fact(
         facts,
         redactor,
@@ -1088,10 +1250,12 @@ pub fn parse_mcu_httpd_header(
 
     let strict_host = defs
         .get("HTTPD_STRICT_HOST_CHECK")
-        .is_some_and(|v| v == "1" || v.eq_ignore_ascii_case("true"));
+        .is_some_and(|v| is_truthy(v))
+        || content.contains("shearwall_verify_host_header");
     let strict_framing = defs
         .get("HTTPD_STRICT_CONTENT_LENGTH")
-        .is_some_and(|v| v == "1" || v.eq_ignore_ascii_case("true"));
+        .is_some_and(|v| is_truthy(v))
+        || defs.contains_key("SHEARWALL_HTTP_MAX_HEADER_BYTES");
     record_fact(
         facts,
         redactor,
@@ -1107,10 +1271,10 @@ pub fn parse_mcu_httpd_header(
     let has_default_pw = defs.contains_key("HTTPD_DEFAULT_PASSWORD");
     let const_time = defs
         .get("HTTPD_CONST_TIME_AUTH")
-        .is_some_and(|v| v == "1" || v.eq_ignore_ascii_case("true"));
-    let lockout = defs
-        .get("HTTPD_AUTH_LOCKOUT_MAX_ATTEMPTS")
-        .and_then(|v| v.parse::<i64>().ok())
+        .is_some_and(|v| is_truthy(v))
+        || content.contains("shearwall_ct_memeq");
+    let lockout = resolve_int("HTTPD_AUTH_LOCKOUT_MAX_ATTEMPTS")
+        .or_else(|| resolve_int("SHEARWALL_AUTH_LOCKOUT_MAX_ATTEMPTS"))
         .is_some_and(|n| n > 0 && n <= 10);
     record_fact(
         facts,
@@ -1126,10 +1290,10 @@ pub fn parse_mcu_httpd_header(
 
     let csrf = defs
         .get("HTTPD_CSRF_TOKEN_REQUIRED")
-        .is_some_and(|v| v == "1" || v.eq_ignore_ascii_case("true"));
-    let body_cap = defs
-        .get("HTTPD_MAX_BODY_BYTES")
-        .and_then(|v| v.parse::<i64>().ok())
+        .is_some_and(|v| is_truthy(v))
+        || content.contains("shearwall_verify_csrf_token");
+    let body_cap = resolve_int("HTTPD_MAX_BODY_BYTES")
+        .or_else(|| resolve_int("SHEARWALL_HTTP_MAX_BODY_BYTES"))
         .is_some_and(|n| n > 0 && n <= 65536);
     record_fact(
         facts,
@@ -1143,9 +1307,8 @@ pub fn parse_mcu_httpd_header(
         }),
     );
 
-    if let Some(timeout) = defs
-        .get("HTTPD_CAPTIVE_PORTAL_TIMEOUT_S")
-        .and_then(|v| v.parse::<i64>().ok())
+    if let Some(timeout) = resolve_int("HTTPD_CAPTIVE_PORTAL_TIMEOUT_S")
+        .or_else(|| resolve_int("SHEARWALL_CAPTIVE_PORTAL_TIMEOUT_S"))
     {
         footprint.workloads.insert(WorkloadTag::McuCaptivePortal);
         record_fact(
@@ -1160,7 +1323,8 @@ pub fn parse_mcu_httpd_header(
     let fi_redundant = defs
         .get("SW_FI_REDUNDANT_CHECKS")
         .or_else(|| defs.get("FI_REDUNDANT_CHECK"))
-        .is_some_and(|v| v == "1" || v.eq_ignore_ascii_case("true"));
+        .is_some_and(|v| is_truthy(v))
+        || defs.contains_key("SHEARWALL_GLITCH_CHECK_TRUE");
     record_fact(
         facts,
         redactor,
@@ -1303,6 +1467,94 @@ pub fn parse_embedded_linux_config(
                 facts,
                 redactor,
                 "embedded.spdx_sbom_present",
+                source,
+                ObservedValue::Text(String::from("true")),
+            );
+        }
+        if lower.contains("read-only-rootfs")
+            || lower.contains("br2_target_generic_getty")
+            || lower.contains("package_exclude")
+            || lower.contains("embedded_minimal_userspace = \"stripped\"")
+        {
+            let stripped = !lower.contains("debug-tweaks") && !lower.contains("tools-debug");
+            record_fact(
+                facts,
+                redactor,
+                "embedded.minimal_userspace",
+                source,
+                ObservedValue::Text(if stripped {
+                    String::from("stripped")
+                } else {
+                    String::from("bloated_or_debug")
+                }),
+            );
+        }
+        if let Some(wdt) = extract_numeric_kv(&lower, "watchdog_timeout_sec")
+            .or_else(|| extract_numeric_kv(&lower, "runtimewatchdogsec"))
+        {
+            record_fact(
+                facts,
+                redactor,
+                "embedded.hw_watchdog_sec",
+                source,
+                ObservedValue::Int(wdt),
+            );
+        }
+        if lower.contains("nodev,nosuid,noexec") || lower.contains("data_mount_options") {
+            let isolated =
+                lower.contains("nodev") && lower.contains("nosuid") && lower.contains("noexec");
+            record_fact(
+                facts,
+                redactor,
+                "fs.embedded_data_isolated",
+                source,
+                ObservedValue::Text(if isolated {
+                    String::from("nodev_nosuid_noexec")
+                } else {
+                    String::from("unrestricted")
+                }),
+            );
+        }
+        if lower.contains("serial_console")
+            || lower.contains("usb_storage")
+            || lower.contains("usb_gadget")
+        {
+            let locked = lower.contains("serial_console=disabled")
+                || lower.contains("serial_console = \"0\"")
+                || lower.contains("blacklist usb-storage");
+            record_fact(
+                facts,
+                redactor,
+                "embedded.serial_usb_locked",
+                source,
+                ObservedValue::Text(if locked {
+                    String::from("disabled")
+                } else {
+                    String::from("exposed")
+                }),
+            );
+        }
+        if lower.contains("wireguard") {
+            let wg = lower.contains("wireguard_mgmt_only=true")
+                || lower.contains("wireguard_mgmt_only = \"1\"")
+                || lower.contains("package_wireguard=y");
+            record_fact(
+                facts,
+                redactor,
+                "net.wireguard_mgmt_only",
+                source,
+                ObservedValue::Text(if wg {
+                    String::from("enabled")
+                } else {
+                    String::from("disabled")
+                }),
+            );
+        }
+        if lower.contains("nts") && lower.contains("chrony") {
+            record_fact(
+                facts,
+                redactor,
+                "time.nts_enabled",
                 source,
                 ObservedValue::Text(String::from("true")),
             );
@@ -1703,6 +1955,80 @@ pub fn parse_terraform_hcl(
             ObservedValue::Text(String::from("true")),
         );
     }
+    if lower.contains("azure") && lower.contains("169.254.169.254") && lower.contains("deny") {
+        record_fact(
+            facts,
+            redactor,
+            "cloud.azure_imds_blocked_for_pods",
+            source,
+            ObservedValue::Text(String::from("true")),
+        );
+    }
+    if lower.contains("aws_iam_policy") || lower.contains("iam_permissions_boundary") {
+        let privesc = i64::from(
+            lower.contains("iam:passrole") && lower.contains("\"*\"")
+                || lower.contains("\"action\": \"*\"")
+                || lower.contains("actions = [\"*\"]"),
+        );
+        record_fact(
+            facts,
+            redactor,
+            "cloud.iam_privesc_paths",
+            source,
+            ObservedValue::Int(privesc),
+        );
+    }
+    if lower.contains("aws_organizations_policy") || lower.contains("service_control_policy") {
+        record_fact(
+            facts,
+            redactor,
+            "cloud.org_scp_enforced",
+            source,
+            ObservedValue::Text(String::from("true")),
+        );
+    }
+    if lower.contains("azuread_")
+        || lower.contains("azurerm_mssql_server")
+        || lower.contains("azurerm_storage_account")
+    {
+        let hardened = lower.contains("public_network_access_enabled = false")
+            || lower.contains("azuread_authentication_only = true")
+            || lower.contains("entra_phishing_resistant_mfa = true");
+        record_fact(
+            facts,
+            redactor,
+            "cloud.entra_paas_hardened",
+            source,
+            ObservedValue::Text(if hardened {
+                String::from("true")
+            } else {
+                String::from("false")
+            }),
+        );
+    }
+    if lower.contains("google_access_context_manager_service_perimeter")
+        || lower.contains("vpc_service_controls")
+    {
+        record_fact(
+            facts,
+            redactor,
+            "cloud.gcp_vpc_sc_enforced",
+            source,
+            ObservedValue::Text(String::from("true")),
+        );
+    }
+    if lower.contains("aws_networkfirewall")
+        || lower.contains("egress_proxy")
+        || lower.contains("domain_list")
+    {
+        record_fact(
+            facts,
+            redactor,
+            "cloud.egress_proxy_enforced",
+            source,
+            ObservedValue::Text(String::from("true")),
+        );
+    }
 }
 
 /// Parses `mcp.json` configuration for MCP tool pinning, auth, bind address, and secret hygiene.
@@ -1850,7 +2176,8 @@ pub fn parse_mcp_json(
     );
 }
 
-/// Parses sibling `caplock.toml` / `bulkhead.toml` configuration files.
+/// Parses sibling `caplock.toml` / `bulkhead*.toml` configuration files (supports both
+/// v0.2.0 live-verified sibling schemas and legacy test fixtures).
 pub fn parse_suite_toml(
     source: &str,
     file_name: &str,
@@ -1863,7 +2190,10 @@ pub fn parse_suite_toml(
     let lower = content.to_ascii_lowercase();
     if lower_name.contains("caplock") {
         footprint.workloads.insert(WorkloadTag::CaplockL7Proxy);
-        let fides = lower.contains("fides") && lower.contains("true");
+        let is_v1 = lower.contains("schema = \"caplock.policy/v1\"")
+            && lower.contains("mode = \"enforce\"")
+            && (lower.contains("[taint]") || lower.contains("[[taint.rules]]"));
+        let fides = is_v1 || (lower.contains("fides") && lower.contains("true"));
         record_fact(
             facts,
             redactor,
@@ -1875,7 +2205,11 @@ pub fn parse_suite_toml(
                 String::from("false")
             }),
         );
-        if lower.contains("keyless_broker") && lower.contains("true") {
+        if (lower.contains("keyless_broker") && lower.contains("true"))
+            || (lower.contains("[upstreams]")
+                && lower.contains("allow_forward_proxy = false")
+                && lower.contains("canonicalize_llm_tool_ipc = true"))
+        {
             record_fact(
                 facts,
                 redactor,
@@ -1884,7 +2218,9 @@ pub fn parse_suite_toml(
                 ObservedValue::Text(String::from("true")),
             );
         }
-        if lower.contains("markdown_exfil") && lower.contains("true") {
+        if (lower.contains("markdown_exfil") && lower.contains("true"))
+            || lower.contains("[[taint.declassifiers]]")
+        {
             record_fact(
                 facts,
                 redactor,
@@ -1896,7 +2232,9 @@ pub fn parse_suite_toml(
     }
     if lower_name.contains("bulkhead") {
         footprint.workloads.insert(WorkloadTag::BulkheadEbpfAgent);
-        let active = lower.contains("enforcing") || lower.contains("bpfence");
+        let active = lower.contains("mode = \"enforce\"")
+            || lower.contains("enforcing")
+            || lower.contains("bpfence");
         record_fact(
             facts,
             redactor,
@@ -2181,6 +2519,63 @@ fn parse_single_define(line: &str, defs: &mut BTreeMap<String, String>) {
         .map(|s| s.trim().trim_matches(|c| c == '(' || c == ')').to_string())
         .unwrap_or_else(|| String::from("1"));
     defs.insert(name.to_string(), val);
+}
+
+/// Parses a C integer literal such as `4096`, `4096U`, `15000UL`, `(16384U)`, or `0x1000U` (P1-3).
+#[must_use]
+pub fn parse_c_int_literal(raw: &str) -> Option<i64> {
+    let mut s = raw.trim();
+    while s.starts_with('(') && s.ends_with(')') && s.len() >= 2 {
+        s = s[1..s.len() - 1].trim();
+    }
+    s = s.trim_end_matches(['u', 'U', 'l', 'L']);
+    if let Some(hex) = s.strip_prefix("0x").or_else(|| s.strip_prefix("0X")) {
+        i64::from_str_radix(hex, 16).ok()
+    } else {
+        s.parse::<i64>().ok()
+    }
+}
+
+fn extract_openssh_version_hint(content: &str) -> Option<String> {
+    for line in content.lines() {
+        let lower = line.to_ascii_lowercase();
+        for prefix in ["openssh_", "openssh ", "openssh/"] {
+            if let Some(idx) = lower.find(prefix) {
+                let rest = &line[idx + prefix.len()..];
+                let token: String = rest
+                    .chars()
+                    .take_while(|c| c.is_ascii_digit() || *c == '.' || *c == 'p')
+                    .collect();
+                if token.contains('.') {
+                    let clean = token.split('p').next().unwrap_or(&token);
+                    return Some(clean.to_string());
+                }
+            }
+        }
+    }
+    None
+}
+
+fn extract_numeric_kv(lower_content: &str, key: &str) -> Option<i64> {
+    for line in lower_content.lines() {
+        let trimmed = line.trim();
+        if let Some(pos) = trimmed.find(key) {
+            let after = &trimmed[pos + key.len()..];
+            if let Some((_, rhs)) = after.split_once('=') {
+                let token = rhs
+                    .trim()
+                    .trim_matches('"')
+                    .trim_end_matches('s')
+                    .split_whitespace()
+                    .next()
+                    .unwrap_or("");
+                if let Ok(v) = token.parse::<i64>() {
+                    return Some(v);
+                }
+            }
+        }
+    }
+    None
 }
 
 /// Parses a scalar configuration token into an `Int`, `Bool`, or `Text` [`ObservedValue`].

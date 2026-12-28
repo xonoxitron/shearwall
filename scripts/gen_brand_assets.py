@@ -36,7 +36,7 @@ from typing import Dict, List, Tuple
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS_DIR = ROOT / "assets"
 
-VERSION_LABEL = "v0.1.0 · APACHE-2.0"
+VERSION_LABEL = "v0.2.0 · APACHE-2.0"
 
 FONT_SANS = (
     "'Inter','SF Pro Display',-apple-system,BlinkMacSystemFont,'Segoe UI',"
@@ -242,11 +242,11 @@ def make_hero(theme: str) -> str:
     )
 
     kpis: List[Tuple[str, str, int]] = [
-        ("6 Compute Tiers", p["mint"], 36),
-        ("250 Controls · 55 Regs", p["emerald"], 281),
-        ("33 Native Emitters", p["titanium"], 526),
-        ("Bridge + Diff Loop", p["amber"], 771),
-        ("Ed25519 Rollback", p["emerald"], 1016),
+        ("6 Tiers · Attack-Sim", p["mint"], 36),
+        ("312 Ctrls · 55/55 Regs", p["emerald"], 281),
+        ("35 Native Emitters", p["titanium"], 526),
+        ("Bridge + CI Exit Gates", p["amber"], 771),
+        ("IntentSeal/v1 Rollback", p["emerald"], 1016),
     ]
     kpi_svg: List[str] = []
     for label, dot_color, x0 in kpis:
@@ -314,7 +314,7 @@ def make_hero(theme: str) -> str:
 
     <text x="298" y="196" font-family="{FONT_SANS}" font-size="16.4" font-weight="600" fill="{p['fg0']}">Dynamic hardening, probing &amp; compliance: MCUs to GPU farms.</text>
 
-    <text x="298" y="230" font-family="{FONT_SANS}" font-size="12.0" font-weight="400" fill="{p['fg1']}">Pure-Rust #![no_std] Conflict DAG · Read-Only Probe &amp; Bridge · 55 Regs · Zero Runtime LLMs</text>
+    <text x="298" y="230" font-family="{FONT_SANS}" font-size="12.0" font-weight="400" fill="{p['fg1']}">Pure-Rust #![no_std] Conflict DAG &amp; Attack-Sim Min-Cut · 312 Ctrls · 55/55 Regs · 0 LLMs</text>
 
     <!-- ZONE 3: Right Swiss Telemetry Rail (x=892..1280) -->
     <line x1="892" y1="30" x2="892" y2="250" stroke="{p['b_sub']}" stroke-width="1"/>
@@ -334,7 +334,7 @@ def make_hero(theme: str) -> str:
 
     <line x1="918" y1="190" x2="1244" y2="190" stroke="{p['b_sub']}" stroke-width="1"/>
     <text x="918" y="219" font-family="{FONT_MONO}" font-size="10.5" font-weight="700" letter-spacing="1.4" fill="{p['fg2']}">ORACLE</text>
-    <text x="1244" y="219" text-anchor="end" font-family="{FONT_MONO}" font-size="12.0" font-weight="700" fill="{p['titanium']}">Bridge · 16 MCP Tools</text>
+    <text x="1244" y="219" text-anchor="end" font-family="{FONT_MONO}" font-size="12.0" font-weight="700" fill="{p['titanium']}">Bridge · 17 MCP Tools</text>
     <line x1="918" y1="240" x2="1244" y2="240" stroke="{p['b_sub']}" stroke-width="1"/>
 
     <!-- DOCKED KPI RAIL (y=280..360) -->
@@ -382,7 +382,7 @@ def make_architecture(theme: str) -> str:
 {_emblem_group(p, 44.0, 29.0, 0.092, detailed=False)}
     <text x="72" y="33.5" font-family="{FONT_MONO}" font-size="12.5" font-weight="700" letter-spacing="1.5" fill="{p['fg0']}">SILICON-TO-SUPERCLUSTER ARCHITECTURE</text>
     <line x1="418" y1="21" x2="418" y2="37" stroke="{p['b_str']}" stroke-width="1"/>
-    <text x="432" y="33.5" font-family="{FONT_SANS}" font-size="12.5" font-weight="500" fill="{p['fg1']}">Probe, Bridge, Conflict DAG &amp; Assurance · v0.1.0</text>
+    <text x="432" y="33.5" font-family="{FONT_SANS}" font-size="12.5" font-weight="500" fill="{p['fg1']}">Probe, Bridge, Conflict DAG, Attack-Sim &amp; Assurance · v0.2.0</text>
 
     <circle cx="806" cy="29" r="3.6" fill="{p['emerald']}"/>
     <text x="1174" y="33.5" text-anchor="end" font-family="{FONT_MONO}" font-size="10.6" font-weight="700" letter-spacing="0.7" fill="{p['emerald']}">0 RUNTIME LLMs · #![forbid(unsafe_code)] · #![no_std] CORE</text>
@@ -449,8 +449,8 @@ def make_architecture(theme: str) -> str:
     <!-- C2 Box 1: shearwall-kb -->
     <rect x="404" y="124" width="392" height="68" rx="7" fill="{p['bg0']}" stroke="{p['mint']}" stroke-opacity="0.45" stroke-width="1"/>
     <text x="418" y="146" font-family="{FONT_SANS}" font-size="13" font-weight="700" fill="{p['fg0']}">shearwall-kb (Compile-Time Validated KB)</text>
-    <text x="418" y="164" font-family="{FONT_MONO}" font-size="9.8" fill="{p['mint']}">18 Domains · 250 Controls · 55 Regulations</text>
-    <text x="418" y="180" font-family="{FONT_MONO}" font-size="9.5" fill="{p['fg2']}">202 Primary Sources · 10 Profiles · KB_CORPUS_BLAKE3</text>
+    <text x="418" y="164" font-family="{FONT_MONO}" font-size="9.8" fill="{p['mint']}">22 Domains · 312 Controls · 55/55 Regs</text>
+    <text x="418" y="180" font-family="{FONT_MONO}" font-size="9.5" fill="{p['fg2']}">247 Sources · 14 Exploit Chains · KB_CORPUS_BLAKE3</text>
 
     <line x1="600" y1="192" x2="600" y2="206" stroke="{p['emerald']}" stroke-width="1.4"/>
     <polygon points="596,202 604,202 600,208" fill="{p['emerald']}"/>
@@ -512,7 +512,7 @@ def make_architecture(theme: str) -> str:
     <!-- Deliverable 1: 20 Native Hardening Targets -->
     <rect x="870" y="124" width="290" height="106" rx="7" fill="{p['bg0']}" stroke="{p['mint']}" stroke-opacity="0.55" stroke-width="1.1"/>
     <rect x="870" y="124" width="4" height="106" rx="2" fill="{p['mint']}"/>
-    <text x="886" y="148" font-family="{FONT_SANS}" font-size="13.2" font-weight="700" fill="{p['fg0']}">33 Native Target Emitters</text>
+    <text x="886" y="148" font-family="{FONT_SANS}" font-size="13.2" font-weight="700" fill="{p['fg0']}">35 Native Target Emitters</text>
     <text x="886" y="167" font-family="{FONT_MONO}" font-size="9.6" font-weight="600" fill="{p['mint']}">T0: sdkconfig · prj.conf · lwip/mbedtls</text>
     <text x="886" y="185" font-family="{FONT_MONO}" font-size="9.5" fill="{p['fg1']}">T1-T3: sysctl · sshd · systemd · nftables</text>
     <text x="886" y="202" font-family="{FONT_MONO}" font-size="9.5" fill="{p['fg1']}">K8s PSS · Dockerfile · Terraform · Ansible</text>
@@ -531,7 +531,7 @@ def make_architecture(theme: str) -> str:
     <rect x="870" y="372" width="290" height="108" rx="7" fill="{p['bg0']}" stroke="{p['amber']}" stroke-opacity="0.55" stroke-width="1.1"/>
     <rect x="870" y="372" width="4" height="108" rx="2" fill="{p['amber']}"/>
     <text x="886" y="396" font-family="{FONT_SANS}" font-size="13.2" font-weight="700" fill="{p['fg0']}">AI Agents, MCP &amp; 8-Pillar Suite</text>
-    <text x="886" y="415" font-family="{FONT_MONO}" font-size="9.6" font-weight="600" fill="{p['amber']}">Stdio MCP 2025-06-18 (16 Tools · 32 Res)</text>
+    <text x="886" y="415" font-family="{FONT_MONO}" font-size="9.6" font-weight="600" fill="{p['amber']}">Stdio MCP 2025-06-18 (17 Tools · 36 Res)</text>
     <text x="886" y="433" font-family="{FONT_MONO}" font-size="9.5" fill="{p['fg1']}">agent-report.json · AGENTS/SKILL/llms</text>
     <text x="886" y="450" font-family="{FONT_MONO}" font-size="9.5" fill="{p['fg1']}">caplock.toml · bulkhead-hardening.toml</text>
     <text x="886" y="467" font-family="{FONT_MONO}" font-size="9.4" fill="{p['fg2']}">ironforge.toml · caisson-guard.csn</text>
@@ -687,7 +687,7 @@ def make_continuum_dark() -> str:
     <text x="72" y="32.5" font-family="{FONT_MONO}" font-size="12.2" font-weight="700" letter-spacing="1.4" fill="{p['fg0']}">6-TIER CONTINUUM, CONFLICT DAG &amp; EVIDENCE CHAIN</text>
     <line x1="484" y1="20" x2="484" y2="36" stroke="{p['b_str']}" stroke-width="1"/>
     <text x="498" y="32.5" font-family="{FONT_SANS}" font-size="12.2" font-weight="500" fill="{p['fg1']}">T0 Bare-Metal MCU WiFi Server -&gt; T5 Frontier GPU Farm</text>
-    <text x="1174" y="32.5" text-anchor="end" font-family="{FONT_MONO}" font-size="10.4" font-weight="700" fill="{p['mint']}">ZERO-BREAKAGE SOLVER · v0.1.0</text>
+    <text x="1174" y="32.5" text-anchor="end" font-family="{FONT_MONO}" font-size="10.4" font-weight="700" fill="{p['mint']}">ZERO-BREAKAGE SOLVER · v0.2.0</text>
 
     <!-- BAND 1 LABEL -->
     <text x="26" y="72" font-family="{FONT_MONO}" font-size="9.6" font-weight="700" letter-spacing="1.4" fill="{p['fg2']}">SILICON-TO-SUPERCLUSTER COMPUTE CONTINUUM (T0..T5)</text>
@@ -806,14 +806,14 @@ def make_social_preview() -> str:
   <text x="98" y="498" font-family="{FONT_MONO}" font-size="30" font-weight="700" fill="{p['mint']}">6 Tiers</text>
   <text x="98" y="532" font-family="{FONT_MONO}" font-size="12.5" font-weight="500" fill="{p['fg1']}">T0 MCU WiFi -&gt; T5 GPU Farm</text>
 
-  <text x="382" y="498" font-family="{FONT_MONO}" font-size="30" font-weight="700" fill="{p['emerald']}">250 Controls</text>
-  <text x="382" y="532" font-family="{FONT_MONO}" font-size="12.5" font-weight="500" fill="{p['fg1']}">18 Domains · 55 Global Regs</text>
+  <text x="382" y="498" font-family="{FONT_MONO}" font-size="30" font-weight="700" fill="{p['emerald']}">312 Controls</text>
+  <text x="382" y="532" font-family="{FONT_MONO}" font-size="12.5" font-weight="500" fill="{p['fg1']}">22 Domains · 55/55 Global Regs</text>
 
-  <text x="666" y="498" font-family="{FONT_MONO}" font-size="30" font-weight="700" fill="{p['fg0']}">Probe + Bridge</text>
-  <text x="666" y="532" font-family="{FONT_MONO}" font-size="12.5" font-weight="500" fill="{p['fg1']}">BLAKE3 Snapshots · 202 Sources</text>
+  <text x="666" y="498" font-family="{FONT_MONO}" font-size="30" font-weight="700" fill="{p['fg0']}">Attack-Sim</text>
+  <text x="666" y="532" font-family="{FONT_MONO}" font-size="12.5" font-weight="500" fill="{p['fg1']}">14 Kill Chains · Exact Min-Cut</text>
 
   <text x="950" y="498" font-family="{FONT_MONO}" font-size="30" font-weight="700" fill="{p['amber']}">Human + AI</text>
-  <text x="950" y="532" font-family="{FONT_MONO}" font-size="12.5" font-weight="500" fill="{p['fg1']}">33 Emitters · 16 MCP Tools</text>
+  <text x="950" y="532" font-family="{FONT_MONO}" font-size="12.5" font-weight="500" fill="{p['fg1']}">35 Emitters · 17 MCP Tools</text>
 
   <!-- MICRO FOOTER RAIL -->
   <text x="72" y="608" font-family="{FONT_MONO}" font-size="12.5" font-weight="600" letter-spacing="0.8" fill="{p['fg2']}">github.com/xonoxitron/shearwall</text>

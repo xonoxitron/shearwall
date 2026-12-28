@@ -1,0 +1,14 @@
+guard "shearwall-edge-http-guard" {
+    spec_id = "shearwall-edge-http-v1"
+    version = "1.0.0"
+    kind = "BEE_SHIELD_ENVOY_WASM"
+    bounds {
+        max_input_bytes = 8192
+        max_output_bytes = 256
+        max_fuel = 50000
+    }
+    rules {
+        max_length(8192, deny = 400)
+        reject_http_smuggling(deny = 400)
+    }
+}

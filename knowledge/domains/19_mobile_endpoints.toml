@@ -1,0 +1,396 @@
+domain = "mobile_endpoints"
+
+[[controls]]
+id = "SW-MOB-001"
+title = "Enforce Android Verified Boot (AVB 2.0) with Locked Bootloader and Rollback Protection"
+domain = "mobile_endpoints"
+tiers = ["t2_workstation_server"]
+profile = "l1_baseline"
+severity = "critical"
+blast_radius = "high"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["mobile_android"]
+workloads_excluded = []
+probe_key = "mobile.android_avb2_rollback"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Verifies cryptographic integrity of Android boot, system, and vendor partitions on every power-up while preventing downgrade attacks to vulnerable firmware."
+attack_primitive = "Unlocked bootloader evil-maid persistence and partition downgrade exploitation bypassing Android verified boot."
+remediation_summary = "Require ro.boot.verifiedbootstate=green, locked bootloader, and AVB 2.0 rollback index enforcement via enterprise MDM compliance."
+artifact_kind = "mobile_mdm"
+artifact_snippet = "{\"android\":{\"verified_boot_state\":\"green\",\"bootloader_locked\":true,\"avb2_rollback_protection\":true}}"
+verify_cmd = "adb shell getprop ro.boot.verifiedbootstate && adb shell getprop ro.boot.vbmeta.device_state"
+rollback_cmd = "Re-enroll device in MDM compliance profile if falsely flagged during bring-up."
+source_refs = ["SRC-AOSP-AVB2", "SRC-OWASP-MASVS-21", "SRC-NIST-800-124-R2"]
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.9 Configuration management"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_171"
+  clause = "03.04.01 System Baseline Configuration"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "SI-7(1)"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-MOB-002"
+title = "Mandate StrongBox / KeyMint Hardware-Backed Key Attestation and Biometric-Bound Keys"
+domain = "mobile_endpoints"
+tiers = ["t2_workstation_server"]
+profile = "l2_hardened"
+severity = "critical"
+blast_radius = "low"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-MOB-001"]
+workloads_required = ["mobile_android"]
+workloads_excluded = []
+probe_key = "mobile.android_strongbox_keymint"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Confines corporate authentication and encryption private keys inside tamper-resistant StrongBox/KeyMint hardware with cryptographic attestation."
+attack_primitive = "Software keystore extraction on compromised Android userland or rooted devices."
+remediation_summary = "Generate application and VPN private keys with setIsStrongBoxBacked(true), setUserAuthenticationRequired(true), and server-side Key Attestation verification."
+artifact_kind = "mobile_mdm"
+artifact_snippet = "{\"android\":{\"strongbox_keymint_required\":true,\"hardware_key_attestation\":true,\"biometric_bound_keys\":true}}"
+verify_cmd = "Verify Android Key Attestation extension securityLevel == STRONGBOX on identity server"
+rollback_cmd = "Fallback to TEE-backed KeyMint where StrongBox silicon is unavailable."
+source_refs = ["SRC-ANDROID-KEYMINT", "SRC-OWASP-MASVS-21", "SRC-NIST-800-124-R2"]
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.24 Use of cryptography"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_171"
+  clause = "03.13.10 Cryptographic Key Management"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "pci_dss_4"
+  clause = "Req. 3.6"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-MOB-003"
+title = "Enable ARMv9 Memory Tagging Extension (MTE) and Scudo Hardened Allocator"
+domain = "mobile_endpoints"
+tiers = ["t2_workstation_server"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["mobile_android"]
+workloads_excluded = []
+probe_key = "mobile.android_mte_scudo"
+probe_op = "eq"
+probe_expected = "enabled"
+rationale = "Hardware memory tagging deterministically detects spatial and temporal memory safety bugs (heap UAF, buffer overflows) in native mobile components."
+attack_primitive = "Zero-click native media/browser/baseband memory corruption exploits on ARM64 mobile endpoints."
+remediation_summary = "Enable ARMv9 MTE in synchronous mode (arm64.memtag.bootctl=memtag-sync) for high-risk apps and system services alongside Scudo allocator."
+artifact_kind = "mobile_mdm"
+artifact_snippet = "{\"android\":{\"arm_mte_mode\":\"sync\",\"scudo_allocator\":true}}"
+verify_cmd = "adb shell getprop arm64.memtag.process.system_server"
+rollback_cmd = "Switch individual legacy JNI apps to async MTE mode if compatibility regressions appear."
+source_refs = ["SRC-ANDROID-MTE-SCUDO", "SRC-OWASP-MASVS-21"]
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.28 Secure coding"
+  level = "recommended"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "SI-16"
+  level = "recommended"
+
+[[controls]]
+id = "SW-MOB-004"
+title = "Enforce SELinux Enforcing Mode, Work Profile Isolation, and Locked-State USB Data Block"
+domain = "mobile_endpoints"
+tiers = ["t2_workstation_server"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = ["SW-MOB-001"]
+workloads_required = ["mobile_android"]
+workloads_excluded = []
+probe_key = "mobile.android_selinux_work_profile"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Separates enterprise data into an encrypted Work Profile while disabling USB data/ADB signaling when locked to stop physical forensic extraction."
+attack_primitive = "Physical USB/ADB exploitation and cross-app personal-to-corporate data exfiltration on Android."
+remediation_summary = "Mandate SELinux enforcing, Android Work Profile / Private Space data isolation, ADB disabled, and USB data signaling disabled while locked."
+artifact_kind = "mobile_mdm"
+artifact_snippet = "{\"android\":{\"selinux_enforcing\":true,\"work_profile_isolated\":true,\"usb_data_disabled_locked\":true,\"adb_disabled\":true}}"
+verify_cmd = "adb shell getenforce && verify MDM usbDataSignalingEnabled=false"
+rollback_cmd = "Temporarily re-enable USB data policy via signed MDM exception for authorized diagnostics."
+source_refs = ["SRC-ANDROID-SELINUX-WORK", "SRC-NIST-800-124-R2"]
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.1 User endpoint devices"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_171"
+  clause = "03.01.18 Mobile Device Connection Control"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "hipaa"
+  clause = "164.312(a)(2)(iv)"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-MOB-005"
+title = "Disable Cleartext Mobile Traffic and Enforce ATS / Certificate Transparency"
+domain = "mobile_endpoints"
+tiers = ["t2_workstation_server"]
+profile = "l1_baseline"
+severity = "high"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["mobile_android"]
+workloads_excluded = []
+probe_key = "mobile.network_sec_config_ct"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Blocks accidental plaintext HTTP downgrades and rogue CA interception across untrusted cellular and public Wi-Fi networks."
+attack_primitive = "Rogue Wi-Fi captive-portal MITM, SSL stripping, and unauthorized user-installed CA interception on mobile apps."
+remediation_summary = "Set cleartextTrafficPermitted=false, restrict trust-anchors to system CAs, enable Certificate Transparency, and enforce iOS App Transport Security (ATS)."
+artifact_kind = "mobile_mdm"
+artifact_snippet = "<network-security-config><base-config cleartextTrafficPermitted=\"false\"><trust-anchors><certificates src=\"system\"/></trust-anchors></base-config></network-security-config>"
+verify_cmd = "Inspect Android network_security_config.xml and iOS Info.plist NSAppTransportSecurity"
+rollback_cmd = "Restrict any legacy exception strictly to a named internal hostname rather than global opt-out."
+source_refs = ["SRC-OWASP-MASVS-21", "SRC-APPLE-PLATFORM-SEC", "SRC-RFC-9162-CT"]
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.24 Use of cryptography"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "gdpr"
+  clause = "Art. 32(1)(a)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "owasp_asvs"
+  clause = "V9.1"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-MOB-006"
+title = "Enable iOS/iPadOS Lockdown Mode and BlastDoor Hardening on High-Risk Endpoints"
+domain = "mobile_endpoints"
+tiers = ["t2_workstation_server"]
+profile = "l3_paranoid"
+severity = "high"
+blast_radius = "medium"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["mobile_ios"]
+workloads_excluded = []
+probe_key = "mobile.ios_lockdown_blastdoor"
+probe_op = "eq"
+probe_expected = "enabled"
+rationale = "Dramatically reduces zero-click mercenary spyware attack surface by disabling JIT WebKit compilation, blocking risky message attachments, and isolating parsers."
+attack_primitive = "Zero-click iMessage/WebKit spyware chains targeting executives, security researchers, and privileged engineers."
+remediation_summary = "Enable iOS Lockdown Mode on executive and Tier-0 admin mobile devices and maintain Rapid Security Responses and current iOS releases."
+artifact_kind = "mobile_mdm"
+artifact_snippet = "{\"ios\":{\"lockdown_mode\":true,\"rapid_security_response_auto\":true,\"usb_restricted_mode\":true}}"
+verify_cmd = "Verify Lockdown Mode status and MDM Rapid Security Response compliance"
+rollback_cmd = "Disable Lockdown Mode in Settings -> Privacy & Security -> Lockdown Mode if required."
+source_refs = ["SRC-APPLE-PLATFORM-SEC", "SRC-SLAP-FLOP"]
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.1 User endpoint devices"
+  level = "recommended"
+
+  [[controls.regulations]]
+  id = "nist_800_53"
+  clause = "CM-7"
+  level = "recommended"
+
+[[controls]]
+id = "SW-MOB-007"
+title = "Bind iOS Sensitive Credentials to Secure Enclave ThisDeviceOnly Keychain"
+domain = "mobile_endpoints"
+tiers = ["t2_workstation_server"]
+profile = "l2_hardened"
+severity = "critical"
+blast_radius = "low"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["mobile_ios"]
+workloads_excluded = []
+probe_key = "mobile.ios_secure_enclave_keychain"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Prevents corporate session tokens, signing keys, and secrets from leaking into unencrypted backups or syncing outside the hardware Secure Enclave."
+attack_primitive = "Extraction of iCloud/iTunes backup keychain items and offline credential replay from stolen mobile backups."
+remediation_summary = "Store all sensitive tokens and keys with kSecAttrAccessibleWhenUnlockedThisDeviceOnly and kSecAttrTokenIDSecureEnclave with biometric access control."
+artifact_kind = "mobile_mdm"
+artifact_snippet = "{\"ios\":{\"keychain_accessible\":\"WhenUnlockedThisDeviceOnly\",\"secure_enclave_keys\":true,\"block_icloud_backup_managed\":true}}"
+verify_cmd = "Audit iOS Keychain entitlement flags and MDM allowCloudBackup=false for managed apps"
+rollback_cmd = "Re-provision tokens via corporate SSO if device is wiped or replaced."
+source_refs = ["SRC-APPLE-PLATFORM-SEC", "SRC-OWASP-MASVS-21"]
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.24 Use of cryptography"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_171"
+  clause = "03.01.19 Encrypt CUI on Mobile Devices"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "hipaa"
+  clause = "164.312(a)(2)(iv)"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-MOB-008"
+title = "Enforce Supervised MDM Compliance and Play Integrity / Apple App Attest Verification"
+domain = "mobile_endpoints"
+tiers = ["t2_workstation_server"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "low"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["mobile_android"]
+workloads_excluded = []
+probe_key = "mobile.mdm_supervised_attest"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Verifies hardware-backed device and app integrity before granting access to enterprise APIs, SSO tokens, or VPN gateways."
+attack_primitive = "Rooted/jailbroken device impersonation, tampered mobile client binaries, and unmanaged shadow-IT access."
+remediation_summary = "Require supervised MDM enrollment and verify Google Play Integrity MEETS_STRONG_INTEGRITY or Apple App Attest assertions server-side."
+artifact_kind = "mobile_mdm"
+artifact_snippet = "{\"mobile\":{\"mdm_supervised\":true,\"play_integrity\":\"MEETS_STRONG_INTEGRITY\",\"apple_app_attest\":true}}"
+verify_cmd = "Verify MDM compliance posture and IdP conditional access device-attestation policy"
+rollback_cmd = "Place non-compliant device in quarantine VLAN until remediated."
+source_refs = ["SRC-NIST-800-124-R2", "SRC-APPLE-PLATFORM-SEC", "SRC-OWASP-MASVS-21"]
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.1 User endpoint devices"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_207"
+  clause = "ZTA Device Posture Continuous Verification"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "soc2"
+  clause = "CC6.1"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-MOB-009"
+title = "Mandate Phishing-Resistant FIDO2/WebAuthn Passkeys for Mobile Corporate Identity"
+domain = "mobile_endpoints"
+tiers = ["t2_workstation_server"]
+profile = "l2_hardened"
+severity = "critical"
+blast_radius = "low"
+effort = "medium"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["mobile_android"]
+workloads_excluded = []
+probe_key = "mobile.passkey_fido2_enforced"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Origin-bound hardware passkeys mathematically defeat AitM reverse-proxy phishing (Evilginx), SIM-swapping, and MFA push fatigue."
+attack_primitive = "Adversary-in-the-middle session cookie theft and SMS/TOTP/push-fatigue MFA bypass against mobile users."
+remediation_summary = "Enforce FIDO2/WebAuthn device-bound passkeys or hardware security keys in corporate IdP authentication policies, disabling SMS/voice fallback."
+artifact_kind = "mobile_mdm"
+artifact_snippet = "{\"mobile\":{\"fido2_passkeys_required\":true,\"disable_sms_mfa\":true,\"aal3_enforced\":true}}"
+verify_cmd = "Verify IdP authentication policy enforces FIDO2/WebAuthn AAL3 without SMS fallback"
+rollback_cmd = "Provide short-lived TAP recovery flow gated by helpdesk out-of-band verification."
+source_refs = ["SRC-NIST-800-63B-AAL3", "SRC-NIST-800-124-R2"]
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.5 Secure authentication"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_171"
+  clause = "03.05.03 Multifactor Authentication"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "dora"
+  clause = "Art. 9(4)(c)"
+  level = "mandatory"
+
+[[controls]]
+id = "SW-MOB-010"
+title = "Enforce Always-On Per-App WireGuard/IKEv2 VPN and Encrypted Private DNS"
+domain = "mobile_endpoints"
+tiers = ["t2_workstation_server"]
+profile = "l2_hardened"
+severity = "high"
+blast_radius = "low"
+effort = "low"
+requires_quorum = false
+anti_lockout = false
+depends_on = []
+workloads_required = ["mobile_android"]
+workloads_excluded = []
+probe_key = "mobile.always_on_vpn_encrypted_dns"
+probe_op = "eq"
+probe_expected = "enforced"
+rationale = "Protects enterprise traffic and DNS lookups from rogue Wi-Fi interception, ISP tracking, and DNS hijacking with fail-closed lockdown."
+attack_primitive = "Public Wi-Fi captive-portal traffic interception and plaintext DNS spoofing on roaming mobile endpoints."
+remediation_summary = "Deploy MDM-managed Always-On Per-App WireGuard or IKEv2 VPN with fail-closed block and Private DNS over TLS/HTTPS (DoT/DoH)."
+artifact_kind = "mobile_mdm"
+artifact_snippet = "{\"mobile\":{\"always_on_vpn\":\"wireguard\",\"vpn_lockdown\":true,\"private_dns_mode\":\"strict_dot\"}}"
+verify_cmd = "Inspect MDM Always-On VPN lockdown and Android Private DNS / iOS NEDNSSettings profile"
+rollback_cmd = "Update VPN gateway endpoints via signed MDM configuration push."
+source_refs = ["SRC-NIST-800-124-R2", "SRC-RFC-7858-DOT"]
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.20 Networks security"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_800_171"
+  clause = "03.13.08 Data in Transit Protection"
+  level = "mandatory"

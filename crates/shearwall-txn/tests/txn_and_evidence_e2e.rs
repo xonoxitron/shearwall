@@ -239,7 +239,42 @@ fn full_solver_to_transaction_commit_tamper_and_rollback_pipeline() {
     );
     assert!(matches!(err, Err(TxnError::QuorumRequired { .. })));
 
-    // 2-of-2 verified seal + confirmed SSH canary with authorized_keys succeeds!
+    // P0-2 fail-closed check: self-signed valid seal WITHOUT trusted_quorum_keys MUST be rejected!
+    let valid_seal_untrusted = IntentSeal::create_signed(
+        pb_b3.clone(),
+        vec![String::from("SW-MAC-013")],
+        2,
+        2,
+        1_700_050_005,
+        "Self-signed without truststore",
+        &[("ops-1", &q1), ("sec-2", &q2)],
+    )
+    .unwrap();
+    assert_eq!(valid_seal_untrusted.schema_version, "intentseal/v1");
+    let untrusted_err = TransactionEngine::commit_transaction(
+        &pb,
+        &root.0,
+        &journal.0,
+        &CommitOptions {
+            ssh_canary: SshCanaryConfig {
+                confirm_canary: true,
+                authorized_keys_rel_path: Some(String::from("root/.ssh/authorized_keys")),
+                backup_ssh_port: Some(2222),
+                recovery_window_secs: Some(90),
+            },
+            intent_seal: Some(valid_seal_untrusted),
+            trusted_quorum_keys: None,
+            allow_insecure_dev_quorum: false,
+            ..CommitOptions::default()
+        },
+        &txn_key,
+    );
+    assert!(matches!(
+        untrusted_err,
+        Err(TxnError::QuorumRequired { .. })
+    ));
+
+    // 2-of-2 verified seal + trusted_quorum_keys + confirmed SSH canary with authorized_keys succeeds!
     let valid_seal = IntentSeal::create_signed(
         pb_b3,
         vec![String::from("SW-MAC-013")],
@@ -270,6 +305,7 @@ fn full_solver_to_transaction_commit_tamper_and_rollback_pipeline() {
         &txn_key,
     )
     .unwrap();
+    assert_eq!(receipt.quorum_trust_mode.as_deref(), Some("trusted_keyset"));
 
     TransactionEngine::verify_receipt(&receipt, Some(&txn_key.verifying_key())).unwrap();
 

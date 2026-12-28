@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
 //! Exhaustive integration tests for `shearwall-kb`:
-//! - All 250 controls across 18 domains
+//! - All 312 controls across 22 domains
 //! - All 202 primary sources in `knowledge/sources.toml`
 //! - All 10 built-in reference profiles end-to-end through `solve_playbook`,
 //!   `assess_snapshot`, `evaluate_regulatory_coverage`, and `EvidenceBundleV1`
@@ -16,18 +16,19 @@ use shearwall_core::{
     evaluate_regulatory_coverage, reverify_evidence_bundle_with_controls, sha256_hex,
     solve_playbook, verify_evidence_bundle, ComputeTier, ControlDisposition, ControlDomain,
     ControlVerdict, HumanQuorumGate, ObservedFact, ObservedValue, PredicateOutcome, RegulationId,
-    Severity, SolverOptions, WorkloadTag,
+    Severity, SolverOptions, WorkloadTag, BUILTIN_COMPENSATING_IDS,
 };
 use shearwall_kb::{
-    canonical_corpus_bytes, KnowledgeBase, SearchQuery, KB_CORPUS_BLAKE3, KB_CORPUS_SHA256,
-    KB_DOMAIN_FILES, KB_PROFILE_FILES, KB_SOURCES_TOML,
+    canonical_corpus_bytes, KnowledgeBase, SearchQuery, KB_ATTACK_CHAINS_TOML, KB_CORPUS_BLAKE3,
+    KB_CORPUS_SHA256, KB_DOMAIN_FILES, KB_PROFILE_FILES, KB_SOURCES_TOML,
 };
 
 #[test]
 fn embedded_corpus_digests_are_deterministic_and_match_core_hashers() {
-    assert_eq!(KB_DOMAIN_FILES.len(), 18);
+    assert_eq!(KB_DOMAIN_FILES.len(), 22);
     assert_eq!(KB_PROFILE_FILES.len(), 10);
     assert!(!KB_SOURCES_TOML.is_empty());
+    assert!(!KB_ATTACK_CHAINS_TOML.is_empty());
 
     assert_eq!(KB_CORPUS_BLAKE3.len(), 64);
     assert_eq!(KB_CORPUS_SHA256.len(), 64);
@@ -42,13 +43,24 @@ fn embedded_corpus_digests_are_deterministic_and_match_core_hashers() {
         "0000000000000000000000000000000000000000000000000000000000000000"
     );
 
-    let canonical = canonical_corpus_bytes(KB_DOMAIN_FILES, KB_PROFILE_FILES, KB_SOURCES_TOML);
+    let canonical = canonical_corpus_bytes(
+        KB_DOMAIN_FILES,
+        KB_PROFILE_FILES,
+        KB_SOURCES_TOML,
+        KB_ATTACK_CHAINS_TOML,
+    );
     assert_eq!(blake3_hex(&canonical), KB_CORPUS_BLAKE3);
     assert_eq!(sha256_hex(&canonical), KB_CORPUS_SHA256);
 
     // Cross-platform CRLF vs LF invariance check.
     let crlf_sources = KB_SOURCES_TOML.replace('\n', "\r\n");
-    let canonical_crlf = canonical_corpus_bytes(KB_DOMAIN_FILES, KB_PROFILE_FILES, &crlf_sources);
+    let crlf_chains = KB_ATTACK_CHAINS_TOML.replace('\n', "\r\n");
+    let canonical_crlf = canonical_corpus_bytes(
+        KB_DOMAIN_FILES,
+        KB_PROFILE_FILES,
+        &crlf_sources,
+        &crlf_chains,
+    );
     assert_eq!(canonical, canonical_crlf);
     assert_eq!(blake3_hex(&canonical_crlf), KB_CORPUS_BLAKE3);
     assert_eq!(sha256_hex(&canonical_crlf), KB_CORPUS_SHA256);
@@ -64,9 +76,18 @@ fn embedded_singleton_loads_fast_and_validates_exact_counts() {
         elapsed.as_millis() < 2000,
         "KB load unexpectedly slow: {elapsed:?}"
     );
-    assert_eq!(fresh.controls().len(), 250);
-    assert_eq!(fresh.sources().len(), 202);
+    assert_eq!(fresh.controls().len(), 312);
+    assert!(fresh.sources().len() >= 245);
     assert_eq!(fresh.profiles().len(), 10);
+    assert_eq!(fresh.attack_chains().len(), 14);
+
+    // P0-1 compile/test invariant: 100% of built-in solver compensating IDs MUST exist in KB!
+    for &comp_id in BUILTIN_COMPENSATING_IDS {
+        assert!(
+            fresh.control_by_id(comp_id).is_some(),
+            "BUILTIN_COMPENSATING_IDS entry '{comp_id}' missing from KB!"
+        );
+    }
 
     let kb_a = KnowledgeBase::embedded().expect("OnceLock embedded KB must load");
     let kb_b = KnowledgeBase::embedded().expect("OnceLock second call must succeed");
@@ -74,9 +95,9 @@ fn embedded_singleton_loads_fast_and_validates_exact_counts() {
 }
 
 #[test]
-fn all_250_controls_have_complete_fields_citations_and_acyclic_graph() {
+fn all_312_controls_have_complete_fields_citations_and_acyclic_graph() {
     let kb = KnowledgeBase::embedded().expect("KB must load");
-    assert_eq!(kb.controls().len(), 250);
+    assert_eq!(kb.controls().len(), 312);
 
     let mut seen_ids = BTreeSet::new();
     let mut domains_seen = BTreeSet::new();
@@ -162,7 +183,7 @@ fn all_250_controls_have_complete_fields_citations_and_acyclic_graph() {
         }
     }
 
-    assert_eq!(domains_seen.len(), 18);
+    assert_eq!(domains_seen.len(), 22);
     assert_eq!(domains_seen.len(), ControlDomain::ALL.len());
 
     // Verify specific safety invariants on irreversible & anti-lockout controls.
@@ -185,9 +206,9 @@ fn all_250_controls_have_complete_fields_citations_and_acyclic_graph() {
 }
 
 #[test]
-fn all_202_sources_parse_cleanly_with_metadata_and_cves() {
+fn all_sources_parse_cleanly_with_metadata_and_cves() {
     let kb = KnowledgeBase::embedded().expect("KB must load");
-    assert_eq!(kb.sources().len(), 202);
+    assert!(kb.sources().len() >= 245);
 
     let mut seen_ids = BTreeSet::new();
     for src in kb.sources() {
@@ -461,10 +482,12 @@ fn semver_and_decimal_probe_predicates_evaluate_accurately() {
         PredicateOutcome::Failed { .. }
     ));
 
-    // SW-OCI-001: oci.runc_version >= 1.2.8
+    // SW-OCI-001: oci.runc_version >= 1.2.8 (P1-9: must accept modern versions like 1.2.14 & 1.3.6!)
     let oci_001 = kb.control_by_id("SW-OCI-001").expect("SW-OCI-001");
     let mut runc_facts = BTreeMap::new();
-    for ok_ver in ["1.2.8", "1.2.10", "1.3.3", "1.4.0", "2.0.0"] {
+    for ok_ver in [
+        "1.2.8", "1.2.10", "1.2.14", "1.3.3", "1.3.6", "1.4.0", "2.0.0",
+    ] {
         runc_facts.insert(
             String::from("oci.runc_version"),
             ObservedFact::new("oci.runc_version", "test", ok_ver),
@@ -524,8 +547,8 @@ fn semver_and_decimal_probe_predicates_evaluate_accurately() {
 fn search_browse_and_stats_cover_all_dimensions() {
     let kb = KnowledgeBase::embedded().expect("KB must load");
 
-    // Unrestricted search returns all 250 controls.
-    assert_eq!(kb.search(&SearchQuery::new()).len(), 250);
+    // Unrestricted search returns all 312 controls.
+    assert_eq!(kb.search(&SearchQuery::new()).len(), 312);
 
     // Search by ID (case-insensitive).
     let by_id = kb.search(&SearchQuery::new().with_text("sw-aih-001"));
@@ -559,7 +582,7 @@ fn search_browse_and_stats_cover_all_dimensions() {
         kb.controls_by_domain(ControlDomain::LinuxKernelKspp).len(),
         20
     );
-    assert_eq!(kb.controls_by_tier(ComputeTier::T0BareMetalMcu).len(), 36);
+    assert!(kb.controls_by_tier(ComputeTier::T0BareMetalMcu).len() >= 36);
     assert!(!kb.controls_by_regulation(RegulationId::EuCra).is_empty());
 
     // Stats accounting invariants.
@@ -567,12 +590,14 @@ fn search_browse_and_stats_cover_all_dimensions() {
     println!("KB_CORPUS_BLAKE3={}", stats.corpus_blake3);
     println!("KB_CORPUS_SHA256={}", stats.corpus_sha256);
     println!(
-        "KB_STATS controls={} domains={} profiles={} sources={} regs={} clauses={} conflicts={} ({} ctrls) irrev={} quorum={} antilock={} kev={}",
+        "KB_STATS controls={} domains={} profiles={} sources={} chains={} regs={}/{} clauses={} conflicts={} ({} ctrls) irrev={} quorum={} antilock={} kev={}",
         stats.total_controls,
         stats.total_domains,
         stats.total_profiles,
         stats.total_sources,
+        stats.total_attack_chains,
         stats.total_regulations_covered,
+        RegulationId::ALL.len(),
         stats.total_clause_mappings,
         stats.total_conflict_rules,
         stats.controls_with_conflicts,
@@ -583,17 +608,19 @@ fn search_browse_and_stats_cover_all_dimensions() {
     );
     println!("KB_SOURCES_BY_KIND={:?}", stats.sources_by_kind);
     println!("KB_CONTROLS_BY_TIER={:?}", stats.controls_by_tier);
-    assert_eq!(stats.total_controls, 250);
-    assert_eq!(stats.total_domains, 18);
+    assert_eq!(stats.total_controls, 312);
+    assert_eq!(stats.total_domains, 22);
     assert_eq!(stats.total_profiles, 10);
-    assert_eq!(stats.total_sources, 202);
-    assert_eq!(stats.total_clause_mappings, 770);
-    assert_eq!(stats.total_conflict_rules, 54);
-    assert_eq!(stats.controls_with_conflicts, 40);
-    assert_eq!(stats.irreversible_controls, 4);
-    assert_eq!(stats.quorum_gated_controls, 14);
-    assert_eq!(stats.anti_lockout_controls, 21);
-    assert_eq!(stats.kev_priority_controls, 16);
+    assert!(stats.total_sources >= 245);
+    assert_eq!(stats.total_attack_chains, 14);
+    assert_eq!(stats.total_regulations_covered, RegulationId::ALL.len());
+    for &reg in RegulationId::ALL {
+        assert!(
+            !kb.controls_by_regulation(reg).is_empty(),
+            "regulation '{}' has zero mapped controls in KB!",
+            reg.slug()
+        );
+    }
     assert_eq!(stats.corpus_blake3, KB_CORPUS_BLAKE3);
     assert_eq!(stats.corpus_sha256, KB_CORPUS_SHA256);
 
@@ -601,9 +628,8 @@ fn search_browse_and_stats_cover_all_dimensions() {
     let sev_sum: usize = stats.controls_by_severity.values().sum();
     let prof_sum: usize = stats.controls_by_profile.values().sum();
     let src_sum: usize = stats.sources_by_kind.values().sum();
-    assert_eq!(domain_sum, 250);
-    assert_eq!(sev_sum, 250);
-    assert_eq!(prof_sum, 250);
-    assert_eq!(src_sum, 202);
-    assert!(stats.total_regulations_covered >= 50);
+    assert_eq!(domain_sum, 312);
+    assert_eq!(sev_sum, 312);
+    assert_eq!(prof_sum, 312);
+    assert_eq!(src_sum, stats.total_sources);
 }

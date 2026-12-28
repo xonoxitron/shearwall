@@ -48,6 +48,11 @@ source_refs = ["SRC-VANHOEF-DRAGONBLOOD", "SRC-VANHOEF-KRACK", "SRC-ESP-IDF-SEC"
   clause = "Provision 5.5-1"
   level = "mandatory"
 
+  [[controls.regulations]]
+  id = "nist_ir_8425"
+  clause = "Data Protection (Wireless)"
+  level = "mandatory"
+
 [[controls]]
 id = "SW-IOT-002"
 title = "Mandate 802.11w Protected Management Frames (PMF Required)"
@@ -95,6 +100,11 @@ source_refs = ["SRC-VANHOEF-KRACK", "SRC-VANHOEF-DRAGONBLOOD", "SRC-ESP-IDF-SEC"
   id = "mitre_d3fend"
   clause = "Harden"
   level = "recommended"
+
+  [[controls.regulations]]
+  id = "nist_ir_8425"
+  clause = "Interface Access Control (PMF)"
+  level = "mandatory"
 
 [[controls]]
 id = "SW-IOT-003"
@@ -313,6 +323,11 @@ source_refs = ["SRC-RFC-8446-TLS13", "SRC-ZIMPERIUM-FREERTOS", "SRC-BSI-TR-02102
   clause = "BSI TR-02102-2 §3.3"
   level = "mandatory"
 
+  [[controls.regulations]]
+  id = "nist_ir_8425"
+  clause = "Data Protection (TLS 1.3)"
+  level = "mandatory"
+
 [[controls]]
 id = "SW-IOT-008"
 title = "Enforce SPKI Certificate Pinning and Strict Verification for Outbound TLS"
@@ -354,6 +369,11 @@ source_refs = ["SRC-OWASP-IOT", "SRC-RFC-8446-TLS13", "SRC-ETSI-EN-303-645"]
   clause = "ISVS-C2 TLS Validation"
   level = "mandatory"
 
+  [[controls.regulations]]
+  id = "nist_ir_8425"
+  clause = "Data Protection (Peer Auth)"
+  level = "mandatory"
+
 [[controls]]
 id = "SW-IOT-009"
 title = "Disable Plaintext HTTP Fallback and Serve Embedded Admin UI Over HTTPS Only"
@@ -393,6 +413,11 @@ source_refs = ["SRC-OWASP-IOT", "SRC-EU-CRA", "SRC-EN-18031"]
   [[controls.regulations]]
   id = "etsi_en_303_645"
   clause = "Provision 5.5-1"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_ir_8425"
+  clause = "Interface Access Control (HTTPS)"
   level = "mandatory"
 
 [[controls]]
@@ -482,6 +507,11 @@ source_refs = ["SRC-OWASP-IOT", "SRC-ETSI-EN-303-645", "SRC-UK-PSTI", "SRC-EU-CR
   clause = "Schedule 1 §1 Universal Default Passwords"
   level = "mandatory"
 
+  [[controls.regulations]]
+  id = "nist_ir_8425"
+  clause = "Product Configuration (Unique Creds)"
+  level = "mandatory"
+
 [[controls]]
 id = "SW-IOT-012"
 title = "Enforce CSRF Tokens, SameSite=Strict Cookies and Strict Body/Header Caps"
@@ -521,6 +551,11 @@ source_refs = ["SRC-OWASP-IOT", "SRC-ESP-IDF-SEC"]
   [[controls.regulations]]
   id = "en_18031"
   clause = "EN 18031-1 §6.2.1 (ACM)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_ir_8425"
+  clause = "Interface Access Control (CSRF/Caps)"
   level = "mandatory"
 
 [[controls]]

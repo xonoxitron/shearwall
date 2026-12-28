@@ -28,6 +28,8 @@ pub const BRIDGE_PAYLOAD_SCHEMA_VERSION: &str = "shearwall.bridge/v1";
 pub enum BridgeCollectorKind {
     /// Pure POSIX `/bin/sh` read-only collector for Alpine, BusyBox, Debian, RHEL, Yocto, and OpenWrt.
     PosixSh,
+    /// Read-only macOS `/bin/sh` collector (SIP, FileVault, ALF, Gatekeeper, Santa/MDM, SSH).
+    MacOsSh,
     /// Read-only Windows PowerShell collector for Windows Server, AD, and endpoints.
     PowerShell,
     /// Freestanding C99 compile-time and runtime telemetry header (`shearwall_mcu_probe.h`)
@@ -99,6 +101,7 @@ struct BridgePayloadV1 {
 pub fn emit_bridge_collector(kind: BridgeCollectorKind) -> String {
     match kind {
         BridgeCollectorKind::PosixSh => POSIX_SH_COLLECTOR.to_string(),
+        BridgeCollectorKind::MacOsSh => MACOS_SH_COLLECTOR.to_string(),
         BridgeCollectorKind::PowerShell => POWERSHELL_COLLECTOR.to_string(),
         BridgeCollectorKind::McuC99Header => MCU_C99_HEADER_COLLECTOR.to_string(),
     }
@@ -347,7 +350,66 @@ emit_fact "sysctl.kernel.randomize_va_space" "$ASLR"
 emit_fact "sshd.permit_root_login" "$PERMIT_ROOT"
 emit_fact "sshd.password_authentication" "$PW_AUTH"
 
+if [ -r /etc/nftables.conf ] && grep -qi 'policy drop' /etc/nftables.conf 2>/dev/null; then
+    emit_fact "firewall.nftables_ingress_drop" "drop"
+fi
+if [ -r /etc/audit/rules.d/99-shearwall.rules ] || [ -r /etc/audit/audit.rules ]; then
+    if grep -qE '^-e 2' /etc/audit/rules.d/*.rules /etc/audit/audit.rules 2>/dev/null; then
+        emit_fact "auditd.immutable_mode" "2"
+    fi
+fi
+
 printf '}}\n'
+"#;
+
+const MACOS_SH_COLLECTOR: &str = r#"#!/bin/sh
+# SHEARWALL Zero-Install macOS Read-Only Target Collector (shearwall.bridge/v1)
+# Strictly read-only, pure POSIX sh + native macOS tools, zero network calls.
+set -eu
+
+json_escape() {
+    printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g' | tr '\n' ' '
+}
+
+NOW="$(date -u +%s 2>/dev/null || printf '0')"
+ARCH="$(uname -m 2>/dev/null || printf 'arm64')"
+VER="$(sw_vers -productVersion 2>/dev/null || printf 'unknown')"
+RAW_HOST="$(scutil --get ComputerName 2>/dev/null || hostname 2>/dev/null || printf 'macos-host')"
+HOST_HASH="$(printf '%s' "$RAW_HOST" | (shasum -a 256 2>/dev/null || cksum) | cut -c1-12)"
+
+SIP="disabled"
+if csrutil status 2>/dev/null | grep -qi 'enabled'; then
+    SIP="enabled"
+fi
+GATEKEEPER="disabled"
+if spctl --status 2>/dev/null | grep -qi 'assessments enabled'; then
+    GATEKEEPER="enabled"
+fi
+SIP_SSV="disabled"
+if [ "$SIP" = "enabled" ] && [ "$GATEKEEPER" = "enabled" ]; then
+    SIP_SSV="enabled"
+fi
+
+FV="disabled"
+if fdesetup status 2>/dev/null | grep -qi 'FileVault is On'; then
+    FV="enabled"
+fi
+ALF="disabled"
+if /usr/libexec/ApplicationFirewall/socketfilterfw --getglobalstate 2>/dev/null | grep -qi 'enabled'; then
+    ALF="enabled"
+fi
+FV_ALF="disabled"
+if [ "$FV" = "enabled" ] && [ "$ALF" = "enabled" ]; then
+    FV_ALF="enabled_stealth"
+fi
+
+SANTA_MDM="unverified"
+if [ -x /usr/local/bin/santactl ] && profiles status -type enrollment 2>/dev/null | grep -qi 'MDM enrollment: Yes'; then
+    SANTA_MDM="enforced"
+fi
+
+printf '{"schema_version":"shearwall.bridge/v1","collector":"shearwall-bridge-macos-sh","captured_at_unix":%s,"tier":"t2-workstation-server","os":"macos","arch":"%s","distro_or_rtos":"macos-%s","host_label":"host-%s","facts":{"macos.sip_ssv_amfi_gatekeeper":"%s","macos.filevault_and_alf":"%s","macos.santa_and_tcc_mdm":"%s"}}\n' \
+    "$NOW" "$(json_escape "$ARCH")" "$(json_escape "$VER")" "$(json_escape "$HOST_HASH")" "$SIP_SSV" "$FV_ALF" "$SANTA_MDM"
 "#;
 
 const POWERSHELL_COLLECTOR: &str = r#"# SHEARWALL Zero-Install PowerShell Read-Only Target Collector (shearwall.bridge/v1)
@@ -399,6 +461,14 @@ if ($smbSign -and $lmLevel -ge 5) {
     $facts['windows.smb_ldap_epa_ntlm'] = 'signed_epa_ntlm_restricted'
 } else {
     $facts['windows.smb_ldap_epa_ntlm'] = 'unsigned_or_permissive'
+}
+
+# WDAC / Code Integrity & Driver Blocklist
+$ci = Get-CimInstance -Namespace 'root\Microsoft\Windows\DeviceGuard' -ClassName 'Win32_DeviceGuard'
+if ($ci -and $ci.CodeIntegrityPolicyEnforcementStatus -eq 2) {
+    $facts['windows.wdac_and_driver_blocklist'] = 'enforced'
+} else {
+    $facts['windows.wdac_and_driver_blocklist'] = 'audit_or_off'
 }
 
 $payload = [ordered]@{
@@ -490,6 +560,30 @@ typedef void (*shearwall_write_fn)(const char *text, void *ctx);
 #define SW_WIFI_PMF "optional_or_disabled"
 #endif
 
+#if defined(CONFIG_ESP_RNG_HEALTH_CHECK) || defined(CONFIG_ENTROPY_GENERATOR)
+#define SW_MCU_TRNG "enabled"
+#else
+#define SW_MCU_TRNG "unverified"
+#endif
+
+#if defined(CONFIG_BOOTLOADER_APP_ANTI_ROLLBACK) || defined(CONFIG_MCUBOOT_DOWNGRADE_PREVENTION)
+#define SW_MCU_ANTI_ROLLBACK "enabled"
+#else
+#define SW_MCU_ANTI_ROLLBACK "disabled"
+#endif
+
+#if defined(CONFIG_ESP_TASK_WDT_EN) || defined(CONFIG_WATCHDOG)
+#define SW_MCU_WDT "enabled_panic_reset"
+#else
+#define SW_MCU_WDT "disabled"
+#endif
+
+#if defined(SW_FI_REDUNDANT_CHECKS) || defined(SHEARWALL_GLITCH_CHECK_TRUE)
+#define SW_MCU_FI "enabled"
+#else
+#define SW_MCU_FI "disabled"
+#endif
+
 #ifndef SW_MCU_ARCH_STR
 #if defined(__XTENSA__)
 #define SW_MCU_ARCH_STR "xtensa"
@@ -527,6 +621,10 @@ static inline void shearwall_mcu_emit_snapshot(
     write_fn("\"mcu.flash_encryption_mode\":\"" SW_MCU_FLASH_ENC "\",", ctx);
     write_fn("\"mcu.debug_interface_lock\":\"" SW_MCU_DEBUG_LOCK "\",", ctx);
     write_fn("\"mcu.mpu_wx_guard\":\"" SW_MCU_MPU_WX "\",", ctx);
+    write_fn("\"mcu.hw_trng_health_test\":\"" SW_MCU_TRNG "\",", ctx);
+    write_fn("\"mcu.hw_anti_rollback\":\"" SW_MCU_ANTI_ROLLBACK "\",", ctx);
+    write_fn("\"mcu.hw_watchdog\":\"" SW_MCU_WDT "\",", ctx);
+    write_fn("\"mcu.fi_redundant_checks\":\"" SW_MCU_FI "\",", ctx);
     write_fn("\"lwip.trng_tcp_isn\":\"" SW_LWIP_TRNG_ISN "\",", ctx);
     write_fn("\"lwip.ip_reassembly\":\"" SW_LWIP_IP_REASM "\",", ctx);
     write_fn("\"mbedtls.tls13_aead_bounded\":\"" SW_MBEDTLS_TLS13 "\",", ctx);
@@ -547,11 +645,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn emits_all_three_bridge_collectors_cleanly() {
+    fn emits_all_four_bridge_collectors_cleanly() {
         let sh = emit_bridge_collector(BridgeCollectorKind::PosixSh);
         assert!(sh.starts_with("#!/bin/sh"));
         assert!(sh.contains("shearwall.bridge/v1"));
         assert!(!sh.contains("bash"));
+
+        let mac = emit_bridge_collector(BridgeCollectorKind::MacOsSh);
+        assert!(mac.starts_with("#!/bin/sh"));
+        assert!(mac.contains("csrutil status"));
+        assert!(mac.contains("fdesetup status"));
+        assert!(mac.contains("shearwall.bridge/v1"));
 
         let ps = emit_bridge_collector(BridgeCollectorKind::PowerShell);
         assert!(ps.contains("Win32_DeviceGuard"));

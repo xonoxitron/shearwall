@@ -58,6 +58,16 @@ source_refs = ["SRC-LIMITEDRESULTS-ESP32", "SRC-ESP-IDF-SEC", "SRC-PSA-ROT", "SR
   clause = "IEC 62443-4-2 CR 3.4"
   level = "mandatory"
 
+  [[controls.regulations]]
+  id = "nist_ir_8425"
+  clause = "Software Update & Product Configuration"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.9 Configuration management"
+  level = "mandatory"
+
 [[controls]]
 id = "SW-MCU-002"
 title = "Enable AES-XTS Flash Encryption in Release Mode"
@@ -111,6 +121,16 @@ source_refs = ["SRC-LIMITEDRESULTS-ESP32", "SRC-ESP-IDF-SEC", "SRC-PSA-ROT"]
   clause = "Art. 32(1)(a)"
   level = "mandatory"
 
+  [[controls.regulations]]
+  id = "nist_ir_8425"
+  clause = "Data Protection"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "iso27002"
+  clause = "8.24 Use of cryptography"
+  level = "mandatory"
+
 [[controls]]
 id = "SW-MCU-003"
 title = "Permanently Lock Out JTAG, SWD and UART Bootloader Debug Ports"
@@ -162,6 +182,11 @@ source_refs = ["SRC-OBERMAIER-STM32", "SRC-LIMITEDRESULTS-ESP32", "SRC-ESP-IDF-S
   [[controls.regulations]]
   id = "iso_21434"
   clause = "Clause 10.4.2 Production Debug Lock"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_ir_8425"
+  clause = "Interface Access Control"
   level = "mandatory"
 
 [[controls]]
@@ -304,6 +329,11 @@ source_refs = ["SRC-MCUBOOT-SPEC", "SRC-NIST-IR-8259", "SRC-EU-CRA"]
   clause = "Schedule 1 §3 Security Updates"
   level = "mandatory"
 
+  [[controls.regulations]]
+  id = "nist_ir_8425"
+  clause = "Software Update"
+  level = "mandatory"
+
 [[controls]]
 id = "SW-MCU-007"
 title = "Enable Hardware Monotonic Anti-Rollback Counters"
@@ -343,6 +373,11 @@ source_refs = ["SRC-MCUBOOT-SPEC", "SRC-ESP-IDF-SEC", "SRC-EU-CRA"]
   [[controls.regulations]]
   id = "psa_certified"
   clause = "PSA-RoT L2 Anti-Rollback"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_ir_8425"
+  clause = "Software Update Anti-Rollback"
   level = "mandatory"
 
 [[controls]]
@@ -584,6 +619,11 @@ source_refs = ["SRC-ESP-IDF-SEC", "SRC-PSA-ROT", "SRC-ETSI-EN-303-645"]
   [[controls.regulations]]
   id = "eu_cra"
   clause = "Annex I Part I §2(f)"
+  level = "mandatory"
+
+  [[controls.regulations]]
+  id = "nist_ir_8425"
+  clause = "Data Protection (Credential Storage)"
   level = "mandatory"
 
 [[controls]]

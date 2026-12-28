@@ -8,21 +8,22 @@ use std::collections::BTreeMap;
 use serde_json::Value;
 use shearwall_core::{
     assess_snapshot, canonical_json, diff_snapshots, reverify_evidence_bundle_with_controls,
-    verify_evidence_bundle, Architecture, BlastRadius, CollectorMetadata, ComputeTier, Control,
-    ControlDomain, EvidenceBundleV1, ExecutionPhase, FootprintPredicate, HardeningProfile,
+    simulate_attack_paths, verify_evidence_bundle, Architecture, AttackChainSpec, AttackSimOptions,
+    AttackStage, BlastRadius, CollectorMetadata, ComputeTier, Control, ControlDomain,
+    EvidenceBundleV1, ExecutionPhase, FootprintPredicate, HardeningProfile,
     HardwareSecuritySignals, HumanQuorumGate, NetworkExposure, ObservedFact, ObservedValue, OsKind,
     ProbeMode, ProbePredicate, ProductProvenance, RedactionManifest, RegulationId, RegulatoryRef,
     RemediationArtifact, ResourceBudget, SafetyConstraints, Severity, SiliconRot, SolverOptions,
-    SourceKind, SourceRef, SystemFootprint, SystemSnapshot, TeeKind, WorkloadTag,
+    SourceKind, SourceRef, StageCondition, SystemFootprint, SystemSnapshot, TeeKind, WorkloadTag,
 };
 use shearwall_emit::{
-    emit_agent_report_json, emit_ansi_terminal_report, emit_artifact, emit_dashboard_html,
-    emit_diff_ansi, emit_diff_json, emit_diff_markdown, emit_dossier_html, emit_esp_sdkconfig,
-    emit_evidence_bundle_json, emit_kubernetes_manifest, emit_lwip_opts_h, emit_mbedtls_config_h,
-    emit_mcu_hardening_policy_h, emit_nftables_rules, emit_oscal_112, emit_redfish_slurm_conf,
-    emit_rtm_csv, emit_rtm_json, emit_sarif_210, emit_sshd_config, emit_suite_policies,
-    emit_sysctl_conf, emit_systemd_drop_in, emit_terraform_hcl, emit_zephyr_prj_conf, EmitContext,
-    EmitError, EmitTarget,
+    emit_agent_report_json, emit_ansi_terminal_report, emit_artifact, emit_attack_sim_html,
+    emit_attack_sim_json, emit_dashboard_html, emit_diff_ansi, emit_diff_json, emit_diff_markdown,
+    emit_dossier_html, emit_esp_sdkconfig, emit_evidence_bundle_json, emit_kubernetes_manifest,
+    emit_lwip_opts_h, emit_mbedtls_config_h, emit_mcu_hardening_policy_h, emit_nftables_rules,
+    emit_oscal_112, emit_redfish_slurm_conf, emit_rtm_csv, emit_rtm_json, emit_sarif_210,
+    emit_sshd_config, emit_suite_policies, emit_sysctl_conf, emit_systemd_drop_in,
+    emit_terraform_hcl, emit_zephyr_prj_conf, EmitContext, EmitError, EmitTarget,
 };
 
 fn sample_source(id: &str, title: &str, year: u16, cve: Option<&str>) -> SourceRef {
@@ -721,21 +722,67 @@ fn make_t5_frontier_snapshot() -> SystemSnapshot {
     .expect("snapshot seals cleanly")
 }
 
+fn sample_attack_chains() -> Vec<AttackChainSpec> {
+    vec![AttackChainSpec {
+        id: String::from("ATK-TEST-01"),
+        name: String::from("SSH Brute-Force -> Unbound LLM Exfiltration"),
+        summary: String::from("Test multi-step chain across AUTH-001 and AI-001."),
+        applicable_tiers: vec![ComputeTier::T0BareMetalMcu, ComputeTier::T4AiAgentMcpHost],
+        severity: Severity::Critical,
+        risk_bps: 9_000,
+        cisa_kev: true,
+        cve_refs: vec![String::from("CVE-2023-48795")],
+        stages: vec![
+            AttackStage {
+                stage_id: String::from("S1"),
+                order: 1,
+                title: String::from("SSH Password Brute-Force"),
+                technique_id: String::from("T1110"),
+                exploit_primitive: String::from("PasswordAuthentication yes"),
+                open_if: StageCondition::AnyUnmitigated {
+                    controls: vec![String::from("AUTH-001")],
+                },
+                cut_controls: vec![String::from("AUTH-001")],
+            },
+            AttackStage {
+                stage_id: String::from("S2"),
+                order: 2,
+                title: String::from("Unauthenticated Local LLM Pivot"),
+                technique_id: String::from("AML.T0051"),
+                exploit_primitive: String::from("0.0.0.0:11434 exposed"),
+                open_if: StageCondition::AnyUnmitigated {
+                    controls: vec![String::from("APP-001")],
+                },
+                cut_controls: vec![String::from("APP-001")],
+            },
+        ],
+        terminal_impact: String::from("Host & LLM prompt exfiltration"),
+    }]
+}
+
 #[test]
 fn all_emit_targets_roundtrip_slugs_and_are_deterministic_and_emdash_free() {
     let controls = build_multi_tier_catalog();
+    let chains = sample_attack_chains();
     let base_snap = make_t4_k8s_ai_snapshot(false, false, false, false);
     let curr_snap = make_t4_k8s_ai_snapshot(true, true, false, false);
     let opts = SolverOptions::default();
 
     let assessment = assess_snapshot(&curr_snap, &controls, &opts).expect("assess");
     let diff = diff_snapshots(&base_snap, &curr_snap, &controls, &opts).expect("diff");
+    let sim = simulate_attack_paths(
+        &assessment,
+        &controls,
+        &chains,
+        &AttackSimOptions::default(),
+    );
 
     let ctx = EmitContext::new(&curr_snap, &assessment, &controls)
         .with_kb_corpus_blake3("deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef")
-        .with_diff(&diff);
+        .with_diff(&diff)
+        .with_attack_sim(&sim);
 
-    assert_eq!(EmitTarget::ALL.len(), 33);
+    assert_eq!(EmitTarget::ALL.len(), 35);
 
     for &target in EmitTarget::ALL {
         assert_eq!(EmitTarget::from_slug(target.slug()).expect("slug"), target);
@@ -837,7 +884,10 @@ fn tier0_mcu_emitters_enforce_silicon_rtos_and_sram_constraints() {
     assert!(pol.content.contains("SHEARWALL_GLITCH_CHECK_TRUE"));
     assert!(pol
         .content
-        .contains("SHEARWALL_HTTP_MAX_BODY_BYTES      4096U"));
+        .contains("HTTPD_MAX_BODY_BYTES               4096U"));
+    assert!(pol
+        .content
+        .contains("SHEARWALL_HTTP_MAX_BODY_BYTES      HTTPD_MAX_BODY_BYTES"));
     assert!(pol.content.contains("SHEARWALL_SECURITY_HEADERS"));
 }
 
@@ -938,29 +988,44 @@ fn tiers_1_to_5_emitters_reflect_conflict_dag_and_frontier_requirements() {
         .content
         .contains("FIPS 140-3 Level 3 HSM"));
 
-    // 16. SuitePolicies: 4 companion files tailored to T5 Frontier Farm
+    // 16. SuitePolicies: 4 live-verified companion files tailored to T5 Frontier Farm
     let suite = emit_suite_policies(&t5_ctx).expect("suite");
     assert_eq!(suite.companion_files.len(), 4);
     assert!(suite
         .file("caplock.toml")
         .expect("caplock")
         .content
-        .contains("airgapped_deny_all"));
+        .contains("schema = \"caplock.policy/v1\""));
     assert!(suite
         .file("bulkhead-hardening.toml")
         .expect("bulkhead")
         .content
-        .contains("frontier_rt9_weight_vault"));
+        .contains("[daemon]"));
+    assert!(suite
+        .file("bulkhead-hardening.toml")
+        .expect("bulkhead")
+        .content
+        .contains("mode = \"enforce\""));
     assert!(suite
         .file("caisson-guard.csn")
         .expect("caisson")
         .content
-        .contains("max_wasm_bytes = 65536"));
+        .contains("guard \"shearwall-ingress-http-guard\""));
     assert!(suite
         .file("ironforge.toml")
         .expect("ironforge")
         .content
-        .contains("require_40char_action_sha_pins = true"));
+        .contains("schema_version = 1"));
+    assert!(suite
+        .file("ironforge.toml")
+        .expect("ironforge")
+        .content
+        .contains("[cleanroom]"));
+    assert!(suite
+        .file("ironforge.toml")
+        .expect("ironforge")
+        .content
+        .contains("[pkggate]"));
 }
 
 #[test]
@@ -1276,19 +1341,24 @@ fn ansible_cloudinit_dockerfile_markdown_and_agent_kit_emitters_validate_cleanly
     assert!(skill.content.starts_with("---\nname: shearwall-harden-t4"));
     assert!(skill.content.contains("verify-evidence"));
 
-    // SuitePolicies on T4 AI/MCP host includes LLM broker and JSON-RPC Caisson guard
+    // SuitePolicies on T4 AI/MCP host includes Caplock MCP routes + Caisson guard + companion declassifier
     let suite_t4 = emit_suite_policies(&ctx).expect("suite t4");
     assert!(suite_t4
         .file("caplock.toml")
         .expect("caplock")
         .content
-        .contains("[llm_mcp_broker]"));
+        .contains("[upstreams.mcp_routes]"));
     assert!(suite_t4
         .file("caisson-guard.csn")
         .expect("caisson")
         .content
-        .contains("mcp-jsonrpc-2.0-strict"));
-    assert_eq!(suite_t4.all_files().len(), 4);
+        .contains("guard \"shearwall-ingress-http-guard\""));
+    assert!(suite_t4
+        .file("caisson-declassifier.csn")
+        .expect("caisson declassifier")
+        .content
+        .contains("declassifier \"shearwall-mcp-c7-declassifier\""));
+    assert_eq!(suite_t4.all_files().len(), 5);
     assert_eq!(docker.all_files().len(), 1);
 }
 
@@ -1321,13 +1391,13 @@ fn footprint_branch_variations_adapt_efuses_riscv_non_k8s_and_non_jit_units() {
     let zephyr = emit_zephyr_prj_conf(&t0_ctx).expect("zephyr riscv");
     assert!(zephyr.content.contains("CONFIG_RISCV_PMP=y"));
 
-    // SuitePolicies on T0 generates mcu-http1-strict Caisson spec
+    // SuitePolicies on T0 generates shearwall-mcu-http1-guard Caisson spec
     let t0_suite = emit_suite_policies(&t0_ctx).expect("suite t0");
     assert!(t0_suite
         .file("caisson-guard.csn")
         .expect("caisson")
         .content
-        .contains("mcu-http1-strict"));
+        .contains("guard \"shearwall-mcu-http1-guard\""));
 
     // Plain T2 Linux server (non-K8s, non-JIT, air-gapped, custom service name)
     let mut fp = SystemFootprint::new(
@@ -1475,5 +1545,51 @@ fn deep_schema_invariants_priority_ordering_and_signed_dossier_bundle() {
     let pol = emit_mcu_hardening_policy_h(&big_ctx).expect("policy.h");
     assert!(pol
         .content
-        .contains("SHEARWALL_HTTP_MAX_BODY_BYTES      16384U"));
+        .contains("HTTPD_MAX_BODY_BYTES               16384U"));
+    assert!(pol
+        .content
+        .contains("SHEARWALL_HTTP_MAX_BODY_BYTES      HTTPD_MAX_BODY_BYTES"));
+}
+
+#[test]
+fn attack_sim_html_and_redacted_nftables_cidr_behave_safely() {
+    let controls = build_multi_tier_catalog();
+    let chains = sample_attack_chains();
+    let mut snap = make_t4_k8s_ai_snapshot(true, true, false, false);
+    // P1-1: simulate redacted SSH CIDR placeholder
+    snap.footprint.constraints.active_ssh_cidr = Some(String::from("<redacted:ip>"));
+    snap.seal().expect("seal");
+
+    let assess = assess_snapshot(&snap, &controls, &SolverOptions::default()).expect("assess");
+    let sim = simulate_attack_paths(&assess, &controls, &chains, &AttackSimOptions::default());
+    assert_eq!(sim.reachable_chains_count, 1);
+
+    let ctx_no_sim = EmitContext::new(&snap, &assess, &controls);
+    assert!(matches!(
+        emit_artifact(EmitTarget::AttackSimHtml, &ctx_no_sim),
+        Err(EmitError::MissingRequiredContext {
+            target: "attack-sim-html",
+            field: "attack_sim"
+        })
+    ));
+
+    let nft = emit_nftables_rules(&ctx_no_sim).expect("nft");
+    assert!(nft.content.contains("define SSH_ADMIN_CIDR = 10.0.0.0/8"));
+    assert!(!nft.content.contains("define SSH_ADMIN_CIDR = <redacted"));
+    assert!(!nft.warnings.is_empty());
+
+    let ctx = ctx_no_sim.with_attack_sim(&sim);
+    let html = emit_attack_sim_html(&ctx, &sim).expect("attack sim html");
+    let lower = html.content.to_ascii_lowercase();
+    assert!(!lower.contains("<script"));
+    assert!(!lower.contains("http://"));
+    assert!(!lower.contains("https://"));
+    assert!(html.content.contains("<svg"));
+    assert!(html.content.contains("ATK-TEST-01"));
+    assert!(html.content.contains("CISA KEV"));
+
+    let json = emit_attack_sim_json(&sim).expect("attack sim json");
+    let val: Value = serde_json::from_str(&json.content).expect("valid attack sim json");
+    assert_eq!(val["schema_version"], "shearwall.attack-sim/v1");
+    assert_eq!(val["reachable_chains_count"], 1);
 }

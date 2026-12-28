@@ -1,0 +1,3 @@
+config defaults
+  option input 'DROP'
+  option forward 'DROP'

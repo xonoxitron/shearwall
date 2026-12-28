@@ -112,7 +112,7 @@ fn run_profile_demo(
     for step in &baseline_report.playbook.steps {
         if let Some(meta) = kb.control_metadata(&step.control_id) {
             if !meta.probe_key.is_empty() && !meta.probe_expected.is_empty() {
-                let val = parse_demo_expected_value(&meta.probe_expected);
+                let val = parse_demo_expected_value(&meta.probe_op, &meta.probe_expected);
                 hardened_snap.insert_fact(ObservedFact::new(
                     meta.probe_key.clone(),
                     format!("hardened:{profile_id}"),
@@ -160,8 +160,37 @@ fn run_profile_demo(
     })
 }
 
-fn parse_demo_expected_value(raw: &str) -> ObservedValue {
+/// P1-10: Synthesizes a compliant fact value matching `probe_op` (`in_set`, `contains_all`,
+/// `gte`, `lte`, `eq`, etc.) so both T0 and T5 hardened showcase scenarios hit true 100.00% A+.
+fn parse_demo_expected_value(probe_op: &str, raw: &str) -> ObservedValue {
+    let op = probe_op.trim().to_ascii_lowercase();
     let trimmed = raw.trim();
+
+    if matches!(op.as_str(), "in_set" | "one_of" | "in") {
+        let first = trimmed
+            .split([',', '|'])
+            .map(str::trim)
+            .find(|s| !s.is_empty())
+            .unwrap_or(trimmed);
+        return parse_demo_scalar(first);
+    }
+    if op == "contains_all" {
+        let items: Vec<String> = trimmed
+            .split([',', '|'])
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .collect();
+        return ObservedValue::List(items);
+    }
+    if op == "lte" && trimmed.contains('.') {
+        if let Ok(f) = trimmed.parse::<f64>() {
+            return ObservedValue::Int(f.floor() as i64);
+        }
+    }
+    parse_demo_scalar(trimmed)
+}
+
+fn parse_demo_scalar(trimmed: &str) -> ObservedValue {
     if trimmed.eq_ignore_ascii_case("true") {
         ObservedValue::Bool(true)
     } else if trimmed.eq_ignore_ascii_case("false") {

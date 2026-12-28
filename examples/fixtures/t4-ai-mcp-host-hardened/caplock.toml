@@ -1,0 +1,10 @@
+schema = "caplock.policy/v1"
+[proxy]
+mode = "enforce"
+canonicalize_llm_tool_ipc = true
+[upstreams]
+allow_forward_proxy = false
+[taint]
+include_secure_defaults = true
+[[taint.declassifiers]]
+id = "c7"

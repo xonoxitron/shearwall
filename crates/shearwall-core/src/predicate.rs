@@ -47,6 +47,17 @@ pub enum ProbePredicate {
         /// Maximum inclusive numeric threshold.
         value: i64,
     },
+    /// Semantic version fact is greater than or equal to `(major, minor, patch)`.
+    SemverGte {
+        /// Fact key to inspect.
+        key: String,
+        /// Minimum inclusive major version.
+        major: u32,
+        /// Minimum inclusive minor version.
+        minor: u32,
+        /// Minimum inclusive patch version.
+        patch: u32,
+    },
     /// String or list fact contains `needle`.
     Contains {
         /// Fact key to inspect.
@@ -204,6 +215,52 @@ fn merge_unique_keys(target: &mut Vec<String>, keys: &[String]) {
     }
 }
 
+/// Parses a leading or embedded semantic version triple (`major.minor[.patch]`) ignoring
+/// leading prefixes like `"v"` or `"OpenSSH_"` and trailing distro suffixes like `"p1+deb12u1"` or `"-rc1"`.
+#[must_use]
+pub fn parse_semver_tuple(raw: &str) -> Option<(u32, u32, u32)> {
+    let bytes = raw.trim().as_bytes();
+    let start = bytes.iter().position(u8::is_ascii_digit)?;
+    let slice = &raw.trim()[start..];
+
+    let mut nums = [0u32; 3];
+    let mut count = 0usize;
+    let mut cur = 0u32;
+    let mut has_digit = false;
+
+    for b in slice.bytes() {
+        if b.is_ascii_digit() {
+            cur = cur.checked_mul(10)?.checked_add(u32::from(b - b'0'))?;
+            has_digit = true;
+        } else if b == b'.' && has_digit && count < 2 {
+            nums[count] = cur;
+            count += 1;
+            cur = 0;
+            has_digit = false;
+        } else {
+            break;
+        }
+    }
+
+    if has_digit {
+        nums[count] = cur;
+        count += 1;
+    }
+
+    // Require at least major.minor (2 numeric components) so arbitrary integers aren't misread
+    // unless packed integer format (major*1_000_000 + minor*1_000 + patch) was explicitly supplied.
+    if count >= 2 {
+        Some((nums[0], nums[1], nums[2]))
+    } else if count == 1 && nums[0] >= 1_000_000 {
+        let major = nums[0] / 1_000_000;
+        let minor = (nums[0] % 1_000_000) / 1_000;
+        let patch = nums[0] % 1_000;
+        Some((major, minor, patch))
+    } else {
+        None
+    }
+}
+
 /// Evaluates a [`ProbePredicate`] deterministically against a snapshot fact map.
 #[must_use]
 pub fn evaluate_probe_predicate(
@@ -288,6 +345,44 @@ pub fn evaluate_probe_predicate(
                     ),
                 },
             },
+            None => PredicateOutcome::MissingEvidence {
+                missing_keys: vec![key.clone()],
+                detail: format!("fact '{key}' not present in snapshot"),
+            },
+        },
+        ProbePredicate::SemverGte {
+            key,
+            major,
+            minor,
+            patch,
+        } => match fact_value(facts, key) {
+            Some(obs) => {
+                let text = obs.display_value();
+                match parse_semver_tuple(&text) {
+                    Some(obs_ver) if obs_ver >= (*major, *minor, *patch) => {
+                        PredicateOutcome::Matched {
+                            checked_keys: vec![key.clone()],
+                            detail: format!(
+                                "{key} == '{text}' ({}.{}.{} >= {major}.{minor}.{patch})",
+                                obs_ver.0, obs_ver.1, obs_ver.2
+                            ),
+                        }
+                    }
+                    Some(obs_ver) => PredicateOutcome::Failed {
+                        checked_keys: vec![key.clone()],
+                        detail: format!(
+                            "{key} observed '{text}' ({}.{}.{}), expected >= {major}.{minor}.{patch}",
+                            obs_ver.0, obs_ver.1, obs_ver.2
+                        ),
+                    },
+                    None => PredicateOutcome::Failed {
+                        checked_keys: vec![key.clone()],
+                        detail: format!(
+                            "{key} value '{text}' is not a valid semver (expected >= {major}.{minor}.{patch})"
+                        ),
+                    },
+                }
+            }
             None => PredicateOutcome::MissingEvidence {
                 missing_keys: vec![key.clone()],
                 detail: format!("fact '{key}' not present in snapshot"),

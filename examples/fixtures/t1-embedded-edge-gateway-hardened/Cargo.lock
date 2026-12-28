@@ -1,0 +1,4 @@
+version = 4
+[[package]]
+name = "edge-gw-hardened"
+version = "2.0.0"

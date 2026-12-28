@@ -11,6 +11,7 @@
 extern crate alloc;
 
 pub mod assessment;
+pub mod attack_sim;
 pub mod canonical;
 pub mod control;
 pub mod diff;
@@ -27,6 +28,11 @@ pub use assessment::{
     ControlAssessment, ControlVerdict, CoverageStatus, DomainScore, MissingClause, PostureGrade,
     RegulationVerdict, RegulatoryCoverageMatrix, RemediationAction, RtmRow,
 };
+pub use attack_sim::{
+    build_metamorph_targets, simulate_attack_paths, AttackChainSpec, AttackSimOptions,
+    AttackSimReport, AttackStage, EvaluatedChain, EvaluatedStage, MetamorphChainTarget,
+    MetamorphTargetExport, MinCutAction, MinCutSolution, StageCondition, StepwiseRoiPoint,
+};
 pub use canonical::{blake3_hex, canonical_json, domain_digest, sha256_hex, DualDigest};
 pub use control::{ConflictAction, ConflictRule, Control, JustificationEntry, RemediationArtifact};
 pub use diff::{diff_assessments, diff_snapshots, FootprintDelta, RegulatoryDelta, SnapshotDiff};
@@ -38,7 +44,7 @@ pub use evidence::{
 };
 pub use predicate::{
     describe_footprint_predicate, evaluate_footprint_predicate, evaluate_probe_predicate,
-    FootprintPredicate, PredicateOutcome, ProbePredicate,
+    parse_semver_tuple, FootprintPredicate, PredicateOutcome, ProbePredicate,
 };
 pub use regulations::{
     parse_regulation_filter, RegulationId, RegulationMetadata, RegulatoryRef,
@@ -49,8 +55,11 @@ pub use snapshot::{
     ObservedValue, OsKind, ProbeMode, ProductProvenance, RedactionManifest, SafetyConstraints,
     SiliconRot, SystemFootprint, SystemSnapshot, TeeKind, SNAPSHOT_SCHEMA_VERSION,
 };
-pub use solver::{solve_playbook, HardeningPlaybook, PlaybookStep, SolverOptions};
+pub use solver::{
+    solve_playbook, HardeningPlaybook, PlaybookStep, SolverOptions, BUILTIN_COMPENSATING_IDS,
+};
 pub use taxonomy::{
-    BlastRadius, BlastRadiusLevel, ComputeTier, ControlDisposition, ControlDomain, ExecutionPhase,
-    HardeningProfile, HumanQuorumGate, ResidualRisk, ResourceBudget, Severity, WorkloadTag,
+    ArtifactFormat, BlastRadius, BlastRadiusLevel, ComputeTier, ControlDisposition, ControlDomain,
+    ExecutionPhase, HardeningProfile, HumanQuorumGate, ResidualRisk, ResourceBudget, Severity,
+    WorkloadTag,
 };

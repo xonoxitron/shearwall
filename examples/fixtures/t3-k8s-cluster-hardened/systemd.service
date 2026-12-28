@@ -1,0 +1,20 @@
+[Unit]
+Description=Hardened Production Service
+
+[Service]
+ExecStart=/usr/local/bin/app --listen 127.0.0.1:8080
+NoNewPrivileges=yes
+DynamicUser=yes
+ProtectSystem=strict
+PrivateTmp=yes
+ProtectHome=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+RestrictNamespaces=yes
+MemoryDenyWriteExecute=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged
+SystemCallArchitectures=native
