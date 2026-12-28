@@ -140,7 +140,7 @@ Designed to run directly on a target host (as the standalone `shearwall-bridge` 
 - **Tier 1-2 OS:** `sysctl`, `sshd`, `systemd`, `nftables`, `ansible`, `cloud-init`
 - **Tier 3 Cloud/K8s:** `k8s` (PSS Restricted `Namespace`, `NetworkPolicy`, `securityContext`), `dockerfile`, `terraform`
 - **Tier 5 Frontier:** `redfish` (OpenBMC/iDRAC/iLO JSON + SPDM checklist), `slurm` (`slurm-shearwall.conf`, `cgroup.conf`, GPU HBM scrub `epilog.sh`, InfiniBand `partitions.conf`)
-- **9-Pillar Suite:** `suite` (`caplock.toml`, `bulkhead-hardening.toml`, `ironforge.toml`, `caisson-guard.csn`)
+- **8-Pillar Suite:** `suite` (`caplock.toml`, `bulkhead-hardening.toml`, `ironforge.toml`, `caisson-guard.csn`)
 - **Human & Archival Technical Assurance:** `markdown` (`AUDIT_REPORT.md`, `HARDENING_PLAN.md`), `html` (zero-JS Dark/Light Interactive HTML+SVG Dashboard), `dossier-html` (print-ready `@media print` air-gapped Technical Assurance Dossier with provenance, Merkle chain, Clause RTM, Justification Ledger, Conflict DAG SVG, and temporal diff proof), `rtm-csv`, `rtm-json`
 - **AI-Agent & Enterprise Compliance:** `agent-json` (`agent-report.json`), `agent-kit` (`AGENTS.md`, `SKILL.md`, `llms.txt`), `sarif` (OASIS SARIF 2.1.0), `oscal` (NIST OSCAL 1.1.2 Assessment Results), `evidence-bundle` (`shearwall.evidence-bundle/v1`)
 
@@ -166,17 +166,16 @@ Pure `std::io` synchronous stdio JSON-RPC 2.0 server (dual NDJSON + LSP `Content
 
 ---
 
-## 6. Unified 9-Pillar `xonoxitron` Cybersecurity Suite
+## 6. Unified 8-Pillar `xonoxitron` Cybersecurity Suite
 
-**`🧱 SHEARWALL`** (Pillar 5) provides the Silicon-to-Supercluster hardening substrate, read-only probe, target regulatory bridge, and global compliance oracle beneath all 8 sibling pillars:
+**`🧱 SHEARWALL`** (Pillar 5) provides the Silicon-to-Supercluster hardening substrate, read-only probe, target regulatory bridge, and global compliance oracle beneath all 7 sibling pillars:
 
 ```mermaid
 flowchart TB
-    subgraph AI_OFF["Local AI Substrate, Offline Intel, Disclosure & Authorized Offense (Outside Zero-LLM Defense TCB)"]
-        AS["0A ⚡ ASMIE (v0.4.1, MIT) - Bare-Metal Assembly/C99 LLM (2.9KB MCU to 671B MoE)"]
+    subgraph AI_OFF["Local AI Substrate, Offline Intel & Authorized Offense (Outside Zero-LLM Defense TCB)"]
+        AS["0A ⚡ ASMIE (v0.5.0, MIT) - Bare-Metal Assembly/C99 LLM (2.9 KB MCU to 671B MoE)"]
         BS["0B 🎯 BORESIGHT (v0.6.0, MIT) - Offline Threat Intel, Int8 Vectors & SARIF Enricher"]
         MM["0C 💀 METAMORPH (v3.2.0, Apache-2.0) - Autonomous Zero-Day Research & PoV Factory"]
-        BRS["0D 🛡️ BOUNTY-REPORT-STUDIO (v1.3.0) - Zero-Dep Bug Bounty & Disclosure Workbench"]
     end
 
     subgraph BUILD["Pre-Deploy Build & Out-of-Band LangSec Foundry (0 Runtime LLMs)"]
@@ -206,7 +205,6 @@ flowchart TB
     SW -->|"eBPF-Safe KSPP Flags & bulkhead-hardening.toml"| BH
     SW -->|"T4 Landlock/seccomp/Loopback Sandbox Profile"| AS
     SW -->|"SARIF 2.1.0 Host Posture Findings"| BS
-    SW -->|"SARIF 2.1.0 Redacted Disclosure Intake"| BRS
     MM -->|"Stage 9 Purple-Team ATT&CK / SARIF Mitigations"| SW
     CS -->|"Signed .bee & C7 WASI"| BH
     CS -->|"Signed C7 WASI"| CL
@@ -222,5 +220,5 @@ SHEARWALL explicitly refuses to expand into:
 - An autonomous runtime EDR/eBPF kill switch (belongs in `⚓ BULKHEAD`).
 - An L7 MCP/LLM HTTP proxy or credential broker (belongs in `🔐 CAPLOCK`).
 - A live compiler/Wasm shield foundry (belongs in `🏗️ CAISSON`).
-- A vulnerability disclosure / bug bounty authoring workbench (belongs in `🛡️ BOUNTY-REPORT-STUDIO`).
+- A vulnerability disclosure / bug bounty authoring workbench (belongs in standalone `🛡️ BOUNTY-REPORT-STUDIO`, an independent SARIF 2.1.0 consumer outside the 8-pillar suite).
 - A legal-advice engine replacing qualified counsel; SHEARWALL delivers deterministic technical control mapping, verifiable clause traceability, and cryptographic engineering evidence.

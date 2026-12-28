@@ -36,7 +36,7 @@
   <a href="#architecture"><strong>Architecture</strong></a> ·
   <a href="#mcp-2025-06-18-and-ai-agent-integration"><strong>MCP &amp; AI Agents</strong></a> ·
   <a href="#measured-release-benchmarks-and-verification-v010"><strong>Benchmarks</strong></a> ·
-  <a href="#unified-9-pillar-xonoxitron-cybersecurity-suite"><strong>9-Pillar Suite</strong></a> ·
+  <a href="#unified-8-pillar-xonoxitron-cybersecurity-suite"><strong>8-Pillar Suite</strong></a> ·
   <a href="docs/DREAM_TEAM_PLAYBOOKS.md"><strong>Dream Team Playbooks</strong></a> ·
   <a href="docs/BRAND_AND_SEO.md"><strong>Brand &amp; SEO</strong></a> ·
   <a href="llms.txt"><strong><code>llms.txt</code></strong></a>
@@ -288,23 +288,22 @@ Verified on `linux/x86_64` (`--release --locked`, thin LTO, stripped):
 
 ---
 
-## Unified 9-Pillar `xonoxitron` Cybersecurity Suite
+## Unified 8-Pillar `xonoxitron` Cybersecurity Suite
 
-**`🧱 SHEARWALL`** is Pillar 5 of Matteo Pisani's (`@xonoxitron`) Unified 9-Pillar Cybersecurity Suite. Every pillar runs 100% standalone on Day 1 with zero functional overlap:
+**`🧱 SHEARWALL`** is Pillar 5 of Matteo Pisani's (`@xonoxitron`) Unified 8-Pillar Cybersecurity Suite. Every pillar runs 100% standalone on Day 1 with zero functional overlap:
 
-| Pillar | Emoji & Repository | Role in the Unified Suite |
-| :-: | :--- | :--- |
-| **0A** | ⚡ [`xonoxitron/asmie`](https://github.com/xonoxitron/asmie) | Bare-metal Assembly/C99 local LLM substrate (`2.9 KiB` MCU to `671B` MoE); hardened by SHEARWALL T4 Landlock/seccomp profiles |
-| **0B** | 🎯 [`xonoxitron/boresight`](https://github.com/xonoxitron/boresight) | Offline threat intel, Int8 vectors & SARIF/SBOM enricher; enriches SHEARWALL SARIF 2.1.0 posture findings with KEV/EPSS |
-| **0C** | 💀 [`xonoxitron/metamorph`](https://github.com/xonoxitron/metamorph) | Authorized autonomous zero-day research & PoV factory; feeds Stage 9 purple-team ATT&CK/SARIF primitives into defensive synthesis |
-| **0D** | 🛡️ [`xonoxitron/bounty-report-studio`](https://github.com/xonoxitron/bounty-report-studio) | Zero-dep offline Bug Bounty & Vulnerability Disclosure Workbench (`v1.3.0`); ingests SHEARWALL SARIF 2.1.0 findings into redacted disclosure drafts |
-| **1** | 🔥 [`xonoxitron/ironforge`](https://github.com/xonoxitron/ironforge) | Pre-deploy CI/build verifier (`context.lock`, Datalog `SBM/v1`, `ProofLock`, `BuildTrustBundle/v1`, `IntentSeal/v1`) |
-| **2** | 🏗️ [`xonoxitron/caisson`](https://github.com/xonoxitron/caisson) | Split-plane dual-lineage LangSec foundry compiling signed `.bee` CVE shields & C7 zero-import WASI declassifiers |
-| **3** | 🔐 [`xonoxitron/caplock`](https://github.com/xonoxitron/caplock) | Cross-OS L7 Biscuit capability, `FIDES` `(C,I)` taint & keyless LLM/MCP proxy consuming SHEARWALL `caplock.toml` |
-| **4** | ⚓ [`xonoxitron/bulkhead`](https://github.com/xonoxitron/bulkhead) | Linux eBPF CO-RE flight recorder & Dinic min-cut containment preserved by SHEARWALL's Conflict DAG (`CAP_BPF` scoping) |
-| **5** | **🧱 [`xonoxitron/shearwall`](https://github.com/xonoxitron/shearwall)** | **Silicon-to-Supercluster dynamic hardening engine, read-only probe, target bridge & 55-regulation oracle** |
+| Pillar | Repository | Emoji | Tag / Release | Role in the Unified Suite |
+| :---: | :--- | :---: | :---: | :--- |
+| `0A` | [`ASMIE`](https://github.com/xonoxitron/asmie) | `⚡` | `v0.5.0` | Bare-metal Assembly/C99 LLM inference engine (2.9 KB MCU to 671B MoE); hardened by SHEARWALL T4 Landlock/seccomp profiles |
+| `0B` | [`BORESIGHT`](https://github.com/xonoxitron/boresight) | `🎯` | `v0.6.0` | Offline threat intelligence, int8 vector search & SARIF enricher; enriches SHEARWALL SARIF 2.1.0 posture findings with KEV/EPSS |
+| `0C` | [`METAMORPH`](https://github.com/xonoxitron/metamorph) | `💀` | `v3.2.0` | Autonomous zero-day research & PoV factory; feeds Stage 9 purple-team ATT&CK/SARIF primitives into defensive synthesis |
+| `1` | [`IRONFORGE`](https://github.com/xonoxitron/ironforge) | `🔥` | `v0.4.0` | Pre-deploy build, TR39/MCP context.lock, Datalog SBM & ProofLock foundry (`BuildTrustBundle/v1`, `IntentSeal/v1`) |
+| `2` | [`CAISSON`](https://github.com/xonoxitron/caisson) | `🏗️` | `v0.1.1` | Watertight LangSec parser & Wasm sandbox foundry (`.bee` & C7 WASI) |
+| `3` | [`CAPLOCK`](https://github.com/xonoxitron/caplock) | `🔐` | `v0.4.0` | Cross-OS L7 Biscuit capability proxy, FIDES taint & keyless LLM/MCP broker consuming SHEARWALL `caplock.toml` |
+| `4` | [`BULKHEAD`](https://github.com/xonoxitron/bulkhead) | `⚓` | `v0.4.0` | Linux eBPF CO-RE flight recorder, Dinic min-cut containment & RAM-KEV preserved by SHEARWALL's Conflict DAG (`CAP_BPF` scoping) |
+| `5` | [**`SHEARWALL`**](https://github.com/xonoxitron/shearwall) *(this repository)* | `🧱` | `v0.1.0` | Silicon-to-Supercluster dynamic hardening engine, live probe & global compliance |
 
-> **Ready-to-Run Cross-Repo Configurations:** See [docs/DREAM_TEAM_PLAYBOOKS.md](docs/DREAM_TEAM_PLAYBOOKS.md) for 6 copy-paste-ready Dream Team playbooks combining all 9 pillars (and high-ROI subsets for AI/MCP workstations, Tier 0 MCU IoT shipping, Red-Team & disclosure pipelines, K8s/Frontier GPU farms, and continuous `shearwall-bridge` compliance loops).
+> **Ready-to-Run Cross-Repo Configurations:** See [docs/DREAM_TEAM_PLAYBOOKS.md](docs/DREAM_TEAM_PLAYBOOKS.md) for 6 copy-paste-ready Dream Team playbooks combining all 8 pillars (and high-ROI subsets for AI/MCP workstations, Tier 0 MCU IoT shipping, Red-Team & disclosure pipelines with optional standalone `🛡️` [`bounty-report-studio`](https://github.com/xonoxitron/bounty-report-studio), K8s/Frontier GPU farms, and continuous `shearwall-bridge` compliance loops).
 
 ---
 

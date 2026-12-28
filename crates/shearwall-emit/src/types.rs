@@ -50,7 +50,7 @@ pub enum EmitTarget {
     TerraformHcl,
     /// 15. Tier 5 Frontier Farm bundle (`redfish_hardening.json`, `slurm_hardening.conf`, `opensm_pkeys.conf`, RAND SL3-SL5).
     RedfishSlurmConf,
-    /// 16. Native 9-pillar `xonoxitron` suite policy bundle (`caplock.toml`, `bulkhead-hardening.toml`, `caisson-guard.csn`, `ironforge.toml`).
+    /// 16. Native 8-pillar `xonoxitron` suite policy bundle (`caplock.toml`, `bulkhead-hardening.toml`, `caisson-guard.csn`, `ironforge.toml`).
     SuitePolicies,
 
     // C1. Human Executive & Engineering Reports + Archival Dossier (17)

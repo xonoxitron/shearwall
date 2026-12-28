@@ -156,6 +156,6 @@ Add SHEARWALL to Claude Code, Cursor, Codex, or Antigravity (see [skills/shearwa
 
 ---
 
-## 7. Next Step: Combine SHEARWALL with the 9-Pillar Dream Team
+## 7. Next Step: Combine SHEARWALL with the 8-Pillar Dream Team
 
-To combine `🧱 SHEARWALL` with `⚡ ASMIE`, `🎯 BORESIGHT`, `💀 METAMORPH`, `🛡️ BOUNTY-REPORT-STUDIO`, `🔥 IRONFORGE`, `🏗️ CAISSON`, `🔐 CAPLOCK`, and `⚓ BULKHEAD` (either the full stack or targeted 3-to-5-tool subsets), see [docs/DREAM_TEAM_PLAYBOOKS.md](DREAM_TEAM_PLAYBOOKS.md).
+To combine `🧱 SHEARWALL` with `⚡ ASMIE`, `🎯 BORESIGHT`, `💀 METAMORPH`, `🔥 IRONFORGE`, `🏗️ CAISSON`, `🔐 CAPLOCK`, and `⚓ BULKHEAD` (either the full 8-pillar stack or targeted 3-to-5-tool subsets, plus optional external SARIF 2.1.0 consumers such as standalone `🛡️ Bounty Report Studio`), see [docs/DREAM_TEAM_PLAYBOOKS.md](DREAM_TEAM_PLAYBOOKS.md).

@@ -1,4 +1,4 @@
-//! Target 16: Native 9-pillar `xonoxitron` suite policy generator.
+//! Target 16: Native 8-pillar `xonoxitron` suite policy generator.
 //! Emits starter `caplock.toml`, `bulkhead-hardening.toml`, `caisson-guard.csn`,
 //! and `ironforge.toml` policies tailored directly to the target `SystemSnapshot`.
 
@@ -10,7 +10,7 @@ use crate::error::EmitError;
 use crate::types::{EmitContext, EmitTarget, EmittedArtifact, EmittedFile};
 use crate::util::{format_unix_iso8601, short_digest};
 
-/// Target 16: Emits tailored starter policies for the `xonoxitron` 9-pillar cybersecurity suite
+/// Target 16: Emits tailored starter policies for the `xonoxitron` 8-pillar cybersecurity suite
 /// (`caplock.toml`, `bulkhead-hardening.toml`, `caisson-guard.csn`, `ironforge.toml`).
 pub fn emit_suite_policies(ctx: &EmitContext<'_>) -> Result<EmittedArtifact, EmitError> {
     let caplock = build_caplock_toml(ctx);
@@ -30,7 +30,7 @@ pub fn emit_suite_policies(ctx: &EmitContext<'_>) -> Result<EmittedArtifact, Emi
     );
     let _ = writeln!(
         bundle,
-        "# SHEARWALL 9-Pillar xonoxitron Suite Policy Bundle"
+        "# SHEARWALL 8-Pillar xonoxitron Suite Policy Bundle"
     );
     let _ = writeln!(
         bundle,

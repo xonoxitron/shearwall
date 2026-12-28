@@ -212,10 +212,10 @@
     <text x="886" y="324" font-family="'JetBrains Mono','Noto Sans Mono','SFMono-Regular','Menlo','Consolas','Liberation Mono','DejaVu Sans Mono',monospace" font-size="9.5" fill="#3D5250">rtm-csv · rtm-json · AUDIT_REPORT.md</text>
     <text x="886" y="341" font-family="'JetBrains Mono','Noto Sans Mono','SFMono-Regular','Menlo','Consolas','Liberation Mono','DejaVu Sans Mono',monospace" font-size="9.4" fill="#516966">NIST OSCAL 1.1.2 · OASIS SARIF 2.1.0</text>
 
-    <!-- Deliverable 3: AI Agents, MCP & 9-Pillar Suite -->
+    <!-- Deliverable 3: AI Agents, MCP & 8-Pillar Suite -->
     <rect x="870" y="372" width="290" height="108" rx="7" fill="#FFFFFF" stroke="#B45309" stroke-opacity="0.55" stroke-width="1.1"/>
     <rect x="870" y="372" width="4" height="108" rx="2" fill="#B45309"/>
-    <text x="886" y="396" font-family="'Inter','SF Pro Display',-apple-system,BlinkMacSystemFont,'Segoe UI','Nimbus Sans','Helvetica Neue','Liberation Sans','Noto Sans',sans-serif" font-size="13.2" font-weight="700" fill="#090E12">AI Agents, MCP &amp; 9-Pillar Suite</text>
+    <text x="886" y="396" font-family="'Inter','SF Pro Display',-apple-system,BlinkMacSystemFont,'Segoe UI','Nimbus Sans','Helvetica Neue','Liberation Sans','Noto Sans',sans-serif" font-size="13.2" font-weight="700" fill="#090E12">AI Agents, MCP &amp; 8-Pillar Suite</text>
     <text x="886" y="415" font-family="'JetBrains Mono','Noto Sans Mono','SFMono-Regular','Menlo','Consolas','Liberation Mono','DejaVu Sans Mono',monospace" font-size="9.6" font-weight="600" fill="#B45309">Stdio MCP 2025-06-18 (16 Tools · 32 Res)</text>
     <text x="886" y="433" font-family="'JetBrains Mono','Noto Sans Mono','SFMono-Regular','Menlo','Consolas','Liberation Mono','DejaVu Sans Mono',monospace" font-size="9.5" fill="#3D5250">agent-report.json · AGENTS/SKILL/llms</text>
     <text x="886" y="450" font-family="'JetBrains Mono','Noto Sans Mono','SFMono-Regular','Menlo','Consolas','Liberation Mono','DejaVu Sans Mono',monospace" font-size="9.5" fill="#3D5250">caplock.toml · bulkhead-hardening.toml</text>

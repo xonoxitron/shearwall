@@ -1,19 +1,18 @@
-# The `xonoxitron` 9-Pillar Dream Team Playbooks
+# The `xonoxitron` 8-Pillar Dream Team Playbooks
 
-> Copy-paste-ready, executable architectures and optimal configurations for combining all **9 `xonoxitron` cybersecurity projects** -- or high-ROI subsets of them -- into a single, offline-first, cryptographically chained defense-and-assurance system.
+> Copy-paste-ready, executable architectures and optimal configurations for combining all **8 `xonoxitron` cybersecurity suite pillars** -- or high-ROI subsets of them -- into a single, offline-first, cryptographically chained defense-and-assurance system.
 
 Every pillar runs **100% standalone on Day 1** with zero functional overlap. When combined over their locked cross-suite wire contracts, they form a closed-loop **Silicon-to-Supercluster Dream Team** where local AI and authorized offensive intelligence remain strictly separated from the **zero-runtime-LLM, `#![forbid(unsafe_code)]` Pure-Rust Defense TCB** (`🔥 IRONFORGE`, `🏗️ CAISSON`, `🔐 CAPLOCK`, `⚓ BULKHEAD`, `🧱 SHEARWALL`).
 
 ---
 
-## 1. Canonical 9-Pillar Roster & Locked Wire Contracts
+## 1. Canonical 8-Pillar Roster & Locked Wire Contracts
 
 | Pillar | Emoji & Project | Release | Trust Zone | Primary Role in the Dream Team |
 | :-: | :--- | :---: | :--- | :--- |
 | **0A** | ⚡ **`ASMIE`** | `v0.5.0` | Outside Zero-LLM TCB | Bare-metal Assembly/C99 local LLM substrate (`2.9 KiB` Cortex-M Nano to `671B` MoE; `9.2 us` 151K BPE, `25 us` XGrammar JSON, zero-malloc hot path) |
 | **0B** | 🎯 **`BORESIGHT`** | `v0.6.0` | Outside Zero-LLM TCB | Offline threat intelligence, `Int8` vector search, KEV/EPSS/Nuclei SARIF enricher & 16-tool read-only MCP server |
 | **0C** | 💀 **`METAMORPH`** | `v3.2.0` | Outside Zero-LLM TCB | Authorized autonomous zero-day research, variant hunting, purple-team validation & PoV seed factory |
-| **0D** | 🛡️ **`BOUNTY-REPORT-STUDIO`** | `v1.3.0` | Outside Zero-LLM TCB | Zero-dep offline Bug Bounty & Vulnerability Disclosure Workbench (`import-sarif`, CVSS v3.1/v4.0, linear-time PII/secret redaction, SHA-256 `manifest`) |
 | **1** | 🔥 **`IRONFORGE`** | `v0.4.0` | **Zero-LLM Pure-Rust TCB** | Pre-deploy CI/CD cleanroom (`context.lock`, TR39 defense, `N`-PR Datalog `SBM/v1`, `ProofLock`, CycloneDX 1.6 SBOM, `BuildTrustBundle/v1`, FROST `IntentSeal/v1`) |
 | **2** | 🏗️ **`CAISSON`** | `v0.1.1` | **Zero-LLM Pure-Rust TCB** | Out-of-band split-plane dual-lineage LangSec foundry forging signed Envoy Proxy-Wasm `.bee` CVE shields & zero-import C7 WASI declassifiers |
 | **3** | 🔐 **`CAPLOCK`** | `v0.4.0` | **Zero-LLM Pure-Rust TCB** | Cross-OS L7 Biscuit capability, `FIDES` `(C,I)` taint isolation, keyless LLM/MCP broker & `<50 ms` `EpochTree` kill |
@@ -24,7 +23,7 @@ Every pillar runs **100% standalone on Day 1** with zero functional overlap. Whe
 
 | Wire / Artifact Contract | Producer(s) -> Consumer(s) | Security Guarantee |
 | :--- | :--- | :--- |
-| **OASIS SARIF 2.1.0** | `🧱 SHEARWALL`, `🔥 IRONFORGE`, `🏗️ CAISSON`, `💀 METAMORPH` -> `🎯 BORESIGHT` (`enrich`), `🛡️ BOUNTY-REPORT-STUDIO` (`import-sarif`), GitHub Code Scanning | Bi-directional finding exchange enriched with offline CISA KEV/EPSS and converted to redacted CVSS v3.1/v4.0 disclosures |
+| **OASIS SARIF 2.1.0** | `🧱 SHEARWALL`, `🔥 IRONFORGE`, `🏗️ CAISSON`, `💀 METAMORPH` -> `🎯 BORESIGHT` (`enrich`), GitHub Code Scanning, & optional external SARIF consumers (e.g., standalone `🛡️ Bounty Report Studio`) | Bi-directional finding exchange enriched with offline CISA KEV/EPSS and portable across standard SARIF 2.1.0 tools |
 | **`IntentSeal/v1`** (`b"intentseal/v1\0"`) | Out-of-Band Human FROST 2-of-3 Quorum -> `🔥 IRONFORGE`, `🏗️ CAISSON`, `🔐 CAPLOCK`, `🧱 SHEARWALL` | Enforces `NO_AI_AUTHORED_SPECS` and gates irreversible silicon/SL5 hardware fuses (`eFuse`, `RDP2`, `TPM2`, vault locks) |
 | **`BuildTrustBundle/v1`** (in-toto DSSE PAE) | `🔥 IRONFORGE` + `🏗️ CAISSON` -> `🔐 CAPLOCK`, `⚓ BULKHEAD`, `🧱 SHEARWALL` | Pins verified MCP tool trees, C7 WASI declassifier BLAKE3 roots, ELF Build-IDs, and SBOM digests |
 | **`16 B` `X-Caplock-Lineage` + `KillSignal/v1`** | `🔐 CAPLOCK` <-> `⚓ BULKHEAD` (UDS NDJSON) | Correlates L7 MCP/LLM taint with kernel eBPF syscalls and triggers `<50 ms` subtree revocation |
@@ -36,18 +35,18 @@ Every pillar runs **100% standalone on Day 1** with zero functional overlap. Whe
 
 | If Your Mission Is... | Recommended Playbook | Pillars Activated |
 | :--- | :--- | :--- |
-| Full enterprise / sovereign defense-in-depth | **Playbook 1** (Full 9-Pillar Stack) | All 9 (`⚡ 🎯 💀 🛡️ 🔥 🏗️ 🔐 ⚓ 🧱`) |
+| Full enterprise / sovereign defense-in-depth | **Playbook 1** (Full 8-Pillar Stack) | All 8 (`⚡ 🎯 💀 🔥 🏗️ 🔐 ⚓ 🧱`) |
 | Securing developer & AI coding / MCP workstations | **Playbook 2** (AI Agent & MCP Fortress) | `🧱` + `🔐` + `⚓` + `⚡` + `🔥` |
 | Shipping a Tier 0 MCU / WiFi IoT product (EU CRA / EN 18031) | **Playbook 3** (MCU Ship-Ready Defense) | `🧱` + `🏗️` + `⚡` (Nano) + `🔥` |
-| Authorized bug bounty, red-teaming & verified disclosure | **Playbook 4** (Red-Team & Disclosure Factory) | `💀` + `🎯` + `⚡` + `🛡️` + `🧱` |
+| Authorized bug bounty, red-teaming & verified disclosure | **Playbook 4** (Red-Team & Disclosure Factory) | `💀` + `🎯` + `⚡` + `🧱` *(+ optional external `🛡️` Bounty Report Studio)* |
 | Production K8s clusters & Frontier AI GPU farms (RAND SL3-SL5) | **Playbook 5** (K8s & Frontier GPU Farm) | `🧱` + `🔥` + `🏗️` + `🔐` + `⚓` |
-| Continuous zero-install regulatory coverage & autonomous remediation | **Playbook 6** (Continuous Bridge & MCP Loop) | `🧱` (`shearwall-bridge`) + `🎯` + `🛡️` |
+| Continuous zero-install regulatory coverage & autonomous remediation | **Playbook 6** (Continuous Bridge & MCP Loop) | `🧱` (`shearwall-bridge`) + `🎯` |
 
 ---
 
-## 2. Playbook 1: The Full 9-Pillar Sovereign Defense Stack (All 9 Together)
+## 2. Playbook 1: The Full 8-Pillar Sovereign Defense Stack (All 8 Together)
 
-**Goal:** Run the complete offline, air-gap-ready defense lifecycle across development, CI/CD, edge/L7/kernel runtime, bare-metal-to-GPU host hardening, threat intelligence, and verified vulnerability disclosure -- with **0 runtime LLMs in the deterministic defense TCB**.
+**Goal:** Run the complete offline, air-gap-ready defense lifecycle across development, CI/CD, edge/L7/kernel runtime, bare-metal-to-GPU host hardening, threat intelligence, and authorized adversary simulation -- with **0 runtime LLMs in the deterministic defense TCB**.
 
 ```mermaid
 flowchart TB
@@ -55,7 +54,6 @@ flowchart TB
         AS["⚡ ASMIE v0.5.0 (Local LLM Sidecar :11434 + Nano MCU)"]
         BS["🎯 BORESIGHT v0.6.0 (Offline CTI, Int8 SIMD, KEV/EPSS Enricher)"]
         MM["💀 METAMORPH v3.2.0 (Authorized Zero-Day & Purple-Team PoVs)"]
-        BRS["🛡️ BOUNTY-REPORT-STUDIO v1.3.0 (Redacted Disclosure & SHA-256 Manifest)"]
     end
 
     subgraph ZONE_BUILD["Pre-Deploy Build & Out-of-Band LangSec Plane (Pure-Rust Safe TCB)"]
@@ -83,7 +81,6 @@ flowchart TB
     MM -->|"Untrusted PoV Seed"| CS
     IF -->|"SARIF 2.1.0"| BS
     SW -->|"SARIF 2.1.0"| BS
-    BS -->|"KEV-Enriched SARIF"| BRS
     BS -->|"KEV Catalog"| BH
 
     SW -->|"caplock.toml / bulkhead-hardening.toml / ironforge.toml / .csn"| CL
@@ -105,20 +102,19 @@ flowchart TB
 | ⚡ `ASMIE` | `threads=<physical_cores>`, `kv_dtype=i8`, `--repack`, `--adaptive-kv`, loopback `:11434` ONLY | Eliminates SMT sibling collapse, zero hot-path `malloc`, `9.2 us` BPE + `25 us` JSON grammar |
 | 🎯 `BORESIGHT` | `BORESIGHT_OFFLINE=1`, `:ro` corpus + separate `BORESIGHT_STATE_DB`, `--fail-on kev` | Strict zero-egress guarantee; sub-4 ms Int8 SIMD enrichment without DB lock contention |
 | 💀 `METAMORPH` | Isolated lab host, `--provider asmie`, `--strict` dossier validation, read-only `prior-art.v1` | Zero cloud prompt leakage; deterministic Stage 9 SARIF output never touches signing keys |
-| 🛡️ `BOUNTY-REPORT-STUDIO` | `bounty-studio import-sarif --redact`, `bounty-studio manifest --attach`, offline `dist/*.html` | Linear-time `O(n)` credential redaction + FIPS 180-4 SHA-256 chain-of-custody |
 | 🔥 `IRONFORGE` | `verify --sarif --sbom-out`, `sbom --deterministic --verify`, `lock --verify`, FROST `IntentSeal/v1` | Blocks Unicode TR39/MCP rug pulls and cumulative `N`-PR privilege escalation before deploy |
 | 🏗️ `CAISSON` | Plane-A Linux `unshare`/`prlimit` jail, `--ttl-days <= 14`, FROST 2-of-3 `IntentSeal/v1` | Zero native FTLC ELFs shipped; `0` WASI imports; `<= 50k` fuel; `8/8` vacuity killer |
 | 🔐 `CAPLOCK` | `--bundle bundle.dsse.json`, Hard Context Split `!(C=SECRET && I=UNTRUSTED)`, keyless broker | LLM/MCP agents never see raw API keys or secrets; C7 WASI declassifiers sanitize external inputs |
 | ⚓ `BULKHEAD` | `--live-proc --ram-kev`, `--max-collateral 0.05`, `shield verify` on `.bee` capsules | Detects live in-RAM KEV libraries, contains breakouts via Dinic min-cut, signs forensic bundles |
 | 🧱 `SHEARWALL` | `shearwall-bridge --json`, `apply --dry-run` default, `diff --fail-on-regression`, `verify-evidence` | Conflict DAG preserves K8s/eBPF/RDMA/MCU budgets while proving `55`-regulation coverage offline (`23.8 ms`) |
 
-### End-to-End 9-Pillar Execution Pipeline
+### End-to-End 8-Pillar Execution Pipeline
 
 ```bash
 set -euo pipefail
 export BORESIGHT_OFFLINE=1
 
-# 1. [SHEARWALL] Probe host/repo, evaluate 35+ regulatory coverage, emit conflict-safe suite configs
+# 1. [SHEARWALL] Probe host/repo, evaluate 55-regulation coverage, emit conflict-safe suite configs
 shearwall-bridge --json > /tmp/bridge-coverage.json
 shearwall probe --out /tmp/host-s0.snap.json
 shearwall audit --snapshot /tmp/host-s0.snap.json --regulation all \
@@ -134,15 +130,12 @@ ironforge sbom --verify /tmp/sbom.cdx.json
 # 3. [CAISSON] Compile & verify starter LangSec guard (.csn emitted by SHEARWALL) under FROST quorum
 caisson verify /tmp/sw-out/caisson-guard.csn --sarif /tmp/caisson.sarif
 
-# 4. [BORESIGHT + BOUNTY-REPORT-STUDIO] Enrich SARIF with offline CISA KEV/EPSS & build redacted disclosure pack
+# 4. [BORESIGHT] Enrich SARIF with offline CISA KEV/EPSS & export offline KEV catalog for BULKHEAD
 boresight enrich /tmp/shearwall.sarif --fail-on kev --sarif-out /tmp/enriched.sarif || true
-bounty-studio import-sarif /tmp/enriched.sarif --all --redact -o /tmp/disclosure-findings.json
-bounty-studio manifest /tmp/disclosure-findings.json --redact -o /tmp/disclosure-manifest.json
-bounty-studio manifest /tmp/disclosure-findings.json --verify /tmp/disclosure-manifest.json
+boresight export --target bulkhead-kev-catalog > /tmp/boresight-kev.json
 
 # 5. [CAPLOCK + BULKHEAD] Validate synthesized runtime policies & KEV-armed eBPF monitoring
 caplock policy validate /tmp/sw-out/caplock.toml
-boresight export --target bulkhead-kev-catalog > /tmp/boresight-kev.json
 bulkhead ram-kev --all --catalog /tmp/boresight-kev.json
 
 # 6. [SHEARWALL] Preview hardening diffs, re-probe after commit, verify zero drift & offline Merkle bundle
@@ -201,10 +194,6 @@ bulkhead watch --live-proc --ram-kev
       "command": "boresight",
       "args": ["mcp-stdio", "--readonly"],
       "env": { "BORESIGHT_OFFLINE": "1" }
-    },
-    "bounty-report-studio": {
-      "command": "bounty-studio-mcp",
-      "args": ["--workspace-dir", "/path/to/workspace"]
     }
   }
 }
@@ -266,11 +255,11 @@ shearwall verify-evidence /tmp/mcu-release-pack/evidence-bundle.json --json
 
 ## 5. Playbook 4: Autonomous Red-Team, Threat Intel & Verified Disclosure Factory
 
-**Subset:** `💀 METAMORPH` + `🎯 BORESIGHT` + `⚡ ASMIE` + `🛡️ BOUNTY-REPORT-STUDIO` + `🧱 SHEARWALL`
+**Suite Subset:** `💀 METAMORPH` + `🎯 BORESIGHT` + `⚡ ASMIE` + `🧱 SHEARWALL` *(optionally paired over standard OASIS SARIF 2.1.0 with standalone `🛡️` [Bounty Report Studio](https://github.com/xonoxitron/bounty-report-studio), an independent disclosure workbench outside the 8-pillar suite)*
 
-**Goal:** Run 100% offline authorized security research and purple-team validation from prior-art intelligence through PoV discovery, CISA KEV/EPSS enrichment, redacted CVSS v4.0 disclosure drafting with cryptographic evidence manifests, and verified defensive hardening closure.
+**Goal:** Run 100% offline authorized security research and purple-team validation from prior-art intelligence through PoV discovery, CISA KEV/EPSS enrichment, optional redacted CVSS v4.0 disclosure drafting with cryptographic evidence manifests, and verified defensive hardening closure.
 
-> **Authorized Use & TCB Boundary Rule:** Operate strictly on targets with explicit written authorization. `METAMORPH`, `BORESIGHT`, `ASMIE`, and `BOUNTY-REPORT-STUDIO` never hold production signing keys and never auto-commit host mutations without deterministic verification and human review.
+> **Authorized Use & TCB Boundary Rule:** Operate strictly on targets with explicit written authorization. `METAMORPH`, `BORESIGHT`, `ASMIE`, and optional external SARIF consumers such as standalone `🛡️ Bounty Report Studio` never hold production signing keys and never auto-commit host mutations without deterministic verification and human review.
 
 ### Executable Red-to-Blue Disclosure & Closure Pipeline
 
@@ -290,7 +279,7 @@ metamorph export /tmp/dossiers/engagement --target ironforge-sarif --out /tmp/me
 # 3. [BORESIGHT] Enrich findings with offline HackerOne precedents, CISA KEV, FIRST EPSS & OWASP/SigmaHQ refs
 boresight enrich /tmp/metamorph-findings.sarif --sarif-out /tmp/enriched-findings.sarif
 
-# 4. [BOUNTY-REPORT-STUDIO] Convert SARIF -> redacted CVSS v3.1/v4.0 disclosure draft + SHA-256 evidence manifest
+# 4. [Optional External SARIF Consumer: Standalone 🛡️ Bounty Report Studio] Convert SARIF -> redacted disclosure + SHA-256 manifest
 bounty-studio import-sarif /tmp/enriched-findings.sarif --all --redact -o /tmp/redacted-report.json
 bounty-studio manifest /tmp/redacted-report.json --attach /tmp/enriched-findings.sarif --redact -o /tmp/evidence-manifest.json
 bounty-studio manifest /tmp/redacted-report.json --verify /tmp/evidence-manifest.json
@@ -349,9 +338,9 @@ shearwall verify-evidence /tmp/t5-pack/evidence-bundle.json --json
 
 ## 7. Playbook 6: Continuous Zero-Install Regulatory Compliance & AI-Agent Remediation Loop
 
-**Subset:** `🧱 SHEARWALL` (`shearwall` + `shearwall-bridge` + `shearwall mcp`) + `🎯 BORESIGHT` + `🛡️ BOUNTY-REPORT-STUDIO`
+**Subset:** `🧱 SHEARWALL` (`shearwall` + `shearwall-bridge` + `shearwall mcp`) + `🎯 BORESIGHT`
 
-**Goal:** Drop **`shearwall-bridge`** onto any target host (or pipe zero-install `sh`/`ps1`/`mcu-c` target collector output) to learn immediately **which of 35+ global regulations are Covered vs Uncovered**, let an autonomous AI agent drive safe `--dry-run` remediation over stdio MCP `2025-06-18`, prove zero regressions via `shearwall diff`, and emit archival, offline-verifiable compliance proof.
+**Goal:** Drop **`shearwall-bridge`** onto any target host (or pipe zero-install `sh`/`ps1`/`mcu-c` target collector output) to learn immediately **which of 55 global regulations are Covered vs Uncovered**, let an autonomous AI agent drive safe `--dry-run` remediation over stdio MCP `2025-06-18`, prove zero regressions via `shearwall diff`, and emit archival, offline-verifiable compliance proof.
 
 ```mermaid
 flowchart LR
@@ -359,14 +348,14 @@ flowchart LR
     BR -->|"2. Sealed snapshot/v1"| MCP["shearwall mcp (assess_snapshot + next_actions + simulate_conflict)"]
     MCP -->|"3. Safe --dry-run Plan"| OP["Human / CI Gate (apply --commit + SSH Canary + Ed25519 Receipt)"]
     OP -->|"4. Re-Probe & Diff"| DIFF["shearwall diff (--fail-on-regression)"]
-    DIFF -->|"5. SARIF + Evidence Bundle"| ENR["🎯 BORESIGHT (KEV/EPSS) & 🛡️ BOUNTY-REPORT-STUDIO (Redacted Pack)"]
+    DIFF -->|"5. SARIF + Evidence Bundle"| ENR["🎯 BORESIGHT (Offline KEV/EPSS Enrichment)"]
     DIFF -->|"6. Offline Merkle Proof"| VFY["shearwall verify-evidence (Zero-JS dossier-html + rtm-csv + OSCAL 1.1.2)"]
 ```
 
 ### Executable Continuous Compliance Loop (CI / Cron / Autonomous Agent)
 
 ```bash
-# Step 1: Drop-in target bridge tells back Covered, PartiallyCovered, Uncovered & N/A across 35+ regulations
+# Step 1: Drop-in target bridge tells back Covered, PartiallyCovered, Uncovered & N/A across 55 regulations
 shearwall-bridge --json > /tmp/coverage-before.json
 
 # Step 2: Capture canonical privacy-redacted baseline snapshot (safe to pass to AI agents or auditors)
@@ -379,9 +368,8 @@ shearwall audit --snapshot /tmp/s0.snap.json --regulation all \
   --oscal /tmp/oscal-before.json
 shearwall export --snapshot /tmp/s0.snap.json --format agent-json --out-dir /tmp/agent-queue
 
-# Step 4: Prioritize actively exploited gaps offline via BORESIGHT & archive any severe internal findings via BOUNTY-REPORT-STUDIO
+# Step 4: Prioritize actively exploited gaps offline via BORESIGHT (standard SARIF 2.1.0 output)
 BORESIGHT_OFFLINE=1 boresight enrich /tmp/gaps.sarif --sarif-out /tmp/gaps-kev.sarif
-bounty-studio import-sarif /tmp/gaps-kev.sarif --all --redact -o /tmp/internal-gaps.json
 
 # Step 5: Preview conflict-adapted plan (--dry-run default), apply approved controls with SSH canary & receipt
 shearwall apply --snapshot /tmp/s0.snap.json --dry-run
@@ -399,8 +387,8 @@ shearwall verify-evidence /tmp/assurance-final/evidence-bundle.json --json
 
 ## 8. Golden Invariants Across Every Dream Team Combination
 
-1. **Keep the Zero-LLM Defense TCB Airtight:** `⚡ ASMIE`, `🎯 BORESIGHT`, `💀 METAMORPH`, and `🛡️ BOUNTY-REPORT-STUDIO` enrich intelligence, draft specifications, and produce redacted disclosures -- they **never** sign `IntentSeal/v1`, bypass `🔥 IRONFORGE` / `🏗️ CAISSON` / `🧱 SHEARWALL` verification gates, or commit irreversible changes without human authority.
-2. **Never Skip Privacy Redaction or `--dry-run`:** Always keep `privacy_redacted: true` in `shearwall.snapshot/v1`, `--redact` in `bounty-studio`, `BORESIGHT_OFFLINE=1` in `boresight`, and `--dry-run` before any live `shearwall apply --commit`.
+1. **Keep the Zero-LLM Defense TCB Airtight:** `⚡ ASMIE`, `🎯 BORESIGHT`, and `💀 METAMORPH` enrich intelligence and draft specifications -- they **never** sign `IntentSeal/v1`, bypass `🔥 IRONFORGE` / `🏗️ CAISSON` / `🧱 SHEARWALL` verification gates, or commit irreversible changes without human authority.
+2. **Never Skip Privacy Redaction or `--dry-run`:** Always keep `privacy_redacted: true` in `shearwall.snapshot/v1`, `BORESIGHT_OFFLINE=1` in `boresight`, and `--dry-run` before any live `shearwall apply --commit`.
 3. **Preserve Cryptographic Continuity End-to-End:** Bind `🔥 IRONFORGE` `sbom.cdx.json` SHA-256 directly into `🧱 SHEARWALL` `--sbom-sha256`, verify `🏗️ CAISSON` `.bee` / C7 manifests in `⚓ BULKHEAD` / `🔐 CAPLOCK`, and validate `🧱 SHEARWALL` `evidence-bundle.json` offline via `verify-evidence` so every link from source commit to hardened target is independently verifiable without cloud trust.
 
 ---

@@ -153,5 +153,5 @@
   <!-- MICRO FOOTER RAIL -->
   <text x="72" y="608" font-family="'JetBrains Mono','Noto Sans Mono','SFMono-Regular','Menlo','Consolas','Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.5" font-weight="600" letter-spacing="0.8" fill="#7A9390">github.com/xonoxitron/shearwall</text>
   <circle cx="734" cy="603.5" r="3.4" fill="#34D399"/>
-  <text x="1208" y="608" text-anchor="end" font-family="'JetBrains Mono','Noto Sans Mono','SFMono-Regular','Menlo','Consolas','Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.2" font-weight="600" letter-spacing="0.9" fill="#9BB2AF">PURE-RUST #![forbid(unsafe_code)] · 9-PILLAR XONOXITRON SUITE</text>
+  <text x="1208" y="608" text-anchor="end" font-family="'JetBrains Mono','Noto Sans Mono','SFMono-Regular','Menlo','Consolas','Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.2" font-weight="600" letter-spacing="0.9" fill="#9BB2AF">PURE-RUST #![forbid(unsafe_code)] · 8-PILLAR XONOXITRON SUITE</text>
 </svg>

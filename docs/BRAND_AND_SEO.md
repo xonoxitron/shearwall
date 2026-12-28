@@ -1,6 +1,6 @@
 # SHEARWALL: Brand Identity, Visual System & GitHub SEO/SEM Playbook
 
-This guide codifies the visual identity, Dark/Light WCAG-verified color system, bespoke vector SVG asset suite (`assets/`), GitHub metadata (`gh repo edit`), cross-repo 9-pillar `xonoxitron` suite positioning, and SEO/SEM strategy for **SHEARWALL** (`v0.1.0`, `https://github.com/xonoxitron/shearwall`).
+This guide codifies the visual identity, Dark/Light WCAG-verified color system, bespoke vector SVG asset suite (`assets/`), GitHub metadata (`gh repo edit`), cross-repo 8-pillar `xonoxitron` suite positioning, and SEO/SEM strategy for **SHEARWALL** (`v0.1.0`, `https://github.com/xonoxitron/shearwall`).
 
 ---
 
@@ -19,7 +19,7 @@ This guide codifies the visual identity, Dark/Light WCAG-verified color system, 
 
 ## 2. Official Dark & Light Color System (WCAG 2.1 AA/AAA Verified)
 
-Unmistakable across all 9 `xonoxitron` pillars, anchored in **Deep Titanium-Obsidian + Shield-Mint / Armored Viridian + Bastion Emerald + Blast-Radius Amber**. Every foreground ink and semantic accent ratio below is mathematically verified for **WCAG 2.1 AA (`>= 4.50:1`)** or **AAA (`>= 7.00:1`)** on both `surface-0` (`bg0`) and `surface-1` (`bg1`):
+Unmistakable across all 8 `xonoxitron` pillars, anchored in **Deep Titanium-Obsidian + Shield-Mint / Armored Viridian + Bastion Emerald + Blast-Radius Amber**. Every foreground ink and semantic accent ratio below is mathematically verified for **WCAG 2.1 AA (`>= 4.50:1`)** or **AAA (`>= 7.00:1`)** on both `surface-0` (`bg0`) and `surface-1` (`bg1`):
 
 | Token | Role | Dark Hex (RGB) | Dark WCAG (`bg0` / `bg1`) | Light Hex (RGB) | Light WCAG (`bg0` / `bg1`) | Usage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
@@ -164,19 +164,20 @@ gh repo edit xonoxitron/shearwall \
 
 ---
 
-## 7. Cross-Repo 9-Pillar `xonoxitron` Suite Visual Harmony
+## 7. Cross-Repo 8-Pillar `xonoxitron` Suite Visual Harmony
 
 | Pillar | Emoji & Repo | Accent Signature | Relationship to SHEARWALL |
 | :-: | :--- | :--- | :--- |
-| **0A** | ⚡ `xonoxitron/asmie` (`v0.4.1`) | Silicon Vermilion `#FF541F` | Bare-metal MCU-to-MoE AI substrate; hardened on T4 hosts by SHEARWALL Landlock/seccomp drop-ins |
+| **0A** | ⚡ `xonoxitron/asmie` (`v0.5.0`) | Silicon Vermilion `#FF541F` | Bare-metal MCU-to-MoE AI substrate; hardened on T4 hosts by SHEARWALL Landlock/seccomp drop-ins |
 | **0B** | 🎯 `xonoxitron/boresight` (`v0.6.0`) | Bore Vermilion `#FF622E` + Emerald `#5EC98B` | Offline threat intel & SARIF enricher; enriches SHEARWALL SARIF 2.1.0 posture findings with KEV/EPSS |
 | **0C** | 💀 `xonoxitron/metamorph` (`v3.2.0`) | Ice Cyan `#67B7D1` | Authorized zero-day research; feeds Stage 9 purple-team ATT&CK/SARIF primitives into defensive synthesis |
-| **0D** | 🛡️ `xonoxitron/bounty-report-studio` (`v1.3.0`) | Studio Slate & Crimson | Zero-dep offline Bug Bounty & Vulnerability Disclosure Workbench; ingests SHEARWALL SARIF 2.1.0 findings into disclosure reports |
 | **1** | 🔥 `xonoxitron/ironforge` (`v0.4.0`) | Molten Orange `#FF5722` | Pre-deploy CI/build gate; exchanges SARIF 2.1.0, `ironforge.toml`, `BuildTrustBundle/v1` & `IntentSeal/v1` |
 | **2** | 🏗️ `xonoxitron/caisson` (`v0.1.1`) | Copper-Brick `#E05A2B` + Wasm Cyan `#22D3EE` | Dual-lineage LangSec Wasm foundry; receives starter `.csn` guards synthesized from exposed T0-T4 probes |
 | **3** | 🔐 `xonoxitron/caplock` (`v0.4.0`) | Electric Cyan `#00E5FF` + Violet `#7C4DFF` | Cross-OS L7 Biscuit/FIDES proxy; receives auto-synthesized `caplock.toml` egress & taint policies |
 | **4** | ⚓ `xonoxitron/bulkhead` (`v0.4.0`) | Naval Amber `#FFB300` + Crimson `#FF3D00` | Linux eBPF CO-RE flight recorder; preserved by SHEARWALL Conflict DAG (`CAP_BPF` scoping) + `bulkhead-hardening.toml` |
 | **5** | **🧱 `xonoxitron/shearwall`** (`v0.1.0`) | **Shield-Mint `#2DD4BF` + Bastion Emerald `#34D399` + Titanium `#94A3B8`** | Silicon-to-Supercluster hardening substrate, read-only probe, target bridge & 55-regulation oracle |
+
+*(Standalone companion outside the 8-pillar suite: `🛡️` [`xonoxitron/bounty-report-studio`](https://github.com/xonoxitron/bounty-report-studio) `v1.3.0`, an independent offline Bug Bounty & Vulnerability Disclosure Workbench that natively ingests SHEARWALL OASIS SARIF 2.1.0 output.)*
 
 ---
 

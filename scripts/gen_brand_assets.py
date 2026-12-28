@@ -527,10 +527,10 @@ def make_architecture(theme: str) -> str:
     <text x="886" y="324" font-family="{FONT_MONO}" font-size="9.5" fill="{p['fg1']}">rtm-csv · rtm-json · AUDIT_REPORT.md</text>
     <text x="886" y="341" font-family="{FONT_MONO}" font-size="9.4" fill="{p['fg2']}">NIST OSCAL 1.1.2 · OASIS SARIF 2.1.0</text>
 
-    <!-- Deliverable 3: AI Agents, MCP & 9-Pillar Suite -->
+    <!-- Deliverable 3: AI Agents, MCP & 8-Pillar Suite -->
     <rect x="870" y="372" width="290" height="108" rx="7" fill="{p['bg0']}" stroke="{p['amber']}" stroke-opacity="0.55" stroke-width="1.1"/>
     <rect x="870" y="372" width="4" height="108" rx="2" fill="{p['amber']}"/>
-    <text x="886" y="396" font-family="{FONT_SANS}" font-size="13.2" font-weight="700" fill="{p['fg0']}">AI Agents, MCP &amp; 9-Pillar Suite</text>
+    <text x="886" y="396" font-family="{FONT_SANS}" font-size="13.2" font-weight="700" fill="{p['fg0']}">AI Agents, MCP &amp; 8-Pillar Suite</text>
     <text x="886" y="415" font-family="{FONT_MONO}" font-size="9.6" font-weight="600" fill="{p['amber']}">Stdio MCP 2025-06-18 (16 Tools · 32 Res)</text>
     <text x="886" y="433" font-family="{FONT_MONO}" font-size="9.5" fill="{p['fg1']}">agent-report.json · AGENTS/SKILL/llms</text>
     <text x="886" y="450" font-family="{FONT_MONO}" font-size="9.5" fill="{p['fg1']}">caplock.toml · bulkhead-hardening.toml</text>
@@ -818,7 +818,7 @@ def make_social_preview() -> str:
   <!-- MICRO FOOTER RAIL -->
   <text x="72" y="608" font-family="{FONT_MONO}" font-size="12.5" font-weight="600" letter-spacing="0.8" fill="{p['fg2']}">github.com/xonoxitron/shearwall</text>
   <circle cx="734" cy="603.5" r="3.4" fill="{p['emerald']}"/>
-  <text x="1208" y="608" text-anchor="end" font-family="{FONT_MONO}" font-size="12.2" font-weight="600" letter-spacing="0.9" fill="{p['fg1']}">PURE-RUST #![forbid(unsafe_code)] · 9-PILLAR XONOXITRON SUITE</text>
+  <text x="1208" y="608" text-anchor="end" font-family="{FONT_MONO}" font-size="12.2" font-weight="600" letter-spacing="0.9" fill="{p['fg1']}">PURE-RUST #![forbid(unsafe_code)] · 8-PILLAR XONOXITRON SUITE</text>
 </svg>
 """
 
