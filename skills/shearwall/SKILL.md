@@ -1,6 +1,6 @@
 ---
 name: shearwall
-description: Operate SHEARWALL v0.2.0 (offline Pure-Rust Silicon-to-Supercluster dynamic hardening engine, #![no_std] Exploit-Chain Kill Graph & Exact Minimum Control Cut via attack-sim, read-only live/offline probe with 100% KB probe_key coverage, shearwall-bridge CI exit-code oracle, #![no_std] Conflict-DAG solver, 312-control / 22-domain / 247-source / 14-chain / 55/55-mapped-regulation KB, 35-target emitter with 4/4 live-verified suite parity, shearwall init CI scaffolder, atomic anti-lockout rollback with trusted-quorum-keys IntentSeal/v1, and zero-dep stdio MCP 2025-06-18 server with 17 tools, 36 resources, and 5 prompts) across T0 bare-metal MCU WiFi servers through T5 frontier AI GPU superclusters.
+description: Operate SHEARWALL v0.2.0 (offline Pure-Rust Silicon-to-Supercluster dynamic hardening engine, #![no_std] Exploit-Chain Kill Graph & Exact Minimum Control Cut via attack-sim, read-only live/offline probe with 100% KB probe_key coverage, shearwall-bridge CI exit-code oracle, #![no_std] Conflict-DAG solver, 312-control / 22-domain / 247-source / 14-chain / 55/55-mapped-regulation KB, 35-target emitter with 4/4 live-verified suite parity, shearwall init CI scaffolder, atomic anti-lockout rollback with trusted-quorum-keys IntentSeal/v1, and zero-dep stdio MCP 2025-11-25 / 2025-06-18 server with 17 tools, 36 resources, and 5 prompts) across T0 bare-metal MCU WiFi servers through T5 frontier AI GPU superclusters.
 ---
 
 # SHEARWALL: Agent Skill Reference (`v0.2.0`)
@@ -21,7 +21,7 @@ Use this skill when probing a live host or offline firmware/IaC directory, compu
 
 ---
 
-## 2. Drop-In Stdio MCP `2025-06-18` Configuration
+## 2. Drop-In Stdio MCP `2025-11-25` / `2025-06-18` Configuration
 
 Works out of the box with **Claude Code**, **Cursor**, **Codex**, and **Antigravity** (zero network sockets, zero external deps):
 

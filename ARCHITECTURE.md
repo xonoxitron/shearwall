@@ -41,7 +41,7 @@ flowchart LR
     subgraph OUTPUTS["Dual-Audience Reports, 35 Native Emitters & MCP"]
         EM["shearwall-emit (35 Targets: sdkconfig, C headers, sysctl, nftables, K8s, TF, Slurm, Redfish, 4/4 Suite)"]
         DOC["Human & Assurance (Zero-JS HTML+SVG Dashboard, attack-sim-html, dossier-html, rtm-csv, OSCAL, SARIF)"]
-        AI["AI Agents (shearwall-mcp 2025-06-18: 17 Tools, 36 Resources, 5 Prompts, agent-report.json)"]
+        AI["AI Agents (shearwall-mcp 2025-11-25/2025-06-18: 17 Tools, 36 Resources, 5 Prompts, agent-report.json)"]
     end
 
     T0 --> PR
@@ -67,7 +67,7 @@ flowchart LR
 ```mermaid
 flowchart TD
     CLI["shearwall-cli (bins: shearwall + shearwall-bridge; 20 subcommands incl. attack-sim & init)"]
-    MCP["shearwall-mcp (Zero-Dep Stdio JSON-RPC 2.0 MCP 2025-06-18; 17 Tools, 36 Resources)"]
+    MCP["shearwall-mcp (Zero-Dep Stdio JSON-RPC 2.0 MCP 2025-11-25/2025-06-18; 17 Tools, 36 Resources)"]
     TXN["shearwall-txn (Dry-Run, SSH Canary, Fail-Closed IntentSeal/v1, Atomic Rollback, verify-evidence)"]
     EMIT["shearwall-emit (35 Deterministic Targets: MCU, OS, K8s, Slurm, Redfish, 4/4 Suite, Attack-Sim HTML, SARIF)"]
     PROBE["shearwall-probe (312/312 KB Probe Coverage: Live + Offline MCU/CI/DB/K8s/TF/Mobile/Wasm/Redfish/Slurm)"]
@@ -134,7 +134,7 @@ Designed to run directly on a target host (as the standalone `shearwall-bridge` 
 - **Which regulations are Covered** in the target's current state (100% of applicable mandatory clauses satisfied or formally compensated).
 - **Which regulations are Partially Covered or Uncovered**, pinpointing exact missing clauses, failing control IDs, blocking criticals, and top remediation actions ranked by risk reduction per unit effort.
 - **Which regulations are Not Applicable** to the target's compute tier and workload footprint, with structured technical rationale.
-- **Deterministic CI/CD Gate Exit Codes:** `0` = pass, `1` = runtime error, `2` = `--fail-under` / `--fail-on-critical-blocker` / `--require-regulation` gate breached, `3` = `--fail-on-reachable-chain` exploit chain reachable, `4` = `--fail-on-regression` posture regression. Supports `--summary-format exec|table|github-md` for native `$GITHUB_STEP_SUMMARY` tables.
+- **Deterministic CI/CD Gate Exit Codes:** `0` = pass, `1` = runtime error, `2` = `--fail-under` posture threshold breached, `3` = `--require-regulation` gate breached, `4` = `--fail-on-critical-blocker` / `--fail-on-reachable-chain` gate breached. Supports `--summary-format exec|table|github-md` for native `$GITHUB_STEP_SUMMARY` tables.
 
 ### 4.3 Dual-Audience Emitters (`35` Deterministic `EmitTarget`s in `shearwall-emit`)
 
@@ -146,7 +146,7 @@ Designed to run directly on a target host (as the standalone `shearwall-bridge` 
 - **Human & Archival Technical Assurance:** `markdown` (`AUDIT_REPORT.md`, `HARDENING_PLAN.md`), `html` (zero-JS Dark/Light Interactive HTML+SVG Dashboard with Attack-Sim section), `attack-sim-html` (standalone zero-JS inline-SVG Exploit-Chain Kill Graph + Min-Cut Barrier + ROI Curve), `attack-sim-json`, `dossier-html` (print-ready `@media print` air-gapped Technical Assurance Dossier with provenance, Merkle chain, Attack-Sim Kill Graph, Clause RTM, Justification Ledger, Conflict DAG SVG, and temporal diff proof), `rtm-csv`, `rtm-json`
 - **AI-Agent & Enterprise Compliance:** `agent-json` (`agent-report.json`), `agent-kit` (`AGENTS.md`, `SKILL.md`, `llms.txt`), `sarif` (OASIS SARIF 2.1.0), `oscal` (NIST OSCAL 1.1.2 Assessment Results), `evidence-bundle` (`shearwall.evidence-bundle/v1`)
 
-### 4.4 Native Zero-External-Dep MCP `2025-06-18` Server (`shearwall-mcp`)
+### 4.4 Native Zero-External-Dep MCP `2025-11-25` / `2025-06-18` Server (`shearwall-mcp`)
 
 Pure `std::io` synchronous stdio JSON-RPC 2.0 server (dual NDJSON + LSP `Content-Length` framing `<= 16 MiB`, nesting guard `<= 64`, `\u0000` escape ban, canonical `realpath` `--workspace-dir` containment, read-only default):
 - **17 Tools:** `probe_snapshot`, `assess_snapshot`, `evaluate_regulatory_coverage`, `simulate_attack_paths`, `synthesize_playbook`, `diff_snapshots`, `next_hardening_actions`, `query_knowledge_base`, `explain_control`, `simulate_conflict`, `export_artifact`, `verify_evidence`, `emit_bridge_collector`, `parse_bridge_payload`, `plan_dry_run`, `list_profiles`, `kb_stats` (+ aliases `attack_sim`, `regulatory_matrix`, `next_actions`, `verify_receipt`, `fingerprint_host`).
@@ -176,18 +176,18 @@ Pure `std::io` synchronous stdio JSON-RPC 2.0 server (dual NDJSON + LSP `Content
 flowchart TB
     subgraph AI_OFF["Local AI Substrate, Offline Intel & Authorized Offense (Outside Zero-LLM Defense TCB)"]
         AS["0A ⚡ ASMIE (v0.5.0, MIT) - Bare-Metal Assembly/C99 LLM (2.9 KB MCU to 671B MoE)"]
-        BS["0B 🎯 BORESIGHT (v0.6.0, MIT) - Offline Threat Intel, Int8 Vectors & SARIF Enricher"]
-        MM["0C 💀 METAMORPH (v3.2.0, Apache-2.0) - Autonomous Zero-Day Research & PoV Factory"]
+        BS["0B 🎯 BORESIGHT (v0.7.0, MIT) - Offline Threat Intel, Int8 Vectors & SARIF Enricher"]
+        MM["0C 💀 METAMORPH (v3.4.0, Apache-2.0) - Autonomous Zero-Day Research & PoV Factory"]
     end
 
     subgraph BUILD["Pre-Deploy Build & Out-of-Band LangSec Foundry (0 Runtime LLMs)"]
-        IF["1 🔥 IRONFORGE (v0.4.0, Apache-2.0) - TR39/MCP context.lock, Datalog SBM/v1, ProofLock, BuildTrustBundle/v1"]
-        CS["2 🏗️ CAISSON (v0.1.1, Apache-2.0) - Dual-Lineage LangSec Foundry (.bee CVE Shields & C7 WASI Declassifiers)"]
+        IF["1 🔥 IRONFORGE (v0.5.0, Apache-2.0) - TR39/MCP context.lock, Datalog SBM/v1, ProofLock, BuildTrustBundle/v1"]
+        CS["2 🏗️ CAISSON (v0.2.0, Apache-2.0) - Dual-Lineage LangSec Foundry (.bee CVE Shields & C7 WASI Declassifiers)"]
     end
 
     subgraph RUNTIME["Deterministic Runtime Containment Planes (0 Runtime LLMs, 0 Ring-0 Kmods)"]
-        CL["3 🔐 CAPLOCK (v0.4.0, Apache-2.0) - Cross-OS L7 Biscuit, FIDES (C,I) Taint & Keyless LLM/MCP Broker"]
-        BH["4 ⚓ BULKHEAD (v0.4.0, Apache-2.0) - Linux eBPF CO-RE Flight Recorder, Dinic Min-Cut, RAM-KEV & Forensics"]
+        CL["3 🔐 CAPLOCK (v0.5.0, Apache-2.0) - Cross-OS L7 Biscuit, FIDES (C,I) Taint & Keyless LLM/MCP Broker"]
+        BH["4 ⚓ BULKHEAD (v0.5.0, Apache-2.0) - Linux eBPF CO-RE Flight Recorder, Dinic Min-Cut, RAM-KEV & Forensics"]
     end
 
     subgraph SUBSTRATE["Silicon-to-Supercluster Hardening Substrate, Probe, Bridge & Regulatory Oracle (#![no_std] Core, 0 Runtime LLMs)"]
@@ -222,5 +222,5 @@ SHEARWALL explicitly refuses to expand into:
 - An autonomous runtime EDR/eBPF kill switch (belongs in `⚓ BULKHEAD`).
 - An L7 MCP/LLM HTTP proxy or credential broker (belongs in `🔐 CAPLOCK`).
 - A live compiler/Wasm shield foundry (belongs in `🏗️ CAISSON`).
-- A vulnerability disclosure / bug bounty authoring workbench (belongs in standalone `🛡️ BOUNTY-REPORT-STUDIO`, an independent SARIF 2.1.0 consumer outside the 8-pillar suite).
+- A vulnerability disclosure / bug bounty authoring workbench (belongs in standalone `🛡️ BOUNTY-REPORT-STUDIO` `v1.4.0`, an independent SARIF 2.1.0 consumer outside the 8-pillar suite).
 - A legal-advice engine replacing qualified counsel; SHEARWALL delivers deterministic technical control mapping, verifiable clause traceability, and cryptographic engineering evidence.

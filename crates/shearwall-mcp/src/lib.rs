@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
 //! `shearwall-mcp`: Zero-external-dependency synchronous stdio JSON-RPC 2.0
-//! Model Context Protocol (`2025-06-18`) server for **SHEARWALL**.
+//! Model Context Protocol (`2025-11-25` / `2025-06-18`) server for **SHEARWALL**.
 //!
 //! # Security Boundaries
 //! - `#![forbid(unsafe_code)]` with zero `.unwrap()` / `.expect()` / `panic!()` in library code
@@ -25,9 +25,10 @@ use shearwall_kb::KnowledgeBase;
 
 pub use error::McpError;
 pub use protocol::{
-    dispatch_json_value, JsonRpcError, JsonRpcRequest, JsonRpcResponse, JSONRPC_INTERNAL_ERROR,
-    JSONRPC_INVALID_PARAMS, JSONRPC_INVALID_REQUEST, JSONRPC_METHOD_NOT_FOUND, JSONRPC_PARSE_ERROR,
-    MCP_PROTOCOL_VERSION,
+    dispatch_json_value, negotiate_protocol_version, JsonRpcError, JsonRpcRequest, JsonRpcResponse,
+    JSONRPC_INTERNAL_ERROR, JSONRPC_INVALID_PARAMS, JSONRPC_INVALID_REQUEST,
+    JSONRPC_METHOD_NOT_FOUND, JSONRPC_PARSE_ERROR, MCP_PROTOCOL_VERSION,
+    MCP_PROTOCOL_VERSION_COMPAT, SUPPORTED_MCP_PROTOCOL_VERSIONS,
 };
 pub use shearwall_core;
 pub use transport::{
@@ -53,7 +54,7 @@ impl Default for McpConfig {
     }
 }
 
-/// Synchronous stdio JSON-RPC 2.0 MCP `2025-06-18` server backed by SHEARWALL's embedded KB.
+/// Synchronous stdio JSON-RPC 2.0 MCP `2025-11-25` / `2025-06-18` server backed by SHEARWALL's embedded KB.
 pub struct McpServer {
     kb: &'static KnowledgeBase,
     config: McpConfig,

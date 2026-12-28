@@ -1,6 +1,6 @@
 [package]
 name = "shearwall-mcp"
-description = "Zero-external-dependency synchronous stdio JSON-RPC 2.0 MCP 2025-06-18 server for SHEARWALL"
+description = "Zero-external-dependency synchronous stdio JSON-RPC 2.0 MCP 2025-11-25 / 2025-06-18 server for SHEARWALL"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

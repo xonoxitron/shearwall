@@ -1,7 +1,7 @@
 #![forbid(unsafe_code)]
 //! `shearwall`: Silicon-to-Supercluster dynamic hardening engine, read-only probe,
-//! global 55-regulation coverage oracle, 33-target artifact compiler, atomic anti-lockout
-//! transaction engine, offline Merkle evidence verifier, and stdio MCP `2025-06-18` server.
+//! global 55-regulation coverage oracle, 35-target artifact compiler, atomic anti-lockout
+//! transaction engine, offline Merkle evidence verifier, and stdio MCP `2025-11-25` / `2025-06-18` server.
 
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
@@ -48,7 +48,7 @@ use shearwall_txn::{
     name = "shearwall",
     version,
     about = "SHEARWALL: Silicon-to-Supercluster Dynamic Hardening Engine, Exploit-Chain Kill Graph, Target Bridge & 55-Regulation Oracle",
-    long_about = "100% offline, deterministic Pure-Rust (#![forbid(unsafe_code)]) hardening solver spanning Tier 0 bare-metal MCUs to Tier 5 frontier AI GPU superclusters with a #![no_std] Conflict-Resolving DAG, #![no_std] Exploit-Chain Kill Graph & Exact Minimum Control Cut, 312-control / 22-domain / 55-regulation Knowledge Base, 35 native emitters, atomic anti-lockout rollback, offline Merkle evidence verification, and stdio MCP 2025-06-18 server."
+    long_about = "100% offline, deterministic Pure-Rust (#![forbid(unsafe_code)]) hardening solver spanning Tier 0 bare-metal MCUs to Tier 5 frontier AI GPU superclusters with a #![no_std] Conflict-Resolving DAG, #![no_std] Exploit-Chain Kill Graph & Exact Minimum Control Cut, 312-control / 22-domain / 55-regulation Knowledge Base, 35 native emitters, atomic anti-lockout rollback, offline Merkle evidence verification, and stdio MCP 2025-11-25 / 2025-06-18 server."
 )]
 struct Cli {
     /// Emit machine-readable JSON output across any subcommand.
@@ -489,10 +489,10 @@ enum Commands {
         iterations: usize,
     },
 
-    /// Run full self-diagnostics (KB BLAKE3/SHA-256 integrity, 0 DAG cycles, 33 emitters, read-only live probe).
+    /// Run full self-diagnostics (KB BLAKE3/SHA-256 integrity, 0 DAG cycles, 35 emitters, read-only live probe).
     Doctor,
 
-    /// Launch synchronous zero-external-dep stdio JSON-RPC 2.0 MCP 2025-06-18 server.
+    /// Launch synchronous zero-external-dep stdio JSON-RPC 2.0 MCP 2025-11-25 / 2025-06-18 server.
     Mcp {
         /// Confine all offline path arguments strictly within this canonical workspace directory.
         #[arg(long, value_name = "DIR")]
@@ -507,7 +507,7 @@ enum Commands {
 enum KbCommands {
     /// Display KB integrity digests (BLAKE3/SHA-256) and summary statistics.
     Stats,
-    /// Full-text and structured multi-faceted search across all 250 embedded controls.
+    /// Full-text and structured multi-faceted search across all 312 embedded controls.
     Search {
         /// Free-text search query (matches IDs, titles, rationales, attack primitives, clauses, and papers/CVEs).
         query: String,

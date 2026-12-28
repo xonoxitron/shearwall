@@ -1,4 +1,4 @@
-//! JSON-RPC 2.0 request/response schema and MCP `2025-06-18` method dispatcher.
+//! JSON-RPC 2.0 request/response schema and MCP `2025-11-25` / `2025-06-18` method dispatcher.
 
 use std::path::Path;
 
@@ -10,8 +10,31 @@ use crate::prompts::{get_prompt, list_prompts};
 use crate::resources::{list_resource_templates, list_resources, read_resource};
 use crate::tools::{call_tool, list_tools, ToolOutcome};
 
-/// Canonical Model Context Protocol version advertised by SHEARWALL.
-pub const MCP_PROTOCOL_VERSION: &str = "2025-06-18";
+/// Preferred Model Context Protocol version advertised by SHEARWALL.
+pub const MCP_PROTOCOL_VERSION: &str = "2025-11-25";
+
+/// Backwards-compatible Model Context Protocol version negotiated on client request.
+pub const MCP_PROTOCOL_VERSION_COMPAT: &str = "2025-06-18";
+
+/// Ordered list of MCP protocol versions supported by SHEARWALL (newest first).
+pub const SUPPORTED_MCP_PROTOCOL_VERSIONS: &[&str] =
+    &[MCP_PROTOCOL_VERSION, MCP_PROTOCOL_VERSION_COMPAT];
+
+/// Negotiates the active MCP protocol version from a client's requested `protocolVersion`.
+///
+/// Echoes any version in [`SUPPORTED_MCP_PROTOCOL_VERSIONS`] (`"2025-11-25"` or `"2025-06-18"`),
+/// and falls back to [`MCP_PROTOCOL_VERSION`] (`"2025-11-25"`) when omitted or unsupported.
+#[must_use]
+pub fn negotiate_protocol_version(requested: Option<&str>) -> &'static str {
+    match requested {
+        Some(v) => SUPPORTED_MCP_PROTOCOL_VERSIONS
+            .iter()
+            .copied()
+            .find(|&supported| supported == v)
+            .unwrap_or(MCP_PROTOCOL_VERSION),
+        None => MCP_PROTOCOL_VERSION,
+    }
+}
 
 /// JSON-RPC 2.0 Parse Error code.
 pub const JSONRPC_PARSE_ERROR: i64 = -32700;
@@ -134,22 +157,26 @@ pub fn dispatch_json_value(
     let params = req.params.unwrap_or_else(|| json!({}));
 
     let response = match req.method.as_str() {
-        "initialize" => JsonRpcResponse::ok(
-            id,
-            json!({
-                "protocolVersion": MCP_PROTOCOL_VERSION,
-                "capabilities": {
-                    "tools": { "listChanged": false },
-                    "resources": { "subscribe": false, "listChanged": false },
-                    "prompts": { "listChanged": false }
-                },
-                "serverInfo": {
-                    "name": "shearwall-mcp",
-                    "version": env!("CARGO_PKG_VERSION")
-                },
-                "instructions": "SHEARWALL 100% offline deterministic Silicon-to-Supercluster hardening engine (T0 MCU through T5 Frontier GPU Supercluster), 250-control / 55-regulation oracle, Conflict-DAG solver, 33-target emitter, and offline Merkle evidence verifier. Strictly read-only over MCP."
-            }),
-        ),
+        "initialize" => {
+            let negotiated =
+                negotiate_protocol_version(params.get("protocolVersion").and_then(Value::as_str));
+            JsonRpcResponse::ok(
+                id,
+                json!({
+                    "protocolVersion": negotiated,
+                    "capabilities": {
+                        "tools": { "listChanged": false },
+                        "resources": { "subscribe": false, "listChanged": false },
+                        "prompts": { "listChanged": false }
+                    },
+                    "serverInfo": {
+                        "name": "shearwall-mcp",
+                        "version": env!("CARGO_PKG_VERSION")
+                    },
+                    "instructions": "SHEARWALL 100% offline deterministic Silicon-to-Supercluster hardening engine (T0 MCU through T5 Frontier GPU Supercluster), 312-control / 55-regulation oracle, Conflict-DAG & Attack-Sim Min-Cut solver, 35-target emitter, and offline Merkle evidence verifier. Strictly read-only over MCP."
+                }),
+            )
+        }
         "ping" => JsonRpcResponse::ok(id, json!({})),
         "tools/list" => JsonRpcResponse::ok(id, list_tools()),
         "tools/call" => dispatch_tool_call(kb, workspace_dir, id, &params),
@@ -282,5 +309,54 @@ fn dispatch_prompt_get(id: Value, params: &Value) -> JsonRpcResponse {
     match get_prompt(name, &arguments) {
         Ok(res) => JsonRpcResponse::ok(id, res),
         Err(msg) => JsonRpcResponse::err(id, JSONRPC_INVALID_PARAMS, msg, None),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn negotiate_protocol_version_handles_supported_and_fallback() {
+        assert_eq!(negotiate_protocol_version(Some("2025-11-25")), "2025-11-25");
+        assert_eq!(negotiate_protocol_version(Some("2025-06-18")), "2025-06-18");
+        assert_eq!(negotiate_protocol_version(Some("2024-11-05")), "2025-11-25");
+        assert_eq!(negotiate_protocol_version(Some("9999-01-01")), "2025-11-25");
+        assert_eq!(negotiate_protocol_version(None), "2025-11-25");
+    }
+
+    #[test]
+    fn initialize_negotiates_2025_11_25_and_2025_06_18() {
+        let kb = KnowledgeBase::embedded().expect("embedded KB");
+        for (requested, expected) in [
+            (Some("2025-11-25"), "2025-11-25"),
+            (Some("2025-06-18"), "2025-06-18"),
+            (Some("2024-01-01"), "2025-11-25"),
+            (None, "2025-11-25"),
+        ] {
+            let params = match requested {
+                Some(v) => json!({ "protocolVersion": v, "capabilities": {} }),
+                None => json!({ "capabilities": {} }),
+            };
+            let resp = dispatch_json_value(
+                kb,
+                None,
+                json!({
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "initialize",
+                    "params": params
+                }),
+            )
+            .expect("initialize must return a response");
+            assert!(resp.error.is_none(), "unexpected error: {:?}", resp.error);
+            assert_eq!(
+                resp.result
+                    .as_ref()
+                    .and_then(|r| r.get("protocolVersion"))
+                    .and_then(Value::as_str),
+                Some(expected)
+            );
+        }
     }
 }

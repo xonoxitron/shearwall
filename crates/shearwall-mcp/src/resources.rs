@@ -1,4 +1,4 @@
-//! MCP `2025-06-18` resource catalog, URI templates, and read-only resource resolver
+//! MCP `2025-11-25` / `2025-06-18` resource catalog, URI templates, and read-only resource resolver
 //! (`shearwall://kb/stats`, `shearwall://kb/sources`, `shearwall://kb/domains/<slug>`,
 //! `shearwall://profiles/<id>`, `shearwall://regulations`, and companion aliases).
 
@@ -164,7 +164,7 @@ pub fn read_resource(kb: &KnowledgeBase, uri: &str) -> Result<Value, String> {
             let text = format!(
                 "# SHEARWALL MCP Server (v{})\n\
                  # Silicon-to-Supercluster Dynamic Hardening Engine & Global Regulatory Oracle\n\n\
-                 - Protocol: MCP 2025-06-18 (synchronous stdio JSON-RPC 2.0, zero external deps)\n\
+                 - Protocol: MCP 2025-11-25 / 2025-06-18 (synchronous stdio JSON-RPC 2.0, zero external deps)\n\
                  - Mode: Strictly read-only by default; atomic apply requires explicit CLI --commit\n\
                  - Knowledge Base: {} controls, {} domains, {} primary sources, {} regulations, {} built-in profiles\n\
                  - Corpus BLAKE3: {}\n\

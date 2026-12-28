@@ -11,12 +11,12 @@ Every pillar runs **100% standalone on Day 1** with zero functional overlap. Whe
 | Pillar | Emoji & Project | Release | Trust Zone | Primary Role in the Dream Team |
 | :-: | :--- | :---: | :--- | :--- |
 | **0A** | ⚡ **`ASMIE`** | `v0.5.0` | Outside Zero-LLM TCB | Bare-metal Assembly/C99 local LLM substrate (`2.9 KiB` Cortex-M Nano to `671B` MoE; `9.2 us` 151K BPE, `25 us` XGrammar JSON, zero-malloc hot path) |
-| **0B** | 🎯 **`BORESIGHT`** | `v0.6.0` | Outside Zero-LLM TCB | Offline threat intelligence, `Int8` vector search, KEV/EPSS/Nuclei SARIF enricher & 16-tool read-only MCP server |
-| **0C** | 💀 **`METAMORPH`** | `v3.2.0` | Outside Zero-LLM TCB | Authorized autonomous zero-day research, variant hunting, purple-team validation & PoV seed factory |
-| **1** | 🔥 **`IRONFORGE`** | `v0.4.0` | **Zero-LLM Pure-Rust TCB** | Pre-deploy CI/CD cleanroom (`context.lock`, TR39 defense, `N`-PR Datalog `SBM/v1`, `ProofLock`, CycloneDX 1.6 SBOM, `BuildTrustBundle/v1`, FROST `IntentSeal/v1`) |
-| **2** | 🏗️ **`CAISSON`** | `v0.1.1` | **Zero-LLM Pure-Rust TCB** | Out-of-band split-plane dual-lineage LangSec foundry forging signed Envoy Proxy-Wasm `.bee` CVE shields & zero-import C7 WASI declassifiers |
-| **3** | 🔐 **`CAPLOCK`** | `v0.4.0` | **Zero-LLM Pure-Rust TCB** | Cross-OS L7 Biscuit capability, `FIDES` `(C,I)` taint isolation, keyless LLM/MCP broker & `<50 ms` `EpochTree` kill |
-| **4** | ⚓ **`BULKHEAD`** | `v0.4.0` | **Zero-LLM Pure-Rust TCB** | Linux eBPF CO-RE flight recorder (`64 B` `CausalEdge`), Dinic min-cut containment, `RAM-KEV` live memory audit, `.bee` watchdog & signed forensics |
+| **0B** | 🎯 **`BORESIGHT`** | `v0.7.0` | Outside Zero-LLM TCB | Offline threat intelligence, `Int8` vector search, KEV/EPSS/Nuclei SARIF enricher & `20`-tool (`10`-tool `--profile core`) read-only MCP server |
+| **0C** | 💀 **`METAMORPH`** | `v3.4.0` | Outside Zero-LLM TCB | Authorized autonomous zero-day research, variant hunting, purple-team validation, PoV seed factory & `21`-tool (`12`-tool `--profile core`) MCP server |
+| **1** | 🔥 **`IRONFORGE`** | `v0.5.0` | **Zero-LLM Pure-Rust TCB** | Pre-deploy CI/CD cleanroom (`context.lock`, TR39 defense, `N`-PR Datalog `SBM/v1`, `ProofLock`, CycloneDX 1.6 SBOM, `BuildTrustBundle/v1`, FROST `IntentSeal/v1`, `8`-tool MCP) |
+| **2** | 🏗️ **`CAISSON`** | `v0.2.0` | **Zero-LLM Pure-Rust TCB** | Out-of-band split-plane dual-lineage LangSec foundry forging signed Envoy Proxy-Wasm `.bee` CVE shields, zero-import C7 WASI declassifiers & `7`-tool MCP |
+| **3** | 🔐 **`CAPLOCK`** | `v0.5.0` | **Zero-LLM Pure-Rust TCB** | Cross-OS L7 Biscuit capability, `FIDES` `(C,I)` taint isolation, keyless LLM/MCP broker, `<50 ms` `EpochTree` kill & `6`-tool MCP |
+| **4** | ⚓ **`BULKHEAD`** | `v0.5.0` | **Zero-LLM Pure-Rust TCB** | Linux eBPF CO-RE flight recorder (`64 B` `CausalEdge`), Dinic min-cut containment, `RAM-KEV` live memory audit, `.bee` watchdog, signed forensics & `7`-tool MCP |
 | **5** | 🧱 **`SHEARWALL`** | `v0.2.0` | **Zero-LLM Pure-Rust TCB** | Silicon-to-Supercluster (`T0..T5`) dynamic hardening engine, `#![no_std]` Conflict DAG + Exploit-Chain Kill Graph (`attack-sim`, `14` chains, exact min-cut), read-only probe (`100%` KB coverage), `shearwall-bridge` CI exit gates, `312` controls / `22` domains / `55/55` regs, `35` emitters (4/4 live-verified suite parity!) & offline Merkle assurance |
 
 ### Shared Cryptographic & Wire Contracts (Zero Custom Glue Required)
@@ -52,18 +52,18 @@ Every pillar runs **100% standalone on Day 1** with zero functional overlap. Whe
 flowchart TB
     subgraph ZONE_AI["Untrusted / Advisory Intelligence Plane (Outside Zero-LLM Defense TCB)"]
         AS["⚡ ASMIE v0.5.0 (Local LLM Sidecar :11434 + Nano MCU)"]
-        BS["🎯 BORESIGHT v0.6.0 (Offline CTI, Int8 SIMD, KEV/EPSS Enricher)"]
-        MM["💀 METAMORPH v3.2.0 (Authorized Zero-Day & Purple-Team PoVs)"]
+        BS["🎯 BORESIGHT v0.7.0 (Offline CTI, Int8 SIMD, KEV/EPSS Enricher)"]
+        MM["💀 METAMORPH v3.4.0 (Authorized Zero-Day & Purple-Team PoVs)"]
     end
 
     subgraph ZONE_BUILD["Pre-Deploy Build & Out-of-Band LangSec Plane (Pure-Rust Safe TCB)"]
-        IF["🔥 IRONFORGE v0.4.0 (context.lock, SBM/v1 Datalog, SBOM, BuildTrustBundle/v1)"]
-        CS["🏗️ CAISSON v0.1.1 (Dual-Lineage Wasm MVP .bee Shields & C7 Declassifiers)"]
+        IF["🔥 IRONFORGE v0.5.0 (context.lock, SBM/v1 Datalog, SBOM, BuildTrustBundle/v1)"]
+        CS["🏗️ CAISSON v0.2.0 (Dual-Lineage Wasm MVP .bee Shields & C7 Declassifiers)"]
     end
 
     subgraph ZONE_RT["Runtime Containment & Hardening Plane (Pure-Rust Safe TCB)"]
-        CL["🔐 CAPLOCK v0.4.0 (L7 Biscuit, FIDES Taint, Keyless MCP/LLM Broker)"]
-        BH["⚓ BULKHEAD v0.4.0 (Linux eBPF CO-RE, Dinic Min-Cut, RAM-KEV, Forensics)"]
+        CL["🔐 CAPLOCK v0.5.0 (L7 Biscuit, FIDES Taint, Keyless MCP/LLM Broker)"]
+        BH["⚓ BULKHEAD v0.5.0 (Linux eBPF CO-RE, Dinic Min-Cut, RAM-KEV, Forensics)"]
         SW["🧱 SHEARWALL v0.2.0 (T0..T5 Hardening DAG, Attack-Sim Min-Cut, Bridge, 55/55 Regs, Merkle Evidence)"]
     end
 
@@ -181,19 +181,49 @@ ironforge verify . --diff-base main --sarif /tmp/workstation-pr.sarif
 bulkhead watch --live-proc --ram-kev
 ```
 
-### Drop-In Unified MCP Host Config (Claude Code / Cursor / Codex / Antigravity)
+### Drop-In Unified Multi-Pillar MCP Profiles (Safely Under the `128`-Tool LLM API Cap)
+
+All 7 MCP-enabled suite pillars negotiate MCP **`2025-11-25`** (with automatic **`2025-06-18`** fallback) over synchronous stdio JSON-RPC 2.0. Ready-to-copy JSON configs live under [examples/mcp_clients/](../examples/mcp_clients/README.md):
+
+| Drop-In Profile | Included MCP Servers (Exact Live Tool Counts) | Total Tools | Headroom (`< 128`) | Optional Add-Ons (Still `< 128`) |
+| :--- | :--- | :---: | :---: | :--- |
+| **[`mcp-dream-team.json`](../examples/mcp_clients/mcp-dream-team.json)** | `shearwall` (`17`) + `ironforge` (`8`) + `caisson` (`7`) + `caplock` (`6`) + `bulkhead` (`7`) + `boresight --profile core` (`10`) + `metamorph --profile core` (`12`) | **`67`** | `61` free | `+14` standalone `🛡️ bounty-report-studio` (`v1.4.0`) -> `81` tools; `+5` local `⚡ asmie` MCP -> `72` tools |
+| **[`mcp-blue-team.json`](../examples/mcp_clients/mcp-blue-team.json)** | `shearwall` (`17`) + `ironforge` (`8`) + `caisson` (`7`) + `caplock` (`6`) + `bulkhead` (`7`) + `boresight --profile core` (`10`) | **`55`** | `73` free | `45` Pure-Rust Zero-LLM Defense TCB tools + `10` read-only offline CTI tools |
+| **[`mcp-red-team.json`](../examples/mcp_clients/mcp-red-team.json)** | `boresight --profile core` (`10`) + `metamorph --profile core` (`12`) + `shearwall` (`17`, incl. `simulate_attack_paths` / `attack_sim`) | **`39`** | `89` free | Switch to `--profile full` (`20 + 21 + 17 = 58` tools; or `41` tools pure-offense without `shearwall`); `+14` standalone `🛡️ bounty-report-studio` -> `53` tools |
+
+Example (`examples/mcp_clients/mcp-dream-team.json` -- **`67` tools**, Claude Code / Cursor / Codex / Antigravity):
 
 ```json
 {
   "mcpServers": {
     "shearwall": {
       "command": "shearwall",
-      "args": ["mcp", "--workspace-dir", "/path/to/workspace"]
+      "args": ["mcp", "--workspace-dir", "${workspaceFolder}"]
+    },
+    "ironforge": {
+      "command": "ironforge",
+      "args": ["mcp", "--root", "${workspaceFolder}"]
+    },
+    "caisson": {
+      "command": "caisson",
+      "args": ["mcp", "--workspace-root", "${workspaceFolder}"]
+    },
+    "caplock": {
+      "command": "caplock",
+      "args": ["mcp", "--workspace", "${workspaceFolder}"]
+    },
+    "bulkhead": {
+      "command": "bulkhead",
+      "args": ["mcp", "--workspace", "${workspaceFolder}"]
     },
     "boresight": {
       "command": "boresight",
-      "args": ["mcp-stdio", "--readonly"],
+      "args": ["mcp-stdio", "--readonly", "--profile", "core"],
       "env": { "BORESIGHT_OFFLINE": "1" }
+    },
+    "metamorph": {
+      "command": "metamorph",
+      "args": ["mcp", "--root", "${workspaceFolder}", "--profile", "core"]
     }
   }
 }
@@ -255,7 +285,7 @@ shearwall verify-evidence /tmp/mcu-release-pack/evidence-bundle.json --json
 
 ## 5. Playbook 4: Autonomous Red-Team, Threat Intel & Verified Disclosure Factory
 
-**Suite Subset:** `💀 METAMORPH` + `🎯 BORESIGHT` + `⚡ ASMIE` + `🧱 SHEARWALL` *(optionally paired over standard OASIS SARIF 2.1.0 with standalone `🛡️` [Bounty Report Studio](https://github.com/xonoxitron/bounty-report-studio), an independent disclosure workbench outside the 8-pillar suite)*
+**Suite Subset:** `💀 METAMORPH` + `🎯 BORESIGHT` + `⚡ ASMIE` + `🧱 SHEARWALL` *(optionally paired over standard OASIS SARIF 2.1.0 with standalone `🛡️` [Bounty Report Studio](https://github.com/xonoxitron/bounty-report-studio) `v1.4.0`, an independent disclosure workbench outside the 8-pillar suite)*
 
 **Goal:** Run 100% offline authorized security research and purple-team validation from prior-art intelligence through PoV discovery, CISA KEV/EPSS enrichment, optional redacted CVSS v4.0 disclosure drafting with cryptographic evidence manifests, and verified defensive hardening closure.
 
@@ -340,7 +370,7 @@ shearwall verify-evidence /tmp/t5-pack/evidence-bundle.json --json
 
 **Subset:** `🧱 SHEARWALL` (`shearwall` + `shearwall-bridge` + `shearwall mcp`) + `🎯 BORESIGHT`
 
-**Goal:** Drop **`shearwall-bridge`** onto any target host (or pipe zero-install `sh`/`ps1`/`mcu-c` target collector output) to learn immediately **which of 55 global regulations are Covered vs Uncovered**, let an autonomous AI agent drive safe `--dry-run` remediation over stdio MCP `2025-06-18`, prove zero regressions via `shearwall diff`, and emit archival, offline-verifiable compliance proof.
+**Goal:** Drop **`shearwall-bridge`** onto any target host (or pipe zero-install `sh`/`ps1`/`mcu-c` target collector output) to learn immediately **which of 55 global regulations are Covered vs Uncovered**, let an autonomous AI agent drive safe `--dry-run` remediation over stdio MCP `2025-11-25` / `2025-06-18`, prove zero regressions via `shearwall diff`, and emit archival, offline-verifiable compliance proof.
 
 ```mermaid
 flowchart LR

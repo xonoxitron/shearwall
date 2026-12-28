@@ -1,0 +1,66 @@
+{
+  "mcpServers": {
+    "shearwall": {
+      "command": "shearwall",
+      "args": [
+        "mcp",
+        "--workspace-dir",
+        "${workspaceFolder}"
+      ]
+    },
+    "ironforge": {
+      "command": "ironforge",
+      "args": [
+        "mcp",
+        "--root",
+        "${workspaceFolder}"
+      ]
+    },
+    "caisson": {
+      "command": "caisson",
+      "args": [
+        "mcp",
+        "--workspace-root",
+        "${workspaceFolder}"
+      ]
+    },
+    "caplock": {
+      "command": "caplock",
+      "args": [
+        "mcp",
+        "--workspace",
+        "${workspaceFolder}"
+      ]
+    },
+    "bulkhead": {
+      "command": "bulkhead",
+      "args": [
+        "mcp",
+        "--workspace",
+        "${workspaceFolder}"
+      ]
+    },
+    "boresight": {
+      "command": "boresight",
+      "args": [
+        "mcp-stdio",
+        "--readonly",
+        "--profile",
+        "core"
+      ],
+      "env": {
+        "BORESIGHT_OFFLINE": "1"
+      }
+    },
+    "metamorph": {
+      "command": "metamorph",
+      "args": [
+        "mcp",
+        "--root",
+        "${workspaceFolder}",
+        "--profile",
+        "core"
+      ]
+    }
+  }
+}

@@ -1,6 +1,6 @@
 //! Comprehensive End-to-End tests invoking the compiled `shearwall` and
 //! `shearwall-bridge` binaries across Tiers `T0..T5`, real fixtures, atomic
-//! apply/rollback, offline Merkle evidence verification, and stdio MCP `2025-06-18`.
+//! apply/rollback, offline Merkle evidence verification, and stdio MCP `2025-11-25` / `2025-06-18`.
 
 use std::fs;
 use std::io::Write;
@@ -481,7 +481,9 @@ fn shearwall_bridge_standalone_binary_across_fixtures_live_and_piped_stdin() {
 #[test]
 fn stdio_mcp_binary_smoke_check() {
     let input = concat!(
-        r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"e2e-test","version":"0.1.0"}}}"#,
+        r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"e2e-test","version":"0.2.0"}}}"#,
+        "\n",
+        r#"{"jsonrpc":"2.0","id":10,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"e2e-compat","version":"0.2.0"}}}"#,
         "\n",
         r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#,
         "\n",
@@ -514,17 +516,21 @@ fn stdio_mcp_binary_smoke_check() {
         .filter(|l| !l.trim().is_empty())
         .map(|l| serde_json::from_str(l).expect("valid jsonrpc line"))
         .collect();
-    assert_eq!(lines.len(), 3);
+    assert_eq!(lines.len(), 4);
     assert_eq!(
         lines[0]["result"]["protocolVersion"].as_str(),
+        Some("2025-11-25")
+    );
+    assert_eq!(
+        lines[1]["result"]["protocolVersion"].as_str(),
         Some("2025-06-18")
     );
     assert_eq!(
-        lines[1]["result"]["tools"].as_array().map(Vec::len),
+        lines[2]["result"]["tools"].as_array().map(Vec::len),
         Some(17)
     );
     assert_eq!(
-        lines[2]["result"]["structuredContent"]["total_controls"].as_u64(),
+        lines[3]["result"]["structuredContent"]["total_controls"].as_u64(),
         Some(312)
     );
 }

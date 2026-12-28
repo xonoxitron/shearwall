@@ -9,7 +9,7 @@ This guide codifies the visual identity, Dark/Light WCAG-verified color system, 
 - **Canonical Name**: **SHEARWALL** (`S H E A R W A L L`) · Binaries: `shearwall` + `shearwall-bridge`
 - **Canonical Suite Emoji**: `🧱`
 - **Primary Tagline**: *Footprint-aware dynamic hardening, read-only probing & global regulatory compliance from bare-metal MCUs to frontier AI farms.*
-- **Category Statement**: An offline, deterministic, zero-runtime-LLM, `#![forbid(unsafe_code)]` Rust hardening engine, read-only live/offline probe (`100%` KB `probe_key` coverage), drop-in target regulatory coverage bridge (`shearwall-bridge`, CI exit codes `0/1/2/3/4`), `#![no_std]` Conflict-Resolving DAG solver + Exploit-Chain Kill Graph & Exact Minimum Control Cut (`shearwall attack-sim`), compile-time validated `312`-control / `22`-domain / `247`-source / `14`-chain / `55/55`-mapped-regulation Knowledge Base, `35`-target configuration & assurance compiler, `shearwall init` CI scaffolder, atomic anti-lockout transaction engine with canonical `intentseal/v1` + `--trusted-quorum-keys` enforcement and Ed25519 receipts, and native stdio MCP `2025-06-18` server (`17` tools, `36` resources, `5` prompts) spanning the full **6-tier Silicon-to-Supercluster compute continuum (`T0` MCU WiFi web servers to `T5` frontier GPU farms)**.
+- **Category Statement**: An offline, deterministic, zero-runtime-LLM, `#![forbid(unsafe_code)]` Rust hardening engine, read-only live/offline probe (`100%` KB `probe_key` coverage), drop-in target regulatory coverage bridge (`shearwall-bridge`, CI exit codes `0/1/2/3/4`), `#![no_std]` Conflict-Resolving DAG solver + Exploit-Chain Kill Graph & Exact Minimum Control Cut (`shearwall attack-sim`), compile-time validated `312`-control / `22`-domain / `247`-source / `14`-chain / `55/55`-mapped-regulation Knowledge Base, `35`-target configuration & assurance compiler, `shearwall init` CI scaffolder, atomic anti-lockout transaction engine with canonical `intentseal/v1` + `--trusted-quorum-keys` enforcement and Ed25519 receipts, and native stdio MCP `2025-11-25` / `2025-06-18` server (`17` tools, `36` resources, `5` prompts) spanning the full **6-tier Silicon-to-Supercluster compute continuum (`T0` MCU WiFi web servers to `T5` frontier GPU farms)**.
 - **Architectural Metaphor**: In structural engineering, a *shear wall* is the continuous reinforced steel-and-concrete core wall bracing an edifice from bedrock foundation (`T0` MCU silicon) through every intermediate floor (`T1` Embedded Linux -> `T2` OS/Servers -> `T3` Containers/K8s/Cloud -> `T4` AI/MCP Hosts) all the way to the skyscraper crown (`T5` Frontier AI Superclusters), absorbing lateral seismic and blast loads without collapsing the structure's working load. Alongside `🏗️ CAISSON` (deep pressurized LangSec foundation) and `⚓ BULKHEAD` (naval watertight eBPF containment), **`🧱 SHEARWALL`** supplies the continuous vertical hardening backbone of the `xonoxitron` suite.
 - **Editorial Voice & Punctuation Standard**:
   - Empirical, structural-engineering directness: cite exact compute tiers (`T0..T5`), control counts (`312` controls, `22` domains, `247` primary sources, `55/55` (100%) mapped global regulations, `959` clause links, `14` multi-step exploit chains), `#![no_std]` deterministic solver + exact minimum control cut guarantees, privacy-redacted BLAKE3+SHA-256 snapshots, clause-level Requirements Traceability Matrices (RTMs), and independent offline Merkle re-verification.
@@ -42,8 +42,8 @@ Unmistakable across all 8 `xonoxitron` pillars, anchored in **Deep Titanium-Obsi
 | Badge Role | `labelColor` | `color` | Applied Badges in `README.md` |
 | :--- | :---: | :---: | :--- |
 | **Live Workflow Status** | `090E12` | Dynamic (`34D399` pass) | `CI`, `Security Audit`, `Release` |
-| **Primary Shield-Mint Accent** | `090E12` | `2DD4BF` | `Version v0.2.0`, `MCP 2025-06-18 (17 Tools)` |
-| **Verified Safety & Scope** | `090E12` | `34D399` | `Core #![no_std]`, `Safety #![forbid(unsafe_code)]`, `Tests 95/95 Passed`, `KB 312 Controls · 55/55 Regs` |
+| **Primary Shield-Mint Accent** | `090E12` | `2DD4BF` | `Version v0.2.0`, `MCP 2025-11-25 (17 Tools)` |
+| **Verified Safety & Scope** | `090E12` | `34D399` | `Core #![no_std]`, `Safety #![forbid(unsafe_code)]`, `Tests 98/98 Passed`, `KB 312 Controls · 55/55 Regs` |
 | **Structural Metal / Governance** | `090E12` | `475569` | `Rust MSRV 1.86`, `License Apache-2.0`, `Runtime LLMs 0%` |
 
 ---
@@ -100,10 +100,10 @@ All 8 vector assets are generated deterministically by [gen_brand_assets.py](../
 
 ## 5. GitHub Repository Metadata & 20 High-Intent SEO Topics
 
-### Official GitHub Description (`260` characters, `<= 350` max)
+### Official GitHub Description (`252` characters, `<= 350` max)
 
 ```text
-🧱 Silicon-to-supercluster dynamic hardening engine, exploit-chain kill-graph solver (attack-sim), 312-control KB & MCP server: #![no_std] conflict-DAG + exact min-cut (MCU WiFi to RAND SL5 GPU farms), 55/55 global regs, HTML/OSCAL/SARIF & rollback.
+🧱 Silicon-to-supercluster dynamic hardening engine, read-only probe, 312-control KB & MCP server: #![no_std] conflict-DAG solver (MCU WiFi servers to RAND SL5 GPU farms), 55 global regulations, cryptographic snapshots, HTML/OSCAL/SARIF & rollback.
 ```
 
 ### Exact 20 GitHub Topics & Strategic Rationale
@@ -114,7 +114,7 @@ All 8 vector assets are generated deterministically by [gen_brand_assets.py](../
 | 2 | `security-hardening` | High-volume defensive engineering search term |
 | 3 | `cybersecurity` | Top-of-funnel security engineering discovery |
 | 4 | `rust` | Pure-Rust `#![forbid(unsafe_code)]` + `#![no_std]` systems audience |
-| 5 | `mcp` | Model Context Protocol (`2025-06-18`) AI-agent server discovery |
+| 5 | `mcp` | Model Context Protocol (`2025-11-25` / `2025-06-18`) AI-agent server discovery |
 | 6 | `ai-security` | Autonomous AI agent host & frontier cluster security cohort |
 | 7 | `cis-benchmarks` | Enterprise Linux/macOS/Windows/K8s/Cloud baseline search intent |
 | 8 | `disa-stig` | Government, defense, and high-assurance compliance search |
@@ -135,7 +135,7 @@ All 8 vector assets are generated deterministically by [gen_brand_assets.py](../
 
 ```bash
 gh repo edit xonoxitron/shearwall \
-  --description "🧱 Silicon-to-supercluster dynamic hardening engine, read-only probe, 250-control KB & MCP server: #![no_std] conflict-DAG solver (MCU WiFi servers to RAND SL5 GPU farms), 55 global regulations, cryptographic snapshots, HTML/OSCAL/SARIF & rollback." \
+  --description "🧱 Silicon-to-supercluster dynamic hardening engine, read-only probe, 312-control KB & MCP server: #![no_std] conflict-DAG solver (MCU WiFi servers to RAND SL5 GPU farms), 55 global regulations, cryptographic snapshots, HTML/OSCAL/SARIF & rollback." \
   --add-topic system-hardening --add-topic security-hardening --add-topic cybersecurity \
   --add-topic rust --add-topic mcp --add-topic ai-security \
   --add-topic cis-benchmarks --add-topic disa-stig --add-topic oscal \
@@ -160,7 +160,7 @@ gh repo edit xonoxitron/shearwall \
 | **Target Regulatory Bridge & Compliance** | *target host regulatory coverage checker*, *eu cra annex i compliance matrix*, *en 18031 red cybersecurity hardening*, *nist oscal 1.1.2 assessment rust*, *clause traceability matrix csv* | `README.md`, `docs/GETTING_STARTED.md` |
 | **Tier 0 MCU & Embedded Security** | *esp32-s3 sdkconfig security hardening*, *lwipopts.h mbedtls_config.h hardening*, *stm32 rdp2 secure boot checklist*, *psa certified etsi en 303 645 rust* | `README.md`, `docs/SOURCES.md` |
 | **Frontier AI Supercluster & Confidential Compute** | *rand sl5 model weight security*, *nvidia hopper blackwell confidential computing hardening*, *slurm mig hbm scrub epilog*, *openbmc redfish hardening json* | `ARCHITECTURE.md`, `THREAT_MODEL.md` |
-| **AI Agent & MCP Hardening** | *mcp 2025-06-18 security hardening server*, *landlock seccomp ollama vllm sandbox*, *ai agent continuous hardening loop*, *zero-js offline security dashboard html* | `skills/shearwall/SKILL.md`, `AGENTS.md`, `llms.txt` |
+| **AI Agent & MCP Hardening** | *mcp 2025-11-25 security hardening server*, *landlock seccomp ollama vllm sandbox*, *ai agent continuous hardening loop*, *zero-js offline security dashboard html* | `skills/shearwall/SKILL.md`, `AGENTS.md`, `llms.txt` |
 
 ---
 
@@ -169,15 +169,15 @@ gh repo edit xonoxitron/shearwall \
 | Pillar | Emoji & Repo | Accent Signature | Relationship to SHEARWALL |
 | :-: | :--- | :--- | :--- |
 | **0A** | ⚡ `xonoxitron/asmie` (`v0.5.0`) | Silicon Vermilion `#FF541F` | Bare-metal MCU-to-MoE AI substrate; hardened on T4 hosts by SHEARWALL Landlock/seccomp drop-ins |
-| **0B** | 🎯 `xonoxitron/boresight` (`v0.6.0`) | Bore Vermilion `#FF622E` + Emerald `#5EC98B` | Offline threat intel & SARIF enricher; enriches SHEARWALL SARIF 2.1.0 posture findings with KEV/EPSS |
-| **0C** | 💀 `xonoxitron/metamorph` (`v3.2.0`) | Ice Cyan `#67B7D1` | Authorized zero-day research; feeds Stage 9 purple-team ATT&CK/SARIF primitives into defensive synthesis |
-| **1** | 🔥 `xonoxitron/ironforge` (`v0.4.0`) | Molten Orange `#FF5722` | Pre-deploy CI/build gate; exchanges SARIF 2.1.0, `ironforge.toml`, `BuildTrustBundle/v1` & `IntentSeal/v1` |
-| **2** | 🏗️ `xonoxitron/caisson` (`v0.1.1`) | Copper-Brick `#E05A2B` + Wasm Cyan `#22D3EE` | Dual-lineage LangSec Wasm foundry; receives starter `.csn` guards synthesized from exposed T0-T4 probes |
-| **3** | 🔐 `xonoxitron/caplock` (`v0.4.0`) | Electric Cyan `#00E5FF` + Violet `#7C4DFF` | Cross-OS L7 Biscuit/FIDES proxy; receives auto-synthesized `caplock.toml` egress & taint policies |
-| **4** | ⚓ `xonoxitron/bulkhead` (`v0.4.0`) | Naval Amber `#FFB300` + Crimson `#FF3D00` | Linux eBPF CO-RE flight recorder; preserved by SHEARWALL Conflict DAG (`CAP_BPF` scoping) + `bulkhead-hardening.toml` |
+| **0B** | 🎯 `xonoxitron/boresight` (`v0.7.0`) | Bore Vermilion `#FF622E` + Emerald `#5EC98B` | Offline threat intel & SARIF enricher; enriches SHEARWALL SARIF 2.1.0 posture findings with KEV/EPSS |
+| **0C** | 💀 `xonoxitron/metamorph` (`v3.4.0`) | Ice Cyan `#67B7D1` | Authorized zero-day research; feeds Stage 9 purple-team ATT&CK/SARIF primitives into defensive synthesis |
+| **1** | 🔥 `xonoxitron/ironforge` (`v0.5.0`) | Molten Orange `#FF5722` | Pre-deploy CI/build gate; exchanges SARIF 2.1.0, `ironforge.toml`, `BuildTrustBundle/v1` & `IntentSeal/v1` |
+| **2** | 🏗️ `xonoxitron/caisson` (`v0.2.0`) | Copper-Brick `#E05A2B` + Wasm Cyan `#22D3EE` | Dual-lineage LangSec Wasm foundry; receives starter `.csn` guards synthesized from exposed T0-T4 probes |
+| **3** | 🔐 `xonoxitron/caplock` (`v0.5.0`) | Electric Cyan `#00E5FF` + Violet `#7C4DFF` | Cross-OS L7 Biscuit/FIDES proxy; receives auto-synthesized `caplock.toml` egress & taint policies |
+| **4** | ⚓ `xonoxitron/bulkhead` (`v0.5.0`) | Naval Amber `#FFB300` + Crimson `#FF3D00` | Linux eBPF CO-RE flight recorder; preserved by SHEARWALL Conflict DAG (`CAP_BPF` scoping) + `bulkhead-hardening.toml` |
 | **5** | **🧱 `xonoxitron/shearwall`** (`v0.2.0`) | **Shield-Mint `#2DD4BF` + Bastion Emerald `#34D399` + Titanium `#94A3B8`** | Silicon-to-Supercluster hardening substrate, exploit-chain min-cut solver, read-only probe, target bridge & 55/55-regulation oracle |
 
-*(Standalone companion outside the 8-pillar suite: `🛡️` [`xonoxitron/bounty-report-studio`](https://github.com/xonoxitron/bounty-report-studio) `v1.3.0`, an independent offline Bug Bounty & Vulnerability Disclosure Workbench that natively ingests SHEARWALL OASIS SARIF 2.1.0 output.)*
+*(Standalone companion outside the 8-pillar suite: `🛡️` [`xonoxitron/bounty-report-studio`](https://github.com/xonoxitron/bounty-report-studio) `v1.4.0`, an independent offline Bug Bounty & Vulnerability Disclosure Workbench that natively ingests SHEARWALL OASIS SARIF 2.1.0 output.)*
 
 ---
 
@@ -185,6 +185,6 @@ gh repo edit xonoxitron/shearwall \
 
 Safe to cite verbatim across GitHub Releases, conference decks, and launch announcements:
 
-- **`95 / 95` workspace tests PASS** (`22/22` `#![no_std]` + `wasm32` `shearwall-core`, `14` `shearwall-kb`, `21` `shearwall-probe`, `13` `shearwall-txn`, `14` `shearwall-emit`, `5` `shearwall-mcp`, `6` `shearwall-cli` E2E), **`#![forbid(unsafe_code)]`** across `7/7` crates, `0` warnings across `rustfmt`, `clippy -D warnings`, and `rustdoc`, and **0 runtime LLMs**.
-- **`312` compile-time validated controls across `22` domains**, **`247` primary sources**, **`55/55` (100%) mapped global regulations (`959` clause links)**, **`14` multi-step exploit chains (`shearwall attack-sim`)**, **`312/312` (100%) KB `probe_key` coverage**, **`10` built-in `T0..T5` profiles + `12` E2E fixtures (`6` vulnerable `F` + `6` hardened `A+`)**, **`35` `EmitTarget` compilers** (4/4 live-verified sibling suite parity!), and **`17` MCP `2025-06-18` tools / `36` resources / `5` prompts**.
+- **`98 / 98` workspace tests PASS** (`22/22` `#![no_std]` + `wasm32` `shearwall-core`, `14` `shearwall-kb`, `21` `shearwall-probe`, `13` `shearwall-txn`, `14` `shearwall-emit`, `8` `shearwall-mcp`, `6` `shearwall-cli` E2E), **`#![forbid(unsafe_code)]`** across `7/7` crates, `0` warnings across `rustfmt`, `clippy -D warnings`, and `rustdoc`, and **0 runtime LLMs**.
+- **`312` compile-time validated controls across `22` domains**, **`247` primary sources**, **`55/55` (100%) mapped global regulations (`959` clause links)**, **`14` multi-step exploit chains (`shearwall attack-sim`)**, **`312/312` (100%) KB `probe_key` coverage**, **`10` built-in `T0..T5` profiles + `12` E2E fixtures (`6` vulnerable `F` + `6` hardened `A+`)**, **`35` `EmitTarget` compilers** (4/4 live-verified sibling suite parity!), and **`17` MCP `2025-11-25` / `2025-06-18` tools / `36` resources / `5` prompts**.
 - **Deterministic corpus root:** `KB_CORPUS_BLAKE3 = 715174987b0633ddf9713102a34287ef4623bf33576252c91fde93ad2df44e30`.

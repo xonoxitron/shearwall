@@ -1,6 +1,6 @@
 # Getting Started with SHEARWALL
 
-This guide walks through installing, building, and operating **SHEARWALL** (`v0.2.0`) across all 6 compute tiers (`T0` MCU -> `T5` Frontier GPU Supercluster), scaffolding a repository in one command (`shearwall init`), running the `#![no_std]` Exploit-Chain Kill Graph & Exact Minimum Control Cut (`shearwall attack-sim`), enforcing deterministic CI gates with **`shearwall-bridge`** (`0/1/2/3/4` exit codes), executing continuous `probe -> diff` loops, generating offline-verifiable evidence dossiers, and connecting AI agents over stdio MCP `2025-06-18`.
+This guide walks through installing, building, and operating **SHEARWALL** (`v0.2.0`) across all 6 compute tiers (`T0` MCU -> `T5` Frontier GPU Supercluster), scaffolding a repository in one command (`shearwall init`), running the `#![no_std]` Exploit-Chain Kill Graph & Exact Minimum Control Cut (`shearwall attack-sim`), enforcing deterministic CI gates with **`shearwall-bridge`** (`0/1/2/3/4` exit codes), executing continuous `probe -> diff` loops, generating offline-verifiable evidence dossiers, and connecting AI agents over stdio MCP `2025-11-25` / `2025-06-18`.
 
 ---
 
@@ -156,9 +156,9 @@ Export a self-contained, air-gapped assurance package combining raw observations
 
 ---
 
-## 6. Connect AI Coding & Security Agents via MCP `2025-06-18`
+## 6. Connect AI Coding & Security Agents via MCP `2025-11-25` / `2025-06-18`
 
-Add SHEARWALL to Claude Code, Cursor, Codex, or Antigravity (see [skills/shearwall/SKILL.md](../skills/shearwall/SKILL.md) for full tool, resource, and prompt documentation):
+Add SHEARWALL (or the unified 8-pillar profiles in [examples/mcp_clients/README.md](../examples/mcp_clients/README.md): `mcp-dream-team.json` `67` tools, `mcp-blue-team.json` `55` tools, `mcp-red-team.json` `39` tools) to Claude Code, Cursor, Codex, or Antigravity (see [skills/shearwall/SKILL.md](../skills/shearwall/SKILL.md) for full tool, resource, and prompt documentation):
 
 ```json
 {

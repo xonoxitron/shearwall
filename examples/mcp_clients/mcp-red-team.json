@@ -1,0 +1,34 @@
+{
+  "mcpServers": {
+    "boresight": {
+      "command": "boresight",
+      "args": [
+        "mcp-stdio",
+        "--readonly",
+        "--profile",
+        "core"
+      ],
+      "env": {
+        "BORESIGHT_OFFLINE": "1"
+      }
+    },
+    "metamorph": {
+      "command": "metamorph",
+      "args": [
+        "mcp",
+        "--root",
+        "${workspaceFolder}",
+        "--profile",
+        "core"
+      ]
+    },
+    "shearwall": {
+      "command": "shearwall",
+      "args": [
+        "mcp",
+        "--workspace-dir",
+        "${workspaceFolder}"
+      ]
+    }
+  }
+}

@@ -1,4 +1,4 @@
-//! All 17 MCP `2025-06-18` AI-Agent tools (plus documented compatibility aliases) for
+//! All 17 MCP `2025-11-25` / `2025-06-18` AI-Agent tools (plus documented compatibility aliases) for
 //! live/offline probing, assessment, 55-regulation coverage evaluation, Conflict-DAG
 //! synthesis & simulation, Exploit-Chain Kill Graph & Exact Minimum Control Cut simulation,
 //! snapshot diffing, ranked next-actions, 35-target artifact compilation, bridge collector

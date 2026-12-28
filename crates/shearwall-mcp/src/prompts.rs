@@ -1,4 +1,4 @@
-//! MCP `2025-06-18` built-in autonomous hardening workflow prompts across Tiers `T0..T5`.
+//! MCP `2025-11-25` / `2025-06-18` built-in autonomous hardening workflow prompts across Tiers `T0..T5`.
 
 use serde_json::{json, Value};
 

@@ -1,6 +1,6 @@
 //! End-to-end integration tests for `shearwall-mcp`:
 //! - JSON-RPC 2.0 NDJSON & LSP `Content-Length:` wire framing
-//! - MCP `2025-06-18` lifecycle (`initialize`, `notifications/initialized`, `ping`)
+//! - MCP `2025-11-25` / `2025-06-18` lifecycle (`initialize`, `notifications/initialized`, `ping`)
 //! - All 17 tools + aliases across `T0` MCU fixtures and `T5` Frontier GPU fixtures
 //! - Resources, resource templates, and all 5 agent prompts
 //! - Security guards: frame cap, JSON nesting depth cap, NUL/escaped-NUL ban, path traversal guard
@@ -11,7 +11,7 @@ use std::path::PathBuf;
 use serde_json::{json, Value};
 use shearwall_mcp::{
     JsonRpcResponse, McpConfig, McpServer, JSONRPC_INVALID_PARAMS, JSONRPC_INVALID_REQUEST,
-    JSONRPC_METHOD_NOT_FOUND, MCP_PROTOCOL_VERSION,
+    JSONRPC_METHOD_NOT_FOUND, MCP_PROTOCOL_VERSION, MCP_PROTOCOL_VERSION_COMPAT,
 };
 
 fn repo_root() -> PathBuf {
@@ -590,5 +590,99 @@ fn security_guards_reject_oversized_deep_nul_and_traversal() {
     assert_eq!(
         bad_tool.error.as_ref().map(|e| e.code),
         Some(JSONRPC_INVALID_PARAMS)
+    );
+}
+
+#[test]
+fn protocol_version_negotiation_supports_2025_11_25_and_2025_06_18() {
+    let server = McpServer::new(McpConfig::default()).expect("init server");
+
+    let input = [
+        json!({
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "initialize",
+            "params": {
+                "protocolVersion": MCP_PROTOCOL_VERSION,
+                "capabilities": {},
+                "clientInfo": { "name": "client-latest", "version": "1.0.0" }
+            }
+        })
+        .to_string(),
+        json!({
+            "jsonrpc": "2.0",
+            "id": 2,
+            "method": "initialize",
+            "params": {
+                "protocolVersion": MCP_PROTOCOL_VERSION_COMPAT,
+                "capabilities": {},
+                "clientInfo": { "name": "client-compat", "version": "1.0.0" }
+            }
+        })
+        .to_string(),
+        json!({
+            "jsonrpc": "2.0",
+            "id": 3,
+            "method": "initialize",
+            "params": {
+                "protocolVersion": "2024-01-01",
+                "capabilities": {}
+            }
+        })
+        .to_string(),
+        json!({
+            "jsonrpc": "2.0",
+            "id": 4,
+            "method": "initialize",
+            "params": {}
+        })
+        .to_string(),
+    ]
+    .join("\n")
+        + "\n";
+
+    let mut reader = Cursor::new(input.into_bytes());
+    let mut out = Vec::new();
+    server.serve(&mut reader, &mut out).expect("serve NDJSON");
+
+    let text = String::from_utf8(out).expect("utf8 output");
+    let resps: Vec<JsonRpcResponse> = text
+        .lines()
+        .filter(|l| !l.trim().is_empty())
+        .map(|l| serde_json::from_str(l).expect("valid response JSON"))
+        .collect();
+
+    assert_eq!(resps.len(), 4);
+    assert_eq!(
+        resps[0]
+            .result
+            .as_ref()
+            .and_then(|r| r.get("protocolVersion"))
+            .and_then(Value::as_str),
+        Some("2025-11-25")
+    );
+    assert_eq!(
+        resps[1]
+            .result
+            .as_ref()
+            .and_then(|r| r.get("protocolVersion"))
+            .and_then(Value::as_str),
+        Some("2025-06-18")
+    );
+    assert_eq!(
+        resps[2]
+            .result
+            .as_ref()
+            .and_then(|r| r.get("protocolVersion"))
+            .and_then(Value::as_str),
+        Some("2025-11-25")
+    );
+    assert_eq!(
+        resps[3]
+            .result
+            .as_ref()
+            .and_then(|r| r.get("protocolVersion"))
+            .and_then(Value::as_str),
+        Some("2025-11-25")
     );
 }

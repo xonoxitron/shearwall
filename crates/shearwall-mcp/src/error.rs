@@ -1,4 +1,4 @@
-//! Error types for the synchronous stdio JSON-RPC 2.0 MCP `2025-06-18` server.
+//! Error types for the synchronous stdio JSON-RPC 2.0 MCP `2025-11-25` / `2025-06-18` server.
 
 use std::fmt;
 use std::io;

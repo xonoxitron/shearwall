@@ -531,7 +531,7 @@ def make_architecture(theme: str) -> str:
     <rect x="870" y="372" width="290" height="108" rx="7" fill="{p['bg0']}" stroke="{p['amber']}" stroke-opacity="0.55" stroke-width="1.1"/>
     <rect x="870" y="372" width="4" height="108" rx="2" fill="{p['amber']}"/>
     <text x="886" y="396" font-family="{FONT_SANS}" font-size="13.2" font-weight="700" fill="{p['fg0']}">AI Agents, MCP &amp; 8-Pillar Suite</text>
-    <text x="886" y="415" font-family="{FONT_MONO}" font-size="9.6" font-weight="600" fill="{p['amber']}">Stdio MCP 2025-06-18 (17 Tools · 36 Res)</text>
+    <text x="886" y="415" font-family="{FONT_MONO}" font-size="9.6" font-weight="600" fill="{p['amber']}">Stdio MCP 2025-11-25 (17 Tools · 36 Res)</text>
     <text x="886" y="433" font-family="{FONT_MONO}" font-size="9.5" fill="{p['fg1']}">agent-report.json · AGENTS/SKILL/llms</text>
     <text x="886" y="450" font-family="{FONT_MONO}" font-size="9.5" fill="{p['fg1']}">caplock.toml · bulkhead-hardening.toml</text>
     <text x="886" y="467" font-family="{FONT_MONO}" font-size="9.4" fill="{p['fg2']}">ironforge.toml · caisson-guard.csn</text>

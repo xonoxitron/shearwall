@@ -31,7 +31,7 @@ This document defines the architectural invariants, safety boundaries, and manda
 
 ## 2. Autonomous Agent Closed-Loop Hardening Protocol
 
-When operating SHEARWALL via CLI (`20` subcommands) or stdio MCP `2025-06-18` (`shearwall mcp --workspace-dir <DIR>` -- `17` tools, `36` resources + `4` templates, `5` prompts, `<= 16 MiB` frame cap, depth `<= 64`, `\u0000` ban):
+When operating SHEARWALL via CLI (`20` subcommands) or stdio MCP `2025-11-25` / `2025-06-18` (`shearwall mcp --workspace-dir <DIR>` -- `17` tools, `36` resources + `4` templates, `5` prompts, `<= 16 MiB` frame cap, depth `<= 64`, `\u0000` ban):
 
 1. **Discover & Baseline:** Run `probe_snapshot` (or `shearwall-bridge --json`) to obtain a privacy-redacted `shearwall.snapshot/v1` and `evaluate_regulatory_coverage` (`Covered`, `PartiallyCovered`, `Uncovered`, `NotApplicable` across all `55/55` mapped regulations).
 2. **Prioritize Without Breaking Workloads:** Call `simulate_attack_paths` (`shearwall attack-sim`) to compute the Exact Minimum Control Cut severing active multi-step exploit chains, plus `assess_snapshot` + `next_hardening_actions` (or `synthesize_playbook`) ordered by `(ExecutionPhase, BlastRadius, -Severity, ControlId)`.
@@ -59,7 +59,7 @@ RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked
 cargo check -p shearwall-core --no-default-features --target wasm32-unknown-unknown --locked
 cargo test -p shearwall-core --no-default-features --locked
 
-# 4. Full workspace tests (95/95 PASS) & stripped LTO release binaries
+# 4. Full workspace tests (98/98 PASS) & stripped LTO release binaries
 cargo test --workspace --locked
 cargo build --release --locked --bin shearwall --bin shearwall-bridge
 ```

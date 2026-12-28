@@ -17,8 +17,8 @@
   <a href="ARCHITECTURE.md"><img src="https://img.shields.io/badge/Rust-MSRV%201.86-475569?style=flat-square&logo=rust&logoColor=white&labelColor=090E12" alt="Rust MSRV 1.86" /></a>
   <a href="ARCHITECTURE.md"><img src="https://img.shields.io/badge/Core-%23!%5Bno__std%5D-34D399?style=flat-square&labelColor=090E12" alt="no_std Core Solver" /></a>
   <a href="THREAT_MODEL.md"><img src="https://img.shields.io/badge/Safety-%23!%5Bforbid(unsafe__code)%5D-34D399?style=flat-square&labelColor=090E12" alt="forbid(unsafe_code)" /></a>
-  <a href="#measured-release-benchmarks-and-verification-v020"><img src="https://img.shields.io/badge/Tests-95%2F95%20Passed-34D399?style=flat-square&labelColor=090E12" alt="95/95 Workspace Tests Passed" /></a>
-  <a href="skills/shearwall/SKILL.md"><img src="https://img.shields.io/badge/MCP-2025--06--18%20(17%20Tools)-2DD4BF?style=flat-square&labelColor=090E12" alt="MCP 2025-06-18" /></a>
+  <a href="#measured-release-benchmarks-and-verification-v020"><img src="https://img.shields.io/badge/Tests-98%2F98%20Passed-34D399?style=flat-square&labelColor=090E12" alt="98/98 Workspace Tests Passed" /></a>
+  <a href="skills/shearwall/SKILL.md"><img src="https://img.shields.io/badge/MCP-2025--11--25%20(17%20Tools)-2DD4BF?style=flat-square&labelColor=090E12" alt="MCP 2025-11-25 / 2025-06-18" /></a>
   <a href="#55-global-regulatory--technical-crosswalk"><img src="https://img.shields.io/badge/KB-312%20Controls%20%C2%B7%2055%2F55%20Regs-34D399?style=flat-square&labelColor=090E12" alt="312 Controls and 55/55 Mapped Regulations" /></a>
   <a href="THREAT_MODEL.md"><img src="https://img.shields.io/badge/Runtime%20LLMs-0%25-475569?style=flat-square&labelColor=090E12" alt="Zero Runtime LLMs" /></a>
 </p>
@@ -34,7 +34,7 @@
   <a href="#6-tier-silicon-to-supercluster-continuum"><strong>6-Tier Continuum</strong></a> ·
   <a href="#55-global-regulatory--technical-crosswalk"><strong>55/55 Regulations</strong></a> ·
   <a href="#architecture"><strong>Architecture</strong></a> ·
-  <a href="#mcp-2025-06-18-and-ai-agent-integration"><strong>MCP &amp; AI Agents</strong></a> ·
+  <a href="#mcp-2025-11-25-and-ai-agent-integration"><strong>MCP &amp; AI Agents</strong></a> ·
   <a href="#measured-release-benchmarks-and-verification-v020"><strong>Benchmarks</strong></a> ·
   <a href="#unified-8-pillar-xonoxitron-cybersecurity-suite"><strong>8-Pillar Suite</strong></a> ·
   <a href="docs/DREAM_TEAM_PLAYBOOKS.md"><strong>Dream Team Playbooks</strong></a> ·
@@ -274,9 +274,9 @@ Filter any audit, bridge report, plan, diff, or export with `--regulation <slug|
 
 ---
 
-## MCP `2025-06-18` and AI Agent Integration
+## MCP `2025-11-25` and AI Agent Integration
 
-Drop `shearwall mcp` directly into **Claude Code**, **Cursor**, **Codex**, or **Antigravity** (zero external MCP dependencies, dual NDJSON + LSP `Content-Length` framing `<= 16 MiB`, nesting guard `<= 64`, `\u0000` ban, canonical `--workspace-dir` confinement, strictly read-only by default):
+Drop `shearwall mcp` directly into **Claude Code**, **Cursor**, **Codex**, or **Antigravity** (negotiates MCP **`2025-11-25`** and **`2025-06-18`**, zero external MCP dependencies, dual NDJSON + LSP `Content-Length` framing `<= 16 MiB`, nesting guard `<= 64`, `\u0000` ban, canonical `--workspace-dir` confinement, strictly read-only by default):
 
 ```json
 {
@@ -289,6 +289,8 @@ Drop `shearwall mcp` directly into **Claude Code**, **Cursor**, **Codex**, or **
 }
 ```
 
+- **Drop-In Multi-Pillar Suite Profiles (`< 128`-tool LLM API cap):** [`mcp-dream-team.json`](examples/mcp_clients/mcp-dream-team.json) (`67` tools across all 7 MCP-enabled suite pillars under `--profile core`; `81` with optional standalone `bounty-report-studio`), [`mcp-blue-team.json`](examples/mcp_clients/mcp-blue-team.json) (`55` tools: `45` Zero-LLM TCB + `10` read-only `boresight`), and [`mcp-red-team.json`](examples/mcp_clients/mcp-red-team.json) (`39` tools: `boresight` `core` + `metamorph` `core` + `shearwall` `attack-sim`; see [examples/mcp_clients/README.md](examples/mcp_clients/README.md)).
+
 - **17 Tools:** `probe_snapshot`, `assess_snapshot`, `evaluate_regulatory_coverage`, `synthesize_playbook`, `simulate_attack_paths`, `diff_snapshots`, `next_hardening_actions`, `query_knowledge_base`, `explain_control`, `simulate_conflict`, `export_artifact` (all `35` `EmitTarget`s), `verify_evidence`, `emit_bridge_collector` (`sh`, `macos-sh`, `ps1`, `mcu-c`), `parse_bridge_payload`, `plan_dry_run`, `list_profiles`, `kb_stats` (+ compatibility aliases `attack_sim`, `regulatory_matrix`, `next_actions`, `verify_receipt`, `fingerprint_host`).
 - **36 Concrete Resources + 4 URI Templates:** `shearwall://kb/{stats,sources,domains/<slug>,control/<id>}`, `shearwall://profiles/<id>`, `shearwall://regulations[/<slug>]`, `shearwall://llms.txt`.
 - **5 Prompts:** `harden-mcu-wifi`, `harden-linux-server`, `harden-k8s-cluster`, `harden-ai-mcp-host`, `harden-frontier-gpu-farm`.
@@ -300,11 +302,11 @@ Drop `shearwall mcp` directly into **Claude Code**, **Cursor**, **Codex**, or **
 
 Verified on `linux/x86_64` (`--release --locked`, thin LTO, stripped):
 
-### Workspace Quality & Test Gates (`95 / 95` PASS)
+### Workspace Quality & Test Gates (`98 / 98` PASS)
 
 | Gate | Result | Details |
 | :--- | :---: | :--- |
-| **`cargo test --workspace --locked`** | **95 / 95 PASS** | `shearwall-core`: 22 · `shearwall-kb`: 14 (incl. 1 doctest) · `shearwall-probe`: 21 · `shearwall-txn`: 13 · `shearwall-emit`: 14 · `shearwall-mcp`: 5 · `shearwall-cli`: 6 E2E binary suites |
+| **`cargo test --workspace --locked`** | **98 / 98 PASS** | `shearwall-core`: 22 · `shearwall-kb`: 14 (incl. 1 doctest) · `shearwall-probe`: 21 · `shearwall-txn`: 13 · `shearwall-emit`: 14 · `shearwall-mcp`: 8 (2 unit + 6 integration) · `shearwall-cli`: 6 E2E binary suites |
 | **`shearwall-core` `#![no_std]` & `wasm32`** | **22 / 22 PASS** | `cargo check -p shearwall-core --no-default-features --target wasm32-unknown-unknown --locked` + `cargo test` |
 | **4/4 Live Sibling Suite Parity** | **4 / 4 RC=0** | `scripts/verify_suite_parity.sh`: `caplock` PASS, `bulkheadd` `mode=enforce`, `caisson` Wasm+C++23+SBM/v1 0 findings, `ironforge lock+doctor` PASS |
 | **Static Safety & Docs** | **0 Warnings** | `#![forbid(unsafe_code)]` (7/7 crates) · `cargo fmt --check` · `clippy -D warnings` · `RUSTDOCFLAGS="-D warnings" cargo doc` |
@@ -333,15 +335,15 @@ Verified on `linux/x86_64` (`--release --locked`, thin LTO, stripped):
 | Pillar | Repository | Emoji | Tag / Release | Role in the Unified Suite |
 | :---: | :--- | :---: | :---: | :--- |
 | `0A` | [`ASMIE`](https://github.com/xonoxitron/asmie) | `⚡` | `v0.5.0` | Bare-metal Assembly/C99 LLM inference engine (2.9 KB MCU to 671B MoE); hardened by SHEARWALL T4 Landlock/seccomp profiles |
-| `0B` | [`BORESIGHT`](https://github.com/xonoxitron/boresight) | `🎯` | `v0.6.0` | Offline threat intelligence, int8 vector search & SARIF enricher; enriches SHEARWALL SARIF 2.1.0 posture findings with KEV/EPSS |
-| `0C` | [`METAMORPH`](https://github.com/xonoxitron/metamorph) | `💀` | `v3.2.0` | Autonomous zero-day research & PoV factory; feeds Stage 9 purple-team ATT&CK/SARIF primitives into defensive synthesis |
-| `1` | [`IRONFORGE`](https://github.com/xonoxitron/ironforge) | `🔥` | `v0.4.0` | Pre-deploy build, TR39/MCP context.lock, Datalog SBM & ProofLock foundry (`BuildTrustBundle/v1`, `IntentSeal/v1`) |
-| `2` | [`CAISSON`](https://github.com/xonoxitron/caisson) | `🏗️` | `v0.1.1` | Watertight LangSec parser & Wasm sandbox foundry (`.bee` & C7 WASI) |
-| `3` | [`CAPLOCK`](https://github.com/xonoxitron/caplock) | `🔐` | `v0.4.0` | Cross-OS L7 Biscuit capability proxy, FIDES taint & keyless LLM/MCP broker consuming SHEARWALL `caplock.toml` |
-| `4` | [`BULKHEAD`](https://github.com/xonoxitron/bulkhead) | `⚓` | `v0.4.0` | Linux eBPF CO-RE flight recorder, Dinic min-cut containment & RAM-KEV preserved by SHEARWALL's Conflict DAG (`CAP_BPF` scoping) |
+| `0B` | [`BORESIGHT`](https://github.com/xonoxitron/boresight) | `🎯` | `v0.7.0` | Offline threat intelligence, int8 vector search & SARIF enricher; enriches SHEARWALL SARIF 2.1.0 posture findings with KEV/EPSS |
+| `0C` | [`METAMORPH`](https://github.com/xonoxitron/metamorph) | `💀` | `v3.4.0` | Autonomous zero-day research & PoV factory; feeds Stage 9 purple-team ATT&CK/SARIF primitives into defensive synthesis |
+| `1` | [`IRONFORGE`](https://github.com/xonoxitron/ironforge) | `🔥` | `v0.5.0` | Pre-deploy build, TR39/MCP context.lock, Datalog SBM & ProofLock foundry (`BuildTrustBundle/v1`, `IntentSeal/v1`) |
+| `2` | [`CAISSON`](https://github.com/xonoxitron/caisson) | `🏗️` | `v0.2.0` | Watertight LangSec parser & Wasm sandbox foundry (`.bee` & C7 WASI) |
+| `3` | [`CAPLOCK`](https://github.com/xonoxitron/caplock) | `🔐` | `v0.5.0` | Cross-OS L7 Biscuit capability proxy, FIDES taint & keyless LLM/MCP broker consuming SHEARWALL `caplock.toml` |
+| `4` | [`BULKHEAD`](https://github.com/xonoxitron/bulkhead) | `⚓` | `v0.5.0` | Linux eBPF CO-RE flight recorder, Dinic min-cut containment & RAM-KEV preserved by SHEARWALL's Conflict DAG (`CAP_BPF` scoping) |
 | `5` | [**`SHEARWALL`**](https://github.com/xonoxitron/shearwall) *(this repository)* | `🧱` | `v0.2.0` | Silicon-to-Supercluster dynamic hardening engine, exploit-chain min-cut (`attack-sim`), live probe & `55/55` global compliance |
 
-> **Ready-to-Run Cross-Repo Configurations:** See [docs/DREAM_TEAM_PLAYBOOKS.md](docs/DREAM_TEAM_PLAYBOOKS.md) for 6 copy-paste-ready Dream Team playbooks combining all 8 pillars (and high-ROI subsets for AI/MCP workstations, Tier 0 MCU IoT shipping, Red-Team & disclosure pipelines with optional standalone `🛡️` [`bounty-report-studio`](https://github.com/xonoxitron/bounty-report-studio), K8s/Frontier GPU farms, and continuous `shearwall-bridge` compliance loops).
+> **Ready-to-Run Cross-Repo Configurations:** See [docs/DREAM_TEAM_PLAYBOOKS.md](docs/DREAM_TEAM_PLAYBOOKS.md) and [examples/mcp_clients/README.md](examples/mcp_clients/README.md) for 6 copy-paste-ready Dream Team playbooks and drop-in multi-pillar MCP profiles (`67` / `55` / `39` tools, safely `< 128`) combining all 8 pillars (plus optional standalone `🛡️` [`bounty-report-studio`](https://github.com/xonoxitron/bounty-report-studio) `v1.4.0` outside the 8-pillar suite).
 
 ---
 
