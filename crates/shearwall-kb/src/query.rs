@@ -172,10 +172,7 @@ pub(crate) fn run_search<'a>(kb: &'a KnowledgeBase, query: &SearchQuery) -> Vec<
                     return false;
                 }
             }
-            if !tokens.is_empty() && !control_matches_tokens(kb, ctrl, &tokens) {
-                return false;
-            }
-            true
+            tokens.is_empty() || control_matches_tokens(kb, ctrl, &tokens)
         })
         .collect()
 }
